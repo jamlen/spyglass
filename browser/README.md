@@ -1,7 +1,7 @@
 # Spyglass browser extension
 
 Select an aircraft on [vatsim-radar.com](https://vatsim-radar.com), or on
-another website you add, and Spyglass's camera follows it (ADR 0014, issue #42).
+another website you add, and Spyglass's camera follows it (ADR 0014).
 For Chrome, Brave and other Chromium browsers, version 120 or later, on the PC
 that runs Spyglass.
 

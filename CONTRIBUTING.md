@@ -1,9 +1,9 @@
 # Contributing
 
-Bug reports and ideas are welcome as
-[issues](https://github.com/jamlen/spyglass/issues). For a security problem, see
-[SECURITY.md](SECURITY.md) instead. Please be kind to each other: rude or
-abusive posts are removed.
+Report bugs as [issues](https://github.com/jamlen/spyglass/issues). Questions and
+ideas go in [Discussions](https://github.com/jamlen/spyglass/discussions). For a
+security problem, see [SECURITY.md](SECURITY.md) instead. Please be kind to each
+other: rude or abusive posts are removed.
 
 ## Before a pull request
 
