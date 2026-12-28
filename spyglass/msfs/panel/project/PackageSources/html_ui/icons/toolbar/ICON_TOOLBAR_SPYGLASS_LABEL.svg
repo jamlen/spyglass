@@ -1,3 +1,6 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64"><path fill="#fff" d="M32 4 L42 16 H56 a4 4 0 0 1 4 4 V52 a4 4 0 0 1 -4 4 H8 a4 4 0 0 1 -4 -4 V20 a4 4 0 0 1 4 -4 H22 Z M14 26 V32 H50 V26 Z M14 40 V46 H38 V40 Z" fill-rule="evenodd"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="64" height="64">
+<!-- icon/spyglass-small.svg without its background, and with the ring as a filled shape, not a line: it stays a ring if MSFS colours the icon. -->
+<path fill="#ffaa00" fill-rule="evenodd" d="M256 8A248 248 0 1 1 256 504A248 248 0 1 1 256 8ZM256 60A196 196 0 1 0 256 452A196 196 0 1 0 256 60Z"/>
+<path transform="translate(251 261) rotate(45) scale(1.45)" fill="#fff" d="M0-100C12-100 20-84 20-66V-32L96 20V50L20 30V60L44 80V100L0 88L-44 100V80L-20 60V30L-96 50V20L-20-32V-66C-20-84-12-100 0-100Z"/>
 <!-- Not drawn: runs SpyglassLabel.toolbar.js in MSFS's toolbar, once. -->
 <foreignObject width="0" height="0"><img src="" onerror="if (!window.spyglassLabelToolbar) { window.spyglassLabelToolbar = true; var s = document.createElement('script'); s.type = 'module'; s.src = '/InGamePanels/SpyglassLabel/SpyglassLabel.toolbar.js'; document.head.appendChild(s); }"></img></foreignObject></svg>
