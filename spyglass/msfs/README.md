@@ -20,7 +20,7 @@ terminal. It connects when MSFS answers, and retries every 2 s until then.
 If the X-Plane plugin answers, Spyglass uses X-Plane instead, until the
 plugin goes quiet.
 
-The sound can change or stop while Spyglass holds the camera: see
+The sound can be wrong or missing while Spyglass holds the camera: see
 [Known problems](../../README.md#known-problems).
 
 ## The label in MSFS's picture

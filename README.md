@@ -16,12 +16,12 @@ because the installers aren't signed.
 
 ## Known problems
 
-- **MSFS 2024: the sound can change or stop while Spyglass holds the camera.**
-  `release` gives the camera back. MSFS keeps the cockpit's sound for a camera
-  that another program holds, and this is
+- **MSFS 2024: the sound can be wrong or missing while Spyglass holds the
+  camera, depending on the aircraft.** `release` gives the camera back. It looks
+  like a bug in MSFS's Camera API,
   [reported on the MSFS developer forum](https://devsupport.flightsimulator.com/t/camera-api-cockpit-sound-used-when-custom-camera-is-acquired-interior-audio-regardless-of-reference/17578).
-  In October 2026 Asobo said it won't be fixed in Sim Update 7. We tried to work
-  around it from Spyglass, but MSFS undoes the change at once.
+  In October 2026 Asobo said it won't be fixed in Sim Update 7. We haven't found
+  a way round it: when Spyglass changes the camera state, MSFS undoes it at once.
 
 ## What's here
 
