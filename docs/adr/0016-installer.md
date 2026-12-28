@@ -39,9 +39,12 @@ X-Plane 12 also runs on Mac and Linux.
    | Start with Windows | choice | | |
 
 4. **All are built on the Mac** by `installer/build.sh`, and
-   `scripts/check.sh` checks that they build: NSIS makes the Windows one,
-   Apple's `pkgbuild` and `productbuild` the Mac one, and `tar` the Linux
-   one. The Linux binaries are cross-compiled with Zig, for glibc 2.31 and
+   `scripts/check.sh` checks that they build, except for the Windows one's
+   last step. Apple's `pkgbuild` and `productbuild` make the Mac one, and
+   `tar` the Linux one. Inno Setup makes the Windows one, and only runs on
+   Windows or under Wine. So the Mac builds every file that goes in it and
+   zips them with the script, and Inno Setup compiles that zip's folder on a
+   PC, or wherever Wine runs. The Linux binaries are cross-compiled with Zig, for glibc 2.31 and
    newer with libc++ inside. The Mac ones run on Apple silicon and Intel,
    from macOS 12.
 5. **They install for one user and need no administrator rights.** The app
@@ -67,11 +70,19 @@ X-Plane 12 also runs on Mac and Linux.
 10. **EuroScope's settings are left alone.** The last page says how to load
    the plugin, as doing it automatically means editing EuroScope's own files.
 11. **Uninstalling keeps the saved views and logs.**
+12. **The Windows installer replaces one made with NSIS**, which test builds
+   of 0.2.0 used. It runs that one's uninstaller, then installs the same parts
+   in the same folders.
 
 ## Alternatives rejected
 
-- **Inno Setup or WiX for Windows.** Either needs Windows or Wine to build,
-  so `check.sh` couldn't check it on the Mac without one.
+- **NSIS for Windows.** It builds on the Mac, and was used at first. But 3 of
+  VirusTotal's 70 scanners flagged the installer, one of them naming NSIS, and
+  flightsim.to, where Spyglass is to be shared, counts such detections.
+- **An MSI for Windows.** A trial one had no detections, where a trial Inno
+  Setup one had 3. But finding the sims, checking for files in use and adding
+  the user's logos would each need code of our own inside it. It is the
+  fallback if flightsim.to rejects the Inno Setup one.
 - **A `.deb` or `.rpm`.** Each covers some distributions, installs for all
   users as root, and has no good way to ask for a folder in the user's home.
 - **A Flatpak or AppImage.** Neither can put a plugin in X-Plane's folder as
@@ -83,7 +94,9 @@ X-Plane 12 also runs on Mac and Linux.
 
 ## Consequences
 
-- The Mac needs `brew install makensis zig`, or `check.sh` fails.
+- The Mac needs `brew install zig`, or `check.sh` fails.
+- `check.sh` doesn't catch a mistake in the Windows installer's script: that
+  shows when Inno Setup compiles it.
 - `check.sh` takes longer: it builds Spyglass for two more systems.
 - Nothing is signed by a known developer, so Windows SmartScreen and macOS
   Gatekeeper warn about it. Signing needs a paid certificate for each.

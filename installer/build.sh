@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# Builds the installers (ADR 0016) into spyglass/build/. The Mac one can only be made on a Mac.
+# Builds the installers (ADR 0016) into spyglass/build/. The Mac one can only be made on a Mac, and the Windows one
+# needs Inno Setup: see windows() below.
 #
 # Usage: installer/build.sh                                    builds Spyglass for each system, and packs it
 #        installer/build.sh windows <x64 build> <x86 build>    packs builds already made
@@ -52,7 +53,7 @@ panel() {
   cp -R "$panel/project/PackageSources/html_ui" "$to/"
   rm -rf "$to/html_ui/InGamePanels/SpyglassLabel/logos" # the user's own, never shipped
   cp "$panel/built/InGamePanel_SpyglassLabel.spb" "$to/InGamePanels/"
-  # Lower-case paths, as the SDK writes them. One file to a line, after a line spyglass.nsi looks for to add the user's logos.
+  # Lower-case paths, as the SDK writes them. One file to a line, after a line spyglass.iss looks for to add the user's logos.
   {
     printf '{\n  "content": [\n'
     (cd "$to" && find . -type f | sed 's:^\./::' | LC_ALL=C sort) | while IFS= read -r file; do
@@ -67,9 +68,11 @@ panel() {
   sed "s/\"total_package_size\": \"[0-9]*\"/\"total_package_size\": \"$((size))\"/" "$panel/built/manifest.json" > "$to/manifest.json"
 }
 
+# Puts what the Windows installer packs in one folder, with its script. Inno Setup only runs on Windows, or under
+# Wine: ISCC names a command that runs its compiler, such as "wine /path/to/ISCC.exe". Without one, a zip of the
+# folder is made, to compile on a PC.
 windows() {
-  need makensis "brew install makensis"
-  local x64 x86 version copyright date
+  local x64 x86 version date name files
   x64=$(folder "$1")
   x86=$(folder "$2")
   version=$(version_of "$x64")
@@ -77,17 +80,31 @@ windows() {
     echo "[INST-VERSION] the builds are of different versions: x64 '$version', x86 '$(version_of "$x86")'" >&2
     exit 1
   fi
-  # Without the ©, which spyglass.nsi puts back: makensis takes only ASCII where no UTF-8 locale is set.
-  copyright=$(setting SPYGLASS_COPYRIGHT)
+  name=Spyglass-$version-windows
+  files=$work/$name-files
   date=$(filetime)
-  panel "$work/panel" "$date"
-  # Homebrew's makensis crashes in the C locale, which a shell with no locale set has.
-  LC_ALL=en_US.UTF-8 makensis -V2 -WX "-DVERSION=$version" "-DAUTHOR=$(setting SPYGLASS_AUTHOR)" "-DCOPYRIGHT=${copyright#© }" \
-    "-DX64=$x64" "-DX86=$x86" "-DTHIRD_PARTY=$spyglass/third_party" "-DXPLANE_SDK=$spyglass/xplane/sdk" \
-    "-DMSFS_CLIENT=$spyglass/msfs/client" \
-    "-DPANEL=$work/panel" "-DPANEL_DATE=$date" "-DICON=$repo/icon/spyglass.ico" \
-    "-DOUT=$out/Spyglass-$version-windows-setup.exe" "$installer/windows/spyglass.nsi"
-  echo "$out/Spyglass-$version-windows-setup.exe"
+  mkdir -p "$files"/{app,euroscope,xplane}
+  cp "$x64/app/spyglass.exe" "$x64/app/spyglass-msfs.dll" "$files/app/"
+  cp "$x86/euroscope/plugin/Spyglass.dll" "$files/euroscope/"
+  cp "$x64/xplane/plugin/Spyglass.xpl" "$files/xplane/"
+  licences "$files/licences"
+  cp "$spyglass/msfs/client/README.md" "$files/licences/spyglass-msfs.txt"
+  cp "$spyglass/msfs/client/LICENSE.LGPL-3.0.txt" "$files/licences/spyglass-msfs-LGPL-3.0.txt"
+  cp "$spyglass/msfs/client/LICENSE.GPL-3.0.txt" "$files/licences/spyglass-msfs-GPL-3.0.txt"
+  panel "$files/panel" "$date"
+  cp "$repo"/icon/{spyglass.ico,wizard.png,wizard-side.png} "$installer"/windows/{spyglass.iss,compile.cmd} "$files/"
+  # The mark at its start says it is UTF-8, for the copyright sign.
+  printf '\357\273\277#define VERSION "%s"\n#define AUTHOR "%s"\n#define COPYRIGHT "%s"\n#define PANEL_DATE "%s"\n' \
+    "$version" "$(setting SPYGLASS_AUTHOR)" "$(setting SPYGLASS_COPYRIGHT)" "$date" > "$files/build.iss"
+  if [ -n "${ISCC:-}" ]; then
+    (cd "$files" && $ISCC /Qp spyglass.iss)
+    mv "$files/$name-setup.exe" "$out/"
+    echo "$out/$name-setup.exe"
+  else
+    (cd "$work" && zip -qr "$name-files.zip" "$name-files")
+    mv "$work/$name-files.zip" "$out/"
+    echo "$out/$name-files.zip: unzip it on a Windows PC and run compile.cmd there, to make the installer"
+  fi
 }
 
 linux() {
@@ -149,7 +166,7 @@ case "${1:-all} $#" in
   "linux 2") linux "$2" ;;
   "mac 2") mac "$2" ;;
   *)
-    sed -n '4,7s/^# *//p' "$0" >&2
+    sed -n '5,8s/^# *//p' "$0" >&2
     exit 2
     ;;
 esac
