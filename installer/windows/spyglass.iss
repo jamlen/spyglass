@@ -47,6 +47,9 @@ UninstallDisplayIcon={app}\spyglass.exe
 WizardStyle=modern dynamic
 WizardImageFile=wizard-side.png
 WizardSmallImageFile=wizard.png
+; Without these, dark mode shows Inno Setup's own pictures.
+WizardImageFileDynamicDark=wizard-side.png
+WizardSmallImageFileDynamicDark=wizard.png
 Compression=lzma2
 SolidCompression=yes
 OutputDir=.
