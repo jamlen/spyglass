@@ -1,0 +1,41 @@
+name: Something doesn't work
+description: Tell us what went wrong
+labels: [bug]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened, and what did you expect?
+      description: Include what you did just before.
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Spyglass version
+      description: From `spyglass --version`
+    validations:
+      required: true
+  - type: dropdown
+    id: sim
+    attributes:
+      label: Sim
+      options:
+        - MSFS 2024
+        - X-Plane 12
+        - Neither
+    validations:
+      required: true
+  - type: input
+    id: system
+    attributes:
+      label: System
+      placeholder: Windows 11, EuroScope 3.2, FSLTL
+  - type: textarea
+    id: log
+    attributes:
+      label: Log
+      description: |
+        The last lines of `spyglass.log`: in `%LOCALAPPDATA%\Spyglass` on Windows, `~/Library/Application Support/Spyglass` on a Mac, or `~/.local/share/spyglass` on Linux.
+        This is public, so take out anything you don't want to share, such as your name in a folder path.
+      render: text

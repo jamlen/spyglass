@@ -7,6 +7,15 @@ position and view on the radar screen.
 EuroScope and MSFS run on Windows. With X-Plane 12, Spyglass also runs on Mac and
 Linux. Development happens on a Mac.
 
+## Install
+
+Download the installer for your system from the
+[latest release](https://github.com/jamlen/spyglass/releases/latest).
+[What each part does, and the warning you will see](installer/README.md),
+because the installers aren't signed.
+
+## What's here
+
 | Folder | What |
 |---|---|
 | [`spyglass/`](spyglass) | Spyglass, being rewritten in C++ ([ADR 0008](docs/adr/0008-cpp-core-and-rig.md)): `rig/` is the per-frame core, `session/` decides what it follows, `sim/` is the report both sims give it, `adapters/` holds the intent link, the console parser, the saved view and VATSIM's flight plans, `label/` and `overlay/` are the label on the followed aircraft ([ADR 0015](docs/adr/0015-label-overlay.md)), `app/` is the executable, [`msfs/`](spyglass/msfs/README.md) its MSFS side, [`xplane/`](spyglass/xplane/README.md) the X-Plane plugin, and [`euroscope/`](spyglass/euroscope/README.md) the EuroScope plugin. The C# `Spyglass.Core` stays until it is deleted. |
@@ -53,6 +62,11 @@ It needs the .NET 10 or later SDK, Node 20 or later, ShellCheck, NSIS and Zig
 (`brew install makensis zig`), and the GitHub CLI signed in.
 
 The Windows parts of the check need the [SDK files](#sdk-files).
+
+## Contributing and security
+
+[CONTRIBUTING.md](CONTRIBUTING.md) says how to help, and
+[SECURITY.md](SECURITY.md) how to report a security problem privately.
 
 ## Licence
 
