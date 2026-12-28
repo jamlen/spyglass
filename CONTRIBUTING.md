@@ -15,6 +15,11 @@ other: rude or abusive posts are removed.
 - Run `scripts/check.sh` if you have a Mac. It needs EuroScope's SDK files
   ([README](README.md#sdk-files)). Without them, run what you can and say in the
   pull request what you ran and which sim you tried it in.
+- Follow [Conventional Commits](https://www.conventionalcommits.org) in commit
+  messages and the pull request's title, such as `fix: keep the label on screen`
+  or `docs: link to Discussions`. Name the branch the same way, such as
+  `docs/link-discussions`. Pull requests are squashed, so the title becomes the
+  commit on `main`.
 
 ## Never commit
 
