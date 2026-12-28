@@ -7,7 +7,9 @@ that runs Spyglass.
 
 ## Load it
 
-1. Build it with `npm ci && npm run build`, and copy `dist/` to the PC.
+1. Download `Spyglass-<version>-chrome-extension.zip` from the
+   [latest release](https://github.com/jamlen/spyglass/releases/latest) and unzip
+   it. Or build it with `npm ci && npm run build`, which puts it in `dist/`.
 2. Open `chrome://extensions` (or `brave://extensions`) and turn on
    **Developer mode**.
 3. Click **Load unpacked** and choose the folder.
