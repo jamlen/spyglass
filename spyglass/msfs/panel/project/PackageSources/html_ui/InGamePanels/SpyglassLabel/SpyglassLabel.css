@@ -1,0 +1,312 @@
+/* The card's sizes are label.h's layout, in units: SpyglassLabel.js sets how many pixels one is. */
+html, body {
+  margin: 0;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background: transparent !important;
+}
+
+/* No window behind the label, and no mouse for any of it: the panel covers the whole picture. */
+body, body * {
+  pointer-events: none !important;
+}
+ingame-ui, ingame-ui * {
+  background: transparent !important;
+  border-color: transparent !important;
+  box-shadow: none !important;
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
+}
+ingame-ui * {
+  visibility: hidden !important;
+}
+
+#label, .tag {
+  --unit: 1;
+  position: fixed;
+  left: 0;
+  top: 0;
+  width: calc(var(--unit) * 300px);
+  z-index: 1000;
+  font-family: "Segoe UI", Roboto, Arial, sans-serif;
+  color: #323639;
+}
+#label.hidden, #label.above .up, #label.under .down, .tag.hidden, .tag.above .up, .tag.under .down, #label.noroute .route, #label .airline.none,
+#label .airline.logo span, #label .airline:not(.logo) img {
+  display: none;
+}
+#label div, #label b, #label span, .tag div, .tag b, .tag span {
+  box-sizing: border-box;
+  margin: 0;
+}
+#label b, #label span, .tag b, .tag span {
+  display: block;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.pointer {
+  width: 0;
+  height: 0;
+  border-left: calc(var(--unit) * 14px) solid transparent;
+  border-right: calc(var(--unit) * 14px) solid transparent;
+}
+.pointer.up {
+  border-bottom: calc(var(--unit) * 14px) solid #4e5458;
+}
+.pointer.down {
+  border-top: calc(var(--unit) * 14px) solid #dedede;
+}
+
+.header {
+  display: flex;
+  overflow: hidden;
+  border-top-left-radius: calc(var(--unit) * 9px);
+  border-top-right-radius: calc(var(--unit) * 9px);
+  height: calc(var(--unit) * 38px);
+  line-height: calc(var(--unit) * 38px);
+}
+.callsign {
+  flex: 1 1 0;
+  padding: 0 calc(var(--unit) * 10px);
+  background: rgba(78, 84, 88, 0.92);
+  color: #f0c14b;
+}
+.airline {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 54%;
+  padding: 0 calc(var(--unit) * 8px);
+  background: #fff;
+  text-align: center;
+}
+#airline {
+  width: 100%;
+  font-weight: bold;
+}
+#logo {
+  max-width: calc(var(--unit) * 146px);
+  max-height: calc(var(--unit) * 30px);
+}
+
+.route {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  height: calc(var(--unit) * 30px);
+  line-height: calc(var(--unit) * 28px);
+  padding: 0 calc(var(--unit) * 10px);
+  background: rgba(222, 222, 222, 0.88);
+  border-bottom: calc(var(--unit) * 2px) solid #fff;
+}
+.airport {
+  display: flex;
+  width: calc(var(--unit) * 124px);
+}
+.airport b {
+  flex: none;
+}
+.airport span {
+  flex: 1 1 0;
+}
+#label .airport span {
+  margin-left: calc(var(--unit) * 7px);
+}
+.route svg {
+  flex: none;
+  width: calc(var(--unit) * 20px);
+  height: calc(var(--unit) * 20px);
+}
+
+.details {
+  display: flex;
+  align-items: center;
+  height: calc(var(--unit) * 28px);
+  line-height: calc(var(--unit) * 22px);
+  padding-left: calc(var(--unit) * 10px);
+  background: rgba(222, 222, 222, 0.88);
+  border-bottom-left-radius: calc(var(--unit) * 9px);
+  border-bottom-right-radius: calc(var(--unit) * 9px);
+}
+#aircraft {
+  flex: none;
+  max-width: calc(var(--unit) * 90px);
+}
+#label #aircraft:not(:empty) {
+  margin-right: calc(var(--unit) * 12px);
+}
+#altitude {
+  flex: 1 1 0;
+}
+#distance {
+  flex: none;
+  width: calc(var(--unit) * 108px);
+  background: #f0c14b;
+  text-align: center;
+}
+
+/* The small label on an aircraft that isn't followed. */
+.tag {
+  width: calc(var(--unit) * 170px);
+  z-index: 999;
+}
+.tag .pointer {
+  border-left-width: calc(var(--unit) * 9px);
+  border-right-width: calc(var(--unit) * 9px);
+}
+.tag .pointer.up {
+  border-bottom-width: calc(var(--unit) * 9px);
+}
+.tag .pointer.down {
+  border-top-width: calc(var(--unit) * 9px);
+}
+.tag .head, .tag .row {
+  display: flex;
+  justify-content: space-between;
+  overflow: hidden;
+  padding: 0 calc(var(--unit) * 7px);
+}
+.tag .head {
+  height: calc(var(--unit) * 25px);
+  line-height: calc(var(--unit) * 25px);
+  border-top-left-radius: calc(var(--unit) * 6px);
+  border-top-right-radius: calc(var(--unit) * 6px);
+  background: rgba(78, 84, 88, 0.92);
+  color: #f0c14b;
+}
+.tag .row {
+  height: calc(var(--unit) * 21px);
+  line-height: calc(var(--unit) * 21px);
+  border-bottom-left-radius: calc(var(--unit) * 6px);
+  border-bottom-right-radius: calc(var(--unit) * 6px);
+  background: rgba(222, 222, 222, 0.88);
+}
+.tag .type {
+  color: #fff;
+}
+
+/* A controller's box ("labels radar"), and its line to the aircraft: radar.h's layout. */
+.box {
+  --unit: 1;
+  --edge: #c3ccd4;
+  position: fixed;
+  left: 0;
+  top: 0;
+  z-index: 998;
+  color: #14181c;
+  font-family: Consolas, "Roboto Mono", "DejaVu Sans Mono", "Liberation Mono", monospace;
+  font-size: calc(var(--unit) * 19px);
+}
+.box.followed {
+  --edge: #d9b830;
+  z-index: 1000;
+}
+.box .text {
+  position: absolute;
+  left: 0;
+  top: 0;
+  box-sizing: border-box;
+  width: calc(var(--unit) * 170px);
+  height: calc(var(--unit) * 85px);
+  border: calc(var(--unit) * 2.5px) solid var(--edge);
+  padding: calc(var(--unit) * 5.5px) calc(var(--unit) * 10.5px);
+  background: rgba(214, 224, 238, 0.86);
+}
+/* A wider border, and the text where it was. */
+.box.followed .text {
+  border-width: calc(var(--unit) * 5px);
+  padding: calc(var(--unit) * 3px) calc(var(--unit) * 8px);
+}
+.box .text div {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  height: calc(var(--unit) * 23px);
+  line-height: calc(var(--unit) * 23px);
+  white-space: nowrap;
+}
+.box svg {
+  flex: none;
+  width: calc(var(--unit) * 20px);
+  height: calc(var(--unit) * 20px);
+  margin-left: calc(var(--unit) * 10px);
+  margin-right: auto;
+}
+.box svg path {
+  fill: none;
+  stroke: #14181c;
+  stroke-width: 1.8;
+}
+.box.level svg {
+  display: none;
+}
+.box.descending svg {
+  transform: rotate(180deg);
+}
+.box .line {
+  position: absolute;
+  left: 0;
+  top: calc(var(--unit) * -0.9px);
+  height: calc(var(--unit) * 1.8px);
+  background: var(--edge);
+  transform-origin: 0 50%;
+}
+.box.followed .line {
+  top: calc(var(--unit) * -1.5px);
+  height: calc(var(--unit) * 3px);
+}
+
+/* The night look: as readable, but no bright patches in a dark picture. */
+.night, #label.night {
+  color: #d3d7da;
+}
+.night .pointer.up {
+  border-bottom-color: #191c1f;
+}
+.night .pointer.down {
+  border-top-color: #2a2e32;
+}
+.night .callsign, .tag.night .head {
+  background: rgba(20, 23, 26, 0.92);
+  color: #d9ab45;
+}
+/* Not dark: many logos are dark themselves. */
+.night .airline {
+  background: #a9aeb2;
+  color: #1d2023;
+}
+.night #logo {
+  opacity: 0.88;
+}
+.night .route, .night .details, .tag.night .row {
+  background: rgba(38, 42, 46, 0.9);
+}
+.night .route {
+  border-bottom-color: #4b5157;
+}
+.night svg path {
+  fill: #d9ab45;
+}
+.night #distance {
+  background: #75591c;
+  color: #f1e6cc;
+}
+.tag.night .type {
+  color: #d3d7da;
+}
+.box.night {
+  --edge: #7b8792;
+  color: #dbe3ea;
+}
+.box.night.followed {
+  --edge: #b3942c;
+}
+.box.night .text {
+  background: rgba(24, 30, 38, 0.86);
+}
+.box.night svg path {
+  stroke: #dbe3ea;
+}

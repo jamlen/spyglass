@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Spyglass</title>
+    <link rel="stylesheet" href="common.css" />
+    <link rel="stylesheet" href="menu.css" />
+  </head>
+  <body>
+    <label id="tracking">
+      <span>
+        <strong>Tracking</strong>
+        <span id="line" role="status"></span>
+      </span>
+      <span class="switch"><input id="follow" type="checkbox" /><span></span></span>
+    </label>
+
+    <fieldset id="controls" disabled>
+      <div class="row">
+        <span class="name">Camera</span>
+        <span id="camera"></span>
+        <button id="hold" type="button">Acquire</button>
+      </div>
+
+      <label class="stack">
+        <span class="name">Position</span>
+        <select id="position"></select>
+      </label>
+      <form id="save">
+        <input id="icao" aria-label="Airport" placeholder="EGLL" maxlength="4" autocomplete="off" spellcheck="false" />
+        <input id="name" aria-label="Name for this view" placeholder="Name this view" maxlength="32" autocomplete="off" spellcheck="false" />
+        <button type="submit">Save</button>
+      </form>
+
+      <div class="stack" role="radiogroup" aria-labelledby="zoom-name">
+        <span class="name" id="zoom-name">Auto-zoom</span>
+        <div class="choices">
+          <label title="Leave the zoom alone"><input type="radio" name="autoZoom" value="off" /><span>Off</span></label>
+          <label title="Keep the aircraft in view with room around it"><input type="radio" name="autoZoom" value="on" /><span>On</span></label>
+          <label title="Close up on the aircraft"><input type="radio" name="autoZoom" value="spotter" /><span>Spotter</span></label>
+        </div>
+      </div>
+
+      <div class="stack" role="radiogroup" aria-labelledby="label-name">
+        <span class="name" id="label-name">Labels</span>
+        <div class="choices">
+          <label title="No labels"><input type="radio" name="label" value="off" /><span>Off</span></label>
+          <label title="Only the aircraft followed"><input type="radio" name="label" value="on" /><span>On</span></label>
+          <label title="Every aircraft near the camera that isn't parked"><input type="radio" name="label" value="active" /><span>Active</span></label>
+          <label title="Every aircraft near the camera"><input type="radio" name="label" value="all" /><span>All</span></label>
+        </div>
+        <p id="label-note" hidden></p>
+      </div>
+    </fieldset>
+
+    <p id="answer" role="status" hidden></p>
+    <button id="settings" type="button">Websites and settings</button>
+    <script src="menu.js"></script>
+  </body>
+</html>

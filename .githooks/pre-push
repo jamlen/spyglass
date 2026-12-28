@@ -1,0 +1,19 @@
+#!/usr/bin/env bash
+# Runs scripts/check.sh on every commit being pushed and refuses the push if it fails
+# (ADR 0004, decision 3). A commit that already passed isn't checked again. After a pass,
+# the local-check status is posted in the background, once GitHub has the commit.
+set -euo pipefail
+
+repo=$(git rev-parse --show-toplevel)
+markers="$(git -C "$repo" rev-parse --path-format=absolute --git-common-dir)/local-check"
+zero=0000000000000000000000000000000000000000
+
+while read -r _local_ref local_sha _remote_ref _remote_sha; do
+    [ "$local_sha" = "$zero" ] && continue  # a branch deletion pushes no commit
+    if [ ! -f "$markers/$local_sha" ]; then
+        "$repo/scripts/check.sh" "$local_sha" </dev/null
+    fi
+    mkdir -p "$markers"
+    nohup "$repo/scripts/post-local-check.sh" "$local_sha" --wait 120 \
+        </dev/null >>"$markers/post.log" 2>&1 &
+done

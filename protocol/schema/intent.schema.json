@@ -1,0 +1,111 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "intent.schema.json",
+  "title": "Intent",
+  "description": "App to X-Plane plugin: what the camera should do (ADR 0011 rule 2).",
+  "type": "object",
+  "properties": {
+    "v": {
+      "type": "integer",
+      "const": 2
+    },
+    "type": {
+      "type": "string",
+      "const": "intent"
+    },
+    "seq": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "hold": {
+      "type": "boolean",
+      "description": "Whether the plugin should hold the camera."
+    },
+    "acquireId": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "Raised each time the user asks for the camera (ADR 0011 rule 3)."
+    },
+    "view": {
+      "description": "Where to hold the camera; absent: X-Plane's view when taken.",
+      "anyOf": [
+        {
+          "$ref": "view.schema.json"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "autoZoom": {
+      "type": [
+        "number",
+        "null"
+      ],
+      "exclusiveMinimum": 0,
+      "maximum": 1,
+      "description": "The share of the view's width the target's wingspan fills, zooming with its distance (issue #33); null for off."
+    },
+    "cutToTarget": {
+      "type": [
+        "boolean",
+        "null"
+      ],
+      "description": "Cut to a new target instead of gliding to it; absent: glide."
+    },
+    "target": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "minLength": 1,
+      "maxLength": 16,
+      "description": "The callsign to aim at; absent: none."
+    },
+    "nudge": {
+      "type": "object",
+      "description": "How far to move the followed aircraft on screen, in shares of the view's width (ADR 0012).",
+      "properties": {
+        "rightShare": {
+          "type": "number",
+          "minimum": -0.5,
+          "maximum": 0.5,
+          "description": "To the right; negative is left."
+        },
+        "upShare": {
+          "type": "number",
+          "minimum": -0.5,
+          "maximum": 0.5,
+          "description": "Up; negative is down."
+        }
+      },
+      "required": [
+        "rightShare",
+        "upShare"
+      ],
+      "additionalProperties": false
+    },
+    "others": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "enum": [
+        "active",
+        "all",
+        null
+      ],
+      "title": "Others",
+      "description": "Which other aircraft near the camera to report, for their labels: those not parked, or all; absent: none (ADR 0015)."
+    }
+  },
+  "required": [
+    "v",
+    "type",
+    "seq",
+    "hold",
+    "acquireId",
+    "autoZoom",
+    "nudge"
+  ]
+}

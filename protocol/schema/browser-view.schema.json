@@ -1,0 +1,22 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "browser-view.schema.json",
+  "title": "BrowserView",
+  "description": "A saved view's airport and name (issue #44), as the browser extension's menu names it.",
+  "type": "object",
+  "properties": {
+    "icao": {
+      "type": "string",
+      "pattern": "^[A-Z]{4}$"
+    },
+    "name": {
+      "type": "string",
+      "pattern": "^[a-z0-9_-]{1,32}$"
+    }
+  },
+  "required": [
+    "icao",
+    "name"
+  ],
+  "additionalProperties": false
+}

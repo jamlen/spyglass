@@ -1,0 +1,140 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "es-status.schema.json",
+  "title": "EsStatus",
+  "description": "App to EuroScope plugin: answers, notices and the aircraft followed (ADR 0013 rules 4 and 5).",
+  "type": "object",
+  "properties": {
+    "v": {
+      "type": "integer",
+      "const": 2
+    },
+    "type": {
+      "type": "string",
+      "const": "esStatus"
+    },
+    "seq": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "answeredId": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "The last requestId the app carried out; 0 before the first."
+    },
+    "messageId": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "Changes with each new set of lines; the first is above the app's start time in ms since the epoch, so ids are new across restarts."
+    },
+    "lines": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "maxLength": 300
+      },
+      "maxItems": 20,
+      "description": "The lines messageId names, to show in EuroScope once: answers to the plugin's requests and the app's notices."
+    },
+    "following": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "minLength": 1,
+      "maxLength": 16,
+      "description": "The aircraft the camera follows; absent: none. Ctrl+click on it means none (issue #36)."
+    },
+    "camera": {
+      "type": [
+        "object",
+        "null"
+      ],
+      "title": "EsCamera",
+      "description": "The held camera, for the plugin to draw on the radar screen: where it is and the way its view faces. Absent or null while the camera isn't held.",
+      "properties": {
+        "latDeg": {
+          "type": "number",
+          "minimum": -90,
+          "maximum": 90
+        },
+        "lonDeg": {
+          "type": "number",
+          "minimum": -180,
+          "maximum": 180
+        },
+        "headingDeg": {
+          "type": "number",
+          "minimum": 0,
+          "exclusiveMaximum": 360,
+          "description": "The view's heading when it follows no aircraft; following one, it faces the aircraft."
+        }
+      },
+      "required": [
+        "latDeg",
+        "lonDeg",
+        "headingDeg"
+      ],
+      "additionalProperties": false
+    },
+    "views": {
+      "type": [
+        "array",
+        "null"
+      ],
+      "maxItems": 16,
+      "description": "The saved views nearest the camera (issue #44), nearest first, for the plugin to draw with their names. Absent or null: none near.",
+      "items": {
+        "type": "object",
+        "title": "EsSavedView",
+        "properties": {
+          "icao": {
+            "type": "string",
+            "pattern": "^[A-Z]{4}$"
+          },
+          "name": {
+            "type": "string",
+            "pattern": "^[a-z0-9_-]{1,32}$"
+          },
+          "latDeg": {
+            "type": "number",
+            "minimum": -90,
+            "maximum": 90
+          },
+          "lonDeg": {
+            "type": "number",
+            "minimum": -180,
+            "maximum": 180
+          },
+          "headingDeg": {
+            "type": "number",
+            "minimum": 0,
+            "exclusiveMaximum": 360
+          },
+          "active": {
+            "type": "boolean",
+            "description": "The held camera is at this view."
+          }
+        },
+        "required": [
+          "icao",
+          "name",
+          "latDeg",
+          "lonDeg",
+          "headingDeg",
+          "active"
+        ],
+        "additionalProperties": false
+      }
+    }
+  },
+  "required": [
+    "v",
+    "type",
+    "seq",
+    "answeredId",
+    "messageId",
+    "lines"
+  ],
+  "additionalProperties": false
+}

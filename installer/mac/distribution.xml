@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The Mac installer's pages and its choice of parts (ADR 0016). ../build.sh puts in the version. -->
+<installer-gui-script minSpecVersion="2">
+  <title>Spyglass @VERSION@</title>
+  <welcome file="welcome.txt" mime-type="text/plain"/>
+  <conclusion file="conclusion.txt" mime-type="text/plain"/>
+  <!-- For the user who runs it, with no administrator password. -->
+  <domains enable_anywhere="false" enable_currentUserHome="true" enable_localSystem="false"/>
+  <!-- "always" shows the parts without a click on Customize. -->
+  <options customize="always" require-scripts="false" hostArchitectures="arm64,x86_64"/>
+  <volume-check>
+    <allowed-os-versions><os-version min="12.0"/></allowed-os-versions>
+  </volume-check>
+  <choices-outline>
+    <line choice="app"/>
+    <line choice="x-plane"/>
+  </choices-outline>
+  <choice id="app" title="Spyglass" enabled="false" selected="true"
+          description="The Spyglass app, in the Applications folder of your home folder.">
+    <pkg-ref id="spyglass.app"/>
+  </choice>
+  <choice id="x-plane" title="X-Plane 12 plugin"
+          description="Lets Spyglass move X-Plane 12's camera. It goes in every X-Plane 12 on this Mac. Untick it to remove it.">
+    <pkg-ref id="spyglass.x-plane"/>
+  </choice>
+  <pkg-ref id="spyglass.app" version="@VERSION@">app.pkg</pkg-ref>
+  <pkg-ref id="spyglass.x-plane" version="@VERSION@">x-plane.pkg</pkg-ref>
+</installer-gui-script>

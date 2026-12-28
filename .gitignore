@@ -1,0 +1,28 @@
+# .NET
+bin/
+obj/
+*.user
+
+# macOS
+.DS_Store
+
+# Editors
+.vscode/
+.idea/
+*.swp
+
+# CMake build output
+build/
+
+# xwin download cache (Microsoft packages; never commit)
+.xwin-cache/
+
+# Protocol generator dependencies
+node_modules/
+
+# SDK files that can't be shared (ADR 0017); the build takes them from outside the repository
+EuroScopePlugIn.h
+EuroScopePlugInDll.lib
+SimConnect.h
+SimConnect.lib
+SimConnect.dll

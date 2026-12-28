@@ -1,0 +1,34 @@
+#pragma once
+
+#include <span>
+#include <string>
+#include <string_view>
+#include <variant>
+
+namespace spyglass::app {
+
+/// No options: start the console.
+struct RunConsole {};
+/// `--help`, `-h` or `/?`: print `helpText()` and exit.
+struct ShowHelp {};
+/// `--version`: print `versionText()` and exit.
+struct ShowVersion {};
+/// Anything else: print `message` and exit with an error.
+struct BadArguments {
+    /// What was wrong, and the usage line.
+    std::string message;
+};
+
+/// What spyglass.exe was asked to do.
+using Invocation = std::variant<RunConsole, ShowHelp, ShowVersion, BadArguments>;
+
+/// Reads the command line, without the program name.
+Invocation parseArguments(std::span<const std::string_view> args);
+
+/// What `--help` prints: the usage line and the console's commands.
+std::string helpText();
+
+/// What `--version` prints: this build's version and the link protocol it speaks (ADR 0011).
+std::string versionText();
+
+}  // namespace spyglass::app

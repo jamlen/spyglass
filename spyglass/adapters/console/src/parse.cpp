@@ -1,0 +1,230 @@
+#include "spyglass/console/parse.h"
+
+#include <algorithm>
+#include <cctype>
+#include <cmath>
+#include <locale>
+#include <span>
+#include <sstream>
+#include <utility>
+#include <vector>
+
+namespace spyglass::console {
+
+namespace {
+
+constexpr const char* kPositionUsage = "usage: position <lat> <lon> [alt m MSL]";
+constexpr const char* kAcquireUsage = "usage: acquire [ICAO] [view]";
+constexpr const char* kNameRule = "a view's name is up to 32 letters, digits, - and _";
+
+std::vector<std::string> words(std::string_view line) {
+    std::vector<std::string> out;
+    std::string word;
+    for (const char c : line) {
+        if (std::isspace(static_cast<unsigned char>(c))) {
+            if (!word.empty()) out.push_back(std::move(word));
+            word.clear();
+        } else {
+            word += c;
+        }
+    }
+    if (!word.empty()) out.push_back(std::move(word));
+    return out;
+}
+
+std::string lower(std::string s) {
+    for (char& c : s) c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
+    return s;
+}
+
+// The whole word as a finite number, or nothing.
+std::optional<double> number(const std::string& word) {
+    // Not std::from_chars, which needs macOS 26 for a double. A stream alone would take hex and a leading +.
+    if (word.starts_with('+') || word.find_first_not_of("0123456789+-.eE") != std::string::npos)
+        return std::nullopt;
+    std::istringstream in(word);
+    in.imbue(std::locale::classic());
+    double value = 0;
+    if (!(in >> value) || in.peek() != std::istringstream::traits_type::eof() || !std::isfinite(value))
+        return std::nullopt;
+    return value;
+}
+
+// The view named by `args` (`<view>` or `<ICAO> <view>`), else the usage error `usage`.
+std::variant<ViewRef, Usage> viewRef(std::span<const std::string> args, const std::string& usage) {
+    if (args.empty() || args.size() > 2) return Usage{usage};
+    std::optional<session::Icao> icao;
+    if (args.size() == 2) {
+        icao = session::Icao::parse(args[0]);
+        if (!icao) return Usage{usage};
+    }
+    const auto name = session::ViewName::parse(args.back());
+    if (!name) return Usage{kNameRule};
+    return ViewRef{icao, *name};
+}
+
+// `make` given the view `w` names after its first `skip` words, or the usage error.
+template <class Make>
+Parsed withView(const std::vector<std::string>& w, std::size_t skip, const std::string& usage, Make make) {
+    auto ref = viewRef(std::span(w).subspan(skip), usage);
+    if (auto* u = std::get_if<Usage>(&ref)) return *u;
+    return Command{make(std::get<ViewRef>(std::move(ref)))};
+}
+
+Parsed acquire(const std::vector<std::string>& w) {
+    if (w.size() == 1) return Command{Acquire{}};
+    return withView(w, 1, kAcquireUsage, [](ViewRef r) { return Acquire{std::move(r)}; });
+}
+
+Parsed listViews(const std::vector<std::string>& w) {
+    constexpr const char* kUsage = "usage: position list [ICAO]";
+    if (w.size() == 2) return Command{ListViews{}};
+    if (w.size() > 3) return Usage{kUsage};
+    const auto icao = session::Icao::parse(w[2]);
+    if (!icao) return Usage{kUsage};
+    return Command{ListViews{icao}};
+}
+
+// `position <action> ...` (issue #44), or nothing if `action` isn't one.
+std::optional<Parsed> viewAction(const std::vector<std::string>& w, const std::string& action) {
+    const std::string usage = "usage: position " + action + " [ICAO] <view>";
+    if (action == "save") return withView(w, 2, usage, [](ViewRef r) { return SaveView{std::move(r)}; });
+    if (action == "load") return withView(w, 2, usage, [](ViewRef r) { return LoadView{std::move(r)}; });
+    if (action == "default")
+        return withView(w, 2, usage, [](ViewRef r) { return DefaultView{std::move(r)}; });
+    if (action == "delete") return withView(w, 2, usage, [](ViewRef r) { return DeleteView{std::move(r)}; });
+    if (action == "list") return listViews(w);
+    // The name `load` replaced, as it read too like `save`.
+    if (action == "set") return Usage{"position set is now position load [ICAO] <view>"};
+    return std::nullopt;
+}
+
+Parsed position(const std::vector<std::string>& w) {
+    if (w.size() >= 2) {
+        if (auto parsed = viewAction(w, lower(w[1]))) return *parsed;
+        // A word, not a number, meant a view action.
+        if (std::isalpha(static_cast<unsigned char>(w[1][0])))
+            return Usage{std::string(kPositionUsage) + ", or position save|load|list|default|delete"};
+    }
+    if (w.size() < 3 || w.size() > 4) return Usage{kPositionUsage};
+    const auto lat = number(w[1]);
+    const auto lon = number(w[2]);
+    const auto alt = w.size() == 4 ? number(w[3]) : std::nullopt;
+    if (!lat || !lon || (w.size() == 4 && !alt)) return Usage{kPositionUsage};
+    if (std::abs(*lat) > 90 || std::abs(*lon) > 180)
+        return Usage{"latitude must be within ±90 and longitude within ±180"};
+    return Command{Position{*lat, *lon, alt}};
+}
+
+Parsed track(const std::vector<std::string>& w) {
+    std::string rest;
+    for (std::size_t i = 1; i < w.size(); ++i) rest += w[i];
+    const auto callsign = rig::Callsign::parse(rest);
+    if (!callsign) return Usage{"usage: track <callsign>"};
+    return Command{Track{*callsign}};
+}
+
+Parsed autoZoom(const std::vector<std::string>& w) {
+    const std::string setting = w.size() == 2 ? lower(w[1]) : "";
+    if (setting == "off") return Command{AutoZoom{AutoZoomMode::Off}};
+    if (setting == "on") return Command{AutoZoom{AutoZoomMode::On}};
+    if (setting == "spotter") return Command{AutoZoom{AutoZoomMode::Spotter}};
+    return Usage{"usage: autozoom off|on|spotter"};
+}
+
+Parsed cinematic(const std::vector<std::string>& w) {
+    const std::string setting = w.size() == 2 ? lower(w[1]) : "";
+    if (setting == "on") return Command{Cinematic{true}};
+    if (setting == "off") return Command{Cinematic{false}};
+    return Usage{"usage: cinematic on|off"};
+}
+
+Parsed label(const std::vector<std::string>& w) {
+    const std::string setting = w.size() == 2 ? lower(w[1]) : "";
+    if (setting == "off") return Command{Label{LabelMode::Off}};
+    if (setting == "on") return Command{Label{LabelMode::On}};
+    if (setting == "active") return Command{Label{LabelMode::Active}};
+    if (setting == "all") return Command{Label{LabelMode::All}};
+    if (setting == "auto") return Command{SetLabelLook{LabelLook::Auto}};
+    if (setting == "day") return Command{SetLabelLook{LabelLook::Day}};
+    if (setting == "night") return Command{SetLabelLook{LabelLook::Night}};
+    if (setting == "card") return Command{SetLabelStyle{LabelStyle::Card}};
+    if (setting == "radar") return Command{SetLabelStyle{LabelStyle::Radar}};
+    return Usage{"usage: labels off|on|active|all, labels auto|day|night, or labels card|radar"};
+}
+
+Parsed radar(const std::vector<std::string>& w) {
+    const std::string setting = w.size() == 2 ? lower(w[1]) : "";
+    if (setting == "on") return Command{Radar{true}};
+    if (setting == "off") return Command{Radar{false}};
+    return Usage{"usage: radar on|off"};
+}
+
+}  // namespace
+
+Parsed parse(std::string_view line) {
+    const auto w = words(line);
+    if (w.empty()) return Empty{};
+    const std::string name = lower(w[0]);
+    if (name == "position" || name == "pos") return position(w);
+    if (name == "track") return track(w);
+    if (name == "autozoom") return autoZoom(w);
+    if (name == "cinematic") return cinematic(w);
+    // `label` is its old name.
+    if (name == "labels" || name == "label") return label(w);
+    if (name == "radar") return radar(w);
+
+    const auto bare = [&](Command command) -> Parsed {
+        if (w.size() > 1) return Usage{"usage: " + name};
+        return command;
+    };
+    if (name == "acquire") return acquire(w);
+    if (name == "release") return bare(Release{});
+    if (name == "none") return bare(ClearTarget{});
+    if (name == "reset") return bare(Reset{});
+    if (name == "status") return bare(Status{});
+    if (name == "help") return bare(Help{});
+    if (name == "quit") return bare(Quit{});
+    return Usage{"unknown command '" + w[0] + "': type help"};
+}
+
+std::string helpText(Front front) {
+    std::vector<std::pair<std::string, std::string>> lines{
+        {"acquire", "take the sim's camera where it is"},
+        {"acquire [ICAO] <view>", "take the camera at a saved view"},
+        {"release", "give the camera back"},
+        {"position <lat> <lon> [alt]", "move the camera (alt in m MSL; left out, keeps the current one)"},
+        {"position save [ICAO] <view>", "save the camera's view under that name"},
+        {"position load [ICAO] <view>", "move the camera to a saved view"},
+        {"position list [ICAO]", "list an airport's saved views"},
+        {"position default [ICAO] <view>", "make a saved view the airport's default"},
+        {"position delete [ICAO] <view>", "remove a saved view"},
+        {"track <callsign>", "aim at that aircraft"},
+        {"none", "stop aiming at an aircraft"},
+        {"autozoom off|on|spotter", "zoom with the target's distance (spotter: close up), or stop"},
+        {"cinematic on|off", "swing the camera to a new aircraft, or jump straight to it"},
+        {"labels off|on|active|all",
+         "label the aircraft, or also those near the camera (active: not parked)"},
+        {"labels auto|day|night", "dark labels at night in the sim, or always light or dark"},
+        {"labels card|radar", "label with airline and route, or as a controller's radar label"},
+        {"reset", "centre the aircraft again after the look keys"},
+        {"status", "show the camera, target and X-Plane link"},
+    };
+    if (front == Front::Console)
+        lines.emplace_back("quit", "release the camera and exit");
+    else
+        lines.emplace_back("radar on|off",
+                           "draw the camera and saved views on the radar screen, or hide them");
+    std::size_t width = 0;
+    for (const auto& [form, _] : lines) width = std::max(width, form.size());
+    std::string text;
+    for (const auto& [form, what] : lines) {
+        if (!text.empty()) text += '\n';
+        text += form + std::string(width + 2 - form.size(), ' ') + what;
+    }
+    text += "\nWithout an ICAO, the airport is the last one named, or the one whose views are nearby.";
+    text += "\npos is short for position.";
+    return text;
+}
+
+}  // namespace spyglass::console

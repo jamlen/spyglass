@@ -1,0 +1,48 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "saved-views.schema.json",
+  "title": "SavedViews",
+  "description": "What the app keeps between runs: named camera views by airport (issue #44), and whether cinematic is on.",
+  "type": "object",
+  "properties": {
+    "cinematic": {
+      "type": ["boolean", "null"],
+      "description": "Whether the camera swings to a new target; absent: it does."
+    },
+    "airports": {
+      "type": "array",
+      "maxItems": 500,
+      "items": {
+        "title": "AirportViews",
+        "type": "object",
+        "properties": {
+          "icao": { "type": "string", "pattern": "^[A-Z]{4}$" },
+          "defaultView": {
+            "type": ["string", "null"],
+            "pattern": "^[a-z0-9_-]{1,32}$",
+            "description": "The view marked as the airport's default; absent or null, the first is."
+          },
+          "views": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 100,
+            "description": "In the order first saved.",
+            "items": {
+              "title": "NamedView",
+              "type": "object",
+              "properties": {
+                "name": { "type": "string", "pattern": "^[a-z0-9_-]{1,32}$" },
+                "view": { "$ref": "view.schema.json" }
+              },
+              "required": ["name", "view"],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": ["icao", "views"],
+        "additionalProperties": false
+      }
+    }
+  },
+  "required": ["airports"]
+}

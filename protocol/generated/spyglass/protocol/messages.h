@@ -1,0 +1,1503 @@
+//  To parse this JSON data, first install
+//
+//      json.hpp  https://github.com/nlohmann/json
+//
+//  Then include this file, and then do
+//
+//     Intent data = nlohmann::json::parse(jsonString);
+//     XplaneState data = nlohmann::json::parse(jsonString);
+//     SavedViews data = nlohmann::json::parse(jsonString);
+//     EsRequest data = nlohmann::json::parse(jsonString);
+//     EsStatus data = nlohmann::json::parse(jsonString);
+//     BrowserSelection data = nlohmann::json::parse(jsonString);
+//     BrowserRequest data = nlohmann::json::parse(jsonString);
+//     BrowserStatus data = nlohmann::json::parse(jsonString);
+
+#pragma once
+
+#include <optional>
+#include <nlohmann/json.hpp>
+
+#ifndef NLOHMANN_OPT_HELPER
+#define NLOHMANN_OPT_HELPER
+namespace nlohmann {
+    template <typename T>
+    struct adl_serializer<std::shared_ptr<T>> {
+        static void to_json(json & j, const std::shared_ptr<T> & opt) {
+            if (!opt) j = nullptr; else j = *opt;
+        }
+
+        static std::shared_ptr<T> from_json(const json & j) {
+            if (j.is_null()) return std::shared_ptr<T>(); else return std::make_shared<T>(j.get<T>());
+        }
+    };
+    template <typename T>
+    struct adl_serializer<std::optional<T>> {
+        static void to_json(json & j, const std::optional<T> & opt) {
+            if (!opt) j = nullptr; else j = *opt;
+        }
+
+        static std::optional<T> from_json(const json & j) {
+            if (j.is_null()) return std::optional<T>(); else return std::make_optional<T>(j.get<T>());
+        }
+    };
+}
+#endif
+
+namespace spyglass {
+namespace protocol {
+    using nlohmann::json;
+
+    #ifndef NLOHMANN_UNTYPED_spyglass_protocol_HELPER
+    #define NLOHMANN_UNTYPED_spyglass_protocol_HELPER
+    inline json get_untyped(const json & j, const char * property) {
+        if (j.find(property) != j.end()) {
+            return j.at(property).get<json>();
+        }
+        return json();
+    }
+
+    inline json get_untyped(const json & j, std::string property) {
+        return get_untyped(j, property.data());
+    }
+    #endif
+
+    #ifndef NLOHMANN_OPTIONAL_spyglass_protocol_HELPER
+    #define NLOHMANN_OPTIONAL_spyglass_protocol_HELPER
+    template <typename T>
+    inline std::shared_ptr<T> get_heap_optional(const json & j, const char * property) {
+        auto it = j.find(property);
+        if (it != j.end() && !it->is_null()) {
+            return j.at(property).get<std::shared_ptr<T>>();
+        }
+        return std::shared_ptr<T>();
+    }
+
+    template <typename T>
+    inline std::shared_ptr<T> get_heap_optional(const json & j, std::string property) {
+        return get_heap_optional<T>(j, property.data());
+    }
+    template <typename T>
+    inline std::optional<T> get_stack_optional(const json & j, const char * property) {
+        auto it = j.find(property);
+        if (it != j.end() && !it->is_null()) {
+            return j.at(property).get<std::optional<T>>();
+        }
+        return std::optional<T>();
+    }
+
+    template <typename T>
+    inline std::optional<T> get_stack_optional(const json & j, std::string property) {
+        return get_stack_optional<T>(j, property.data());
+    }
+    #endif
+
+    /**
+     * How far to move the followed aircraft on screen, in shares of the view's width (ADR 0012).
+     */
+    struct Nudge {
+        /**
+         * To the right; negative is left.
+         */
+        double rightShare;
+        /**
+         * Up; negative is down.
+         */
+        double upShare;
+    };
+
+    enum class Others : int { ACTIVE, ALL };
+
+    enum class IntentType : int { INTENT };
+
+    /**
+     * A camera view: position (MSL), aim and zoom.
+     *
+     * Where X-Plane's camera is now, held or not.
+     */
+    struct View {
+        /**
+         * Metres above mean sea level.
+         */
+        double altM;
+        double headingDeg;
+        double latDeg;
+        double lonDeg;
+        double pitchDeg;
+        /**
+         * 1 is normal; 2 magnifies twice.
+         */
+        double zoom;
+    };
+
+    /**
+     * App to X-Plane plugin: what the camera should do (ADR 0011 rule 2).
+     */
+    struct Intent {
+        /**
+         * Raised each time the user asks for the camera (ADR 0011 rule 3).
+         */
+        int64_t acquireId;
+        /**
+         * The share of the view's width the target's wingspan fills, zooming with its distance
+         * (issue #33); null for off.
+         */
+        std::optional<double> autoZoom;
+        /**
+         * Cut to a new target instead of gliding to it; absent: glide.
+         */
+        std::optional<bool> cutToTarget;
+        /**
+         * Whether the plugin should hold the camera.
+         */
+        bool hold;
+        /**
+         * How far to move the followed aircraft on screen, in shares of the view's width (ADR 0012).
+         */
+        Nudge nudge;
+        /**
+         * Which other aircraft near the camera to report, for their labels: those not parked, or
+         * all; absent: none (ADR 0015).
+         */
+        std::optional<Others> others;
+        int64_t seq;
+        /**
+         * The callsign to aim at; absent: none.
+         */
+        std::optional<std::string> target;
+        IntentType type;
+        int64_t v;
+        /**
+         * Where to hold the camera; absent: X-Plane's view when taken.
+         */
+        std::optional<View> view;
+    };
+
+    /**
+     * lost: X-Plane took the camera back for acquireId, and the plugin won't take it again for
+     * that id.
+     */
+    enum class CameraHold : int { FREE, HELD, LOST };
+
+    /**
+     * Look and zoom key presses since the plugin started, while the camera was held; counts
+     * only rise (ADR 0012).
+     */
+    struct Keys {
+        /**
+         * Presses of look down.
+         */
+        int64_t lookDown;
+        /**
+         * Presses of look left.
+         */
+        int64_t lookLeft;
+        /**
+         * Presses of look right.
+         */
+        int64_t lookRight;
+        /**
+         * Presses of look up.
+         */
+        int64_t lookUp;
+        /**
+         * Presses of zoom in.
+         */
+        int64_t zoomIn;
+        /**
+         * Presses of zoom out.
+         */
+        int64_t zoomOut;
+    };
+
+    struct OtherAircraft {
+        /**
+         * Its ICAO type designator; absent if the sim doesn't give it.
+         */
+        std::optional<std::string> aircraftType;
+        /**
+         * Its height above mean sea level.
+         */
+        double altM;
+        std::string callsign;
+        /**
+         * From the camera.
+         */
+        double rangeM;
+        /**
+         * Where it is in the view, as the target's rightShare.
+         */
+        double rightShare;
+        /**
+         * Its wingspan; absent if not known.
+         */
+        std::optional<double> spanM;
+        /**
+         * Likewise, as upShare.
+         */
+        double upShare;
+    };
+
+    struct OthersReport {
+        /**
+         * The nearest first.
+         */
+        std::vector<OtherAircraft> aircraft;
+        /**
+         * The zoom they were shown at.
+         */
+        double zoom;
+    };
+
+    enum class TargetState : int { BAD_POSITION, NOT_FOUND, TRACKING };
+
+    struct TargetReport {
+        /**
+         * The aircraft's ICAO type designator; absent if the sim doesn't give it.
+         */
+        std::optional<std::string> aircraftType;
+        /**
+         * The aircraft's height above mean sea level, or where it was last found; absent if never
+         * found.
+         */
+        std::optional<double> altM;
+        std::string callsign;
+        /**
+         * To the aircraft, or where it was last found; absent if never found.
+         */
+        std::optional<double> rangeM;
+        /**
+         * How far right of the middle of the view the aircraft was in the last frame, in shares of
+         * the view's width; absent when it was never found, and until the camera has settled on it.
+         * It differs from the nudge while a look key moves it (ADR 0015).
+         */
+        std::optional<double> rightShare;
+        /**
+         * The aircraft's wingspan; absent if the sim doesn't give it.
+         */
+        std::optional<double> spanM;
+        TargetState state;
+        /**
+         * How far above the middle, likewise.
+         */
+        std::optional<double> upShare;
+        /**
+         * The zoom the camera showed the aircraft at in its last frame; absent before the first.
+         * The zoom keys take over from it when auto-zoom is on.
+         */
+        std::optional<double> zoom;
+    };
+
+    enum class XplaneStateType : int { XPLANE_STATE };
+
+    /**
+     * X-Plane plugin to app: what the plugin is doing (ADR 0011 rule 5).
+     */
+    struct XplaneState {
+        int64_t acquireId;
+        /**
+         * The last intent applied; absent before the first.
+         */
+        std::optional<int64_t> appliedSeq;
+        /**
+         * lost: X-Plane took the camera back for acquireId, and the plugin won't take it again for
+         * that id.
+         */
+        CameraHold camera;
+        /**
+         * Look and zoom key presses since the plugin started, while the camera was held; counts
+         * only rise (ADR 0012).
+         */
+        Keys keys;
+        /**
+         * The other aircraft near the camera and in its view, when the intent asks for them and the
+         * camera is held; empty while the camera moves to a new target (ADR 0015).
+         */
+        std::optional<OthersReport> others;
+        int64_t seq;
+        /**
+         * The target the plugin was given; absent: none.
+         */
+        std::optional<TargetReport> target;
+        XplaneStateType type;
+        int64_t v;
+        /**
+         * Where X-Plane's camera is now, held or not.
+         */
+        View view;
+    };
+
+    struct NamedView {
+        std::string name;
+        View view;
+    };
+
+    struct AirportViews {
+        /**
+         * The view marked as the airport's default; absent or null, the first is.
+         */
+        std::optional<std::string> defaultView;
+        std::string icao;
+        /**
+         * In the order first saved.
+         */
+        std::vector<NamedView> views;
+    };
+
+    /**
+     * What the app keeps between runs: named camera views by airport (issue #44), and whether
+     * cinematic is on.
+     */
+    struct SavedViews {
+        std::vector<AirportViews> airports;
+        /**
+         * Whether the camera swings to a new target; absent: it does.
+         */
+        std::optional<bool> cinematic;
+    };
+
+    struct EsFlight {
+        /**
+         * ICAO type designator.
+         */
+        std::optional<std::string> aircraftType;
+        /**
+         * The aircraft, as in esStatus's following.
+         */
+        std::string callsign;
+        /**
+         * ICAO code of the arrival airport.
+         */
+        std::optional<std::string> destination;
+        /**
+         * ICAO code of the departure airport.
+         */
+        std::optional<std::string> origin;
+        /**
+         * ICAO wake turbulence category.
+         */
+        std::optional<std::string> wake;
+    };
+
+    /**
+     * The auto-zoom in use.
+     */
+    enum class EsAutoZoom : int { OFF, ON, SPOTTER };
+
+    enum class EsRequestKind : int { ACQUIRE, AUTOZOOM, CINEMATIC, LABEL, NONE, POSITION, POSITION_DEFAULT, POSITION_DELETE, POSITION_LIST, POSITION_LOAD, POSITION_SAVE, RELEASE, RESET, STATUS, TRACK };
+
+    enum class EsLabel : int { ACTIVE, ALL, AUTO, CARD, DAY, NIGHT, OFF, ON, RADAR };
+
+    struct EsCommand {
+        /**
+         * Metres above mean sea level for position; null keeps the current altitude, and it is null
+         * for any other kind.
+         */
+        std::optional<double> altM;
+        /**
+         * How auto-zoom frames the target: given for autozoom, and only for autozoom.
+         */
+        std::optional<EsAutoZoom> autoZoom;
+        /**
+         * The aircraft to track: given for track, and only for track.
+         */
+        std::optional<std::string> callsign;
+        /**
+         * Whether the camera swings to a new target, or cuts to it: given for cinematic, and only
+         * for cinematic.
+         */
+        std::optional<bool> cinematic;
+        /**
+         * The airport of a saved view: may be given for acquire and the position kinds that name a
+         * view, and positionList; null leaves it to the airport in context (issue #44).
+         */
+        std::optional<std::string> icao;
+        EsRequestKind kind;
+        /**
+         * Which aircraft to label (on is the one followed, active also the others that aren't
+         * parked), how the labels look: by the light in the sim, or always for day or night; or
+         * their style: the card, or a controller's radar label. Given for label, and only for label.
+         */
+        std::optional<EsLabel> label;
+        /**
+         * Degrees north to move the camera to: given for position, and only for position.
+         */
+        std::optional<double> latDeg;
+        /**
+         * Degrees east to move the camera to: given for position, and only for position.
+         */
+        std::optional<double> lonDeg;
+        /**
+         * A saved view's name: given for positionSave, positionLoad, positionDefault and
+         * positionDelete, may be for acquire, and is null for any other kind.
+         */
+        std::optional<std::string> view;
+    };
+
+    enum class EsRequestType : int { ES_REQUEST };
+
+    /**
+     * EuroScope plugin to app: the user's latest request, until the app answers it (ADR 0013
+     * rule 2).
+     */
+    struct EsRequest {
+        /**
+         * The flight plan of the aircraft the app says it follows, for its label (ADR 0015);
+         * absent: none known.
+         */
+        std::optional<EsFlight> flight;
+        /**
+         * The request requestId names; absent once the app has answered it, or before the first.
+         */
+        std::optional<EsCommand> request;
+        /**
+         * Raised for each request; the first is above the plugin's load time in ms since the epoch,
+         * so ids are new across reloads.
+         */
+        int64_t requestId;
+        int64_t seq;
+        EsRequestType type;
+        int64_t v;
+    };
+
+    struct EsCamera {
+        /**
+         * The view's heading when it follows no aircraft; following one, it faces the aircraft.
+         */
+        double headingDeg;
+        double latDeg;
+        double lonDeg;
+    };
+
+    enum class EsStatusType : int { ES_STATUS };
+
+    struct EsSavedView {
+        /**
+         * The held camera is at this view.
+         */
+        bool active;
+        double headingDeg;
+        std::string icao;
+        double latDeg;
+        double lonDeg;
+        std::string name;
+    };
+
+    /**
+     * App to EuroScope plugin: answers, notices and the aircraft followed (ADR 0013 rules 4 and
+     * 5).
+     */
+    struct EsStatus {
+        /**
+         * The last requestId the app carried out; 0 before the first.
+         */
+        int64_t answeredId;
+        /**
+         * The held camera, for the plugin to draw on the radar screen: where it is and the way its
+         * view faces. Absent or null while the camera isn't held.
+         */
+        std::optional<EsCamera> camera;
+        /**
+         * The aircraft the camera follows; absent: none. Ctrl+click on it means none (issue #36).
+         */
+        std::optional<std::string> following;
+        /**
+         * The lines messageId names, to show in EuroScope once: answers to the plugin's requests
+         * and the app's notices.
+         */
+        std::vector<std::string> lines;
+        /**
+         * Changes with each new set of lines; the first is above the app's start time in ms since
+         * the epoch, so ids are new across restarts.
+         */
+        int64_t messageId;
+        int64_t seq;
+        EsStatusType type;
+        int64_t v;
+        /**
+         * The saved views nearest the camera (issue #44), nearest first, for the plugin to draw
+         * with their names. Absent or null: none near.
+         */
+        std::optional<std::vector<EsSavedView>> views;
+    };
+
+    /**
+     * broken: an aircraft's panel is open but its callsign can't be read, so callsign means
+     * nothing.
+     */
+    enum class BrowserReader : int { BROKEN, OK };
+
+    enum class BrowserSelectionType : int { BROWSER_SELECTION };
+
+    /**
+     * Browser extension to app: the aircraft selected on a supported website, or none while
+     * following is switched off (ADR 0014 rule 3).
+     */
+    struct BrowserSelection {
+        /**
+         * The aircraft selected, or null for none.
+         */
+        std::optional<std::string> callsign;
+        /**
+         * broken: an aircraft's panel is open but its callsign can't be read, so callsign means
+         * nothing.
+         */
+        BrowserReader reader;
+        int64_t seq;
+        /**
+         * The website's name in the extension's settings, to show the user; null before any site
+         * was read.
+         */
+        std::optional<std::string> site;
+        BrowserSelectionType type;
+        int64_t v;
+    };
+
+    /**
+     * Which aircraft have a label (ADR 0015).
+     */
+    enum class BrowserLabel : int { ACTIVE, ALL, OFF, ON };
+
+    /**
+     * A saved view's airport and name (issue #44), as the browser extension's menu names it.
+     */
+    struct BrowserView {
+        std::string icao;
+        std::string name;
+    };
+
+    enum class BrowserRequestType : int { BROWSER_REQUEST };
+
+    /**
+     * Browser extension to app: what the user chose in its menu, sent once; the parts not
+     * chosen are null (ADR 0014 rule 11).
+     */
+    struct BrowserRequest {
+        /**
+         * The auto-zoom to use, or null to leave it.
+         */
+        std::optional<EsAutoZoom> autoZoom;
+        /**
+         * true to take the sim's camera, false to give it back.
+         */
+        std::optional<bool> hold;
+        /**
+         * Which aircraft to label, or null to leave it.
+         */
+        std::optional<BrowserLabel> label;
+        /**
+         * The saved view to move the camera to.
+         */
+        std::optional<BrowserView> load;
+        /**
+         * The name to save the camera's view under, over any saved there before.
+         */
+        std::optional<BrowserView> save;
+        int64_t seq;
+        BrowserRequestType type;
+        int64_t v;
+    };
+
+    /**
+     * Whether Spyglass holds the sim's camera, or is asking for it.
+     */
+    enum class BrowserCamera : int { ASKING, FREE, HELD };
+
+    struct BrowserCameraAt {
+        /**
+         * The aircraft the camera follows, whoever chose it.
+         */
+        std::optional<std::string> following;
+        /**
+         * The view's heading when it follows no aircraft; following one, it faces the aircraft.
+         */
+        double headingDeg;
+        double latDeg;
+        double lonDeg;
+    };
+
+    enum class BrowserStatusType : int { BROWSER_STATUS };
+
+    struct BrowserSavedView {
+        double headingDeg;
+        std::string icao;
+        double latDeg;
+        double lonDeg;
+        std::string name;
+    };
+
+    /**
+     * App to browser extension: whether the camera follows the browser's aircraft, and the
+     * settings its menu shows (ADR 0014 rule 3).
+     */
+    struct BrowserStatus {
+        /**
+         * The airport in context, offered for saving a view.
+         */
+        std::optional<std::string> airport;
+        /**
+         * What Spyglass said to the menu's last request, for a few seconds.
+         */
+        std::optional<std::string> answer;
+        /**
+         * The saved view the held camera is at, or null.
+         */
+        std::optional<BrowserView> at;
+        /**
+         * The auto-zoom in use.
+         */
+        EsAutoZoom autoZoom;
+        /**
+         * Whether Spyglass holds the sim's camera, or is asking for it.
+         */
+        BrowserCamera camera;
+        /**
+         * The held camera, for the extension to draw on the website's map; null while it isn't held.
+         */
+        std::optional<BrowserCameraAt> cameraAt;
+        /**
+         * Which aircraft have a label (ADR 0015).
+         */
+        BrowserLabel label;
+        /**
+         * Why only the followed aircraft has a label though more were asked for, or null.
+         */
+        std::optional<std::string> labelNote;
+        /**
+         * Why the camera isn't following the browser's aircraft, to show the user; null while it is.
+         */
+        std::optional<std::string> reason;
+        int64_t seq;
+        /**
+         * The browser's aircraft while the camera follows it, otherwise null.
+         */
+        std::optional<std::string> tracking;
+        BrowserStatusType type;
+        int64_t v;
+        /**
+         * The saved views, those of the airport in context first (issue #44).
+         */
+        std::vector<BrowserSavedView> views;
+    };
+}
+}
+
+namespace spyglass {
+namespace protocol {
+    void from_json(const json & j, Nudge & x);
+    void to_json(json & j, const Nudge & x);
+
+    void from_json(const json & j, View & x);
+    void to_json(json & j, const View & x);
+
+    void from_json(const json & j, Intent & x);
+    void to_json(json & j, const Intent & x);
+
+    void from_json(const json & j, Keys & x);
+    void to_json(json & j, const Keys & x);
+
+    void from_json(const json & j, OtherAircraft & x);
+    void to_json(json & j, const OtherAircraft & x);
+
+    void from_json(const json & j, OthersReport & x);
+    void to_json(json & j, const OthersReport & x);
+
+    void from_json(const json & j, TargetReport & x);
+    void to_json(json & j, const TargetReport & x);
+
+    void from_json(const json & j, XplaneState & x);
+    void to_json(json & j, const XplaneState & x);
+
+    void from_json(const json & j, NamedView & x);
+    void to_json(json & j, const NamedView & x);
+
+    void from_json(const json & j, AirportViews & x);
+    void to_json(json & j, const AirportViews & x);
+
+    void from_json(const json & j, SavedViews & x);
+    void to_json(json & j, const SavedViews & x);
+
+    void from_json(const json & j, EsFlight & x);
+    void to_json(json & j, const EsFlight & x);
+
+    void from_json(const json & j, EsCommand & x);
+    void to_json(json & j, const EsCommand & x);
+
+    void from_json(const json & j, EsRequest & x);
+    void to_json(json & j, const EsRequest & x);
+
+    void from_json(const json & j, EsCamera & x);
+    void to_json(json & j, const EsCamera & x);
+
+    void from_json(const json & j, EsSavedView & x);
+    void to_json(json & j, const EsSavedView & x);
+
+    void from_json(const json & j, EsStatus & x);
+    void to_json(json & j, const EsStatus & x);
+
+    void from_json(const json & j, BrowserSelection & x);
+    void to_json(json & j, const BrowserSelection & x);
+
+    void from_json(const json & j, BrowserView & x);
+    void to_json(json & j, const BrowserView & x);
+
+    void from_json(const json & j, BrowserRequest & x);
+    void to_json(json & j, const BrowserRequest & x);
+
+    void from_json(const json & j, BrowserCameraAt & x);
+    void to_json(json & j, const BrowserCameraAt & x);
+
+    void from_json(const json & j, BrowserSavedView & x);
+    void to_json(json & j, const BrowserSavedView & x);
+
+    void from_json(const json & j, BrowserStatus & x);
+    void to_json(json & j, const BrowserStatus & x);
+
+    void from_json(const json & j, Others & x);
+    void to_json(json & j, const Others & x);
+
+    void from_json(const json & j, IntentType & x);
+    void to_json(json & j, const IntentType & x);
+
+    void from_json(const json & j, CameraHold & x);
+    void to_json(json & j, const CameraHold & x);
+
+    void from_json(const json & j, TargetState & x);
+    void to_json(json & j, const TargetState & x);
+
+    void from_json(const json & j, XplaneStateType & x);
+    void to_json(json & j, const XplaneStateType & x);
+
+    void from_json(const json & j, EsAutoZoom & x);
+    void to_json(json & j, const EsAutoZoom & x);
+
+    void from_json(const json & j, EsRequestKind & x);
+    void to_json(json & j, const EsRequestKind & x);
+
+    void from_json(const json & j, EsLabel & x);
+    void to_json(json & j, const EsLabel & x);
+
+    void from_json(const json & j, EsRequestType & x);
+    void to_json(json & j, const EsRequestType & x);
+
+    void from_json(const json & j, EsStatusType & x);
+    void to_json(json & j, const EsStatusType & x);
+
+    void from_json(const json & j, BrowserReader & x);
+    void to_json(json & j, const BrowserReader & x);
+
+    void from_json(const json & j, BrowserSelectionType & x);
+    void to_json(json & j, const BrowserSelectionType & x);
+
+    void from_json(const json & j, BrowserLabel & x);
+    void to_json(json & j, const BrowserLabel & x);
+
+    void from_json(const json & j, BrowserRequestType & x);
+    void to_json(json & j, const BrowserRequestType & x);
+
+    void from_json(const json & j, BrowserCamera & x);
+    void to_json(json & j, const BrowserCamera & x);
+
+    void from_json(const json & j, BrowserStatusType & x);
+    void to_json(json & j, const BrowserStatusType & x);
+
+    inline void from_json(const json & j, Nudge& x) {
+        x.rightShare = j.at("rightShare").get<double>();
+        x.upShare = j.at("upShare").get<double>();
+    }
+
+    inline void to_json(json & j, const Nudge & x) {
+        j = json::object();
+        j["rightShare"] = x.rightShare;
+        j["upShare"] = x.upShare;
+    }
+
+    inline void from_json(const json & j, View& x) {
+        x.altM = j.at("altM").get<double>();
+        x.headingDeg = j.at("headingDeg").get<double>();
+        x.latDeg = j.at("latDeg").get<double>();
+        x.lonDeg = j.at("lonDeg").get<double>();
+        x.pitchDeg = j.at("pitchDeg").get<double>();
+        x.zoom = j.at("zoom").get<double>();
+    }
+
+    inline void to_json(json & j, const View & x) {
+        j = json::object();
+        j["altM"] = x.altM;
+        j["headingDeg"] = x.headingDeg;
+        j["latDeg"] = x.latDeg;
+        j["lonDeg"] = x.lonDeg;
+        j["pitchDeg"] = x.pitchDeg;
+        j["zoom"] = x.zoom;
+    }
+
+    inline void from_json(const json & j, Intent& x) {
+        x.acquireId = j.at("acquireId").get<int64_t>();
+        x.autoZoom = get_stack_optional<double>(j, "autoZoom");
+        x.cutToTarget = get_stack_optional<bool>(j, "cutToTarget");
+        x.hold = j.at("hold").get<bool>();
+        x.nudge = j.at("nudge").get<Nudge>();
+        x.others = get_stack_optional<Others>(j, "others");
+        x.seq = j.at("seq").get<int64_t>();
+        x.target = get_stack_optional<std::string>(j, "target");
+        x.type = j.at("type").get<IntentType>();
+        x.v = j.at("v").get<int64_t>();
+        x.view = get_stack_optional<View>(j, "view");
+    }
+
+    inline void to_json(json & j, const Intent & x) {
+        j = json::object();
+        j["acquireId"] = x.acquireId;
+        j["autoZoom"] = x.autoZoom;
+        j["cutToTarget"] = x.cutToTarget;
+        j["hold"] = x.hold;
+        j["nudge"] = x.nudge;
+        j["others"] = x.others;
+        j["seq"] = x.seq;
+        j["target"] = x.target;
+        j["type"] = x.type;
+        j["v"] = x.v;
+        j["view"] = x.view;
+    }
+
+    inline void from_json(const json & j, Keys& x) {
+        x.lookDown = j.at("lookDown").get<int64_t>();
+        x.lookLeft = j.at("lookLeft").get<int64_t>();
+        x.lookRight = j.at("lookRight").get<int64_t>();
+        x.lookUp = j.at("lookUp").get<int64_t>();
+        x.zoomIn = j.at("zoomIn").get<int64_t>();
+        x.zoomOut = j.at("zoomOut").get<int64_t>();
+    }
+
+    inline void to_json(json & j, const Keys & x) {
+        j = json::object();
+        j["lookDown"] = x.lookDown;
+        j["lookLeft"] = x.lookLeft;
+        j["lookRight"] = x.lookRight;
+        j["lookUp"] = x.lookUp;
+        j["zoomIn"] = x.zoomIn;
+        j["zoomOut"] = x.zoomOut;
+    }
+
+    inline void from_json(const json & j, OtherAircraft& x) {
+        x.aircraftType = get_stack_optional<std::string>(j, "aircraftType");
+        x.altM = j.at("altM").get<double>();
+        x.callsign = j.at("callsign").get<std::string>();
+        x.rangeM = j.at("rangeM").get<double>();
+        x.rightShare = j.at("rightShare").get<double>();
+        x.spanM = get_stack_optional<double>(j, "spanM");
+        x.upShare = j.at("upShare").get<double>();
+    }
+
+    inline void to_json(json & j, const OtherAircraft & x) {
+        j = json::object();
+        j["aircraftType"] = x.aircraftType;
+        j["altM"] = x.altM;
+        j["callsign"] = x.callsign;
+        j["rangeM"] = x.rangeM;
+        j["rightShare"] = x.rightShare;
+        j["spanM"] = x.spanM;
+        j["upShare"] = x.upShare;
+    }
+
+    inline void from_json(const json & j, OthersReport& x) {
+        x.aircraft = j.at("aircraft").get<std::vector<OtherAircraft>>();
+        x.zoom = j.at("zoom").get<double>();
+    }
+
+    inline void to_json(json & j, const OthersReport & x) {
+        j = json::object();
+        j["aircraft"] = x.aircraft;
+        j["zoom"] = x.zoom;
+    }
+
+    inline void from_json(const json & j, TargetReport& x) {
+        x.aircraftType = get_stack_optional<std::string>(j, "aircraftType");
+        x.altM = get_stack_optional<double>(j, "altM");
+        x.callsign = j.at("callsign").get<std::string>();
+        x.rangeM = get_stack_optional<double>(j, "rangeM");
+        x.rightShare = get_stack_optional<double>(j, "rightShare");
+        x.spanM = get_stack_optional<double>(j, "spanM");
+        x.state = j.at("state").get<TargetState>();
+        x.upShare = get_stack_optional<double>(j, "upShare");
+        x.zoom = get_stack_optional<double>(j, "zoom");
+    }
+
+    inline void to_json(json & j, const TargetReport & x) {
+        j = json::object();
+        j["aircraftType"] = x.aircraftType;
+        j["altM"] = x.altM;
+        j["callsign"] = x.callsign;
+        j["rangeM"] = x.rangeM;
+        j["rightShare"] = x.rightShare;
+        j["spanM"] = x.spanM;
+        j["state"] = x.state;
+        j["upShare"] = x.upShare;
+        j["zoom"] = x.zoom;
+    }
+
+    inline void from_json(const json & j, XplaneState& x) {
+        x.acquireId = j.at("acquireId").get<int64_t>();
+        x.appliedSeq = get_stack_optional<int64_t>(j, "appliedSeq");
+        x.camera = j.at("camera").get<CameraHold>();
+        x.keys = j.at("keys").get<Keys>();
+        x.others = get_stack_optional<OthersReport>(j, "others");
+        x.seq = j.at("seq").get<int64_t>();
+        x.target = get_stack_optional<TargetReport>(j, "target");
+        x.type = j.at("type").get<XplaneStateType>();
+        x.v = j.at("v").get<int64_t>();
+        x.view = j.at("view").get<View>();
+    }
+
+    inline void to_json(json & j, const XplaneState & x) {
+        j = json::object();
+        j["acquireId"] = x.acquireId;
+        j["appliedSeq"] = x.appliedSeq;
+        j["camera"] = x.camera;
+        j["keys"] = x.keys;
+        j["others"] = x.others;
+        j["seq"] = x.seq;
+        j["target"] = x.target;
+        j["type"] = x.type;
+        j["v"] = x.v;
+        j["view"] = x.view;
+    }
+
+    inline void from_json(const json & j, NamedView& x) {
+        x.name = j.at("name").get<std::string>();
+        x.view = j.at("view").get<View>();
+    }
+
+    inline void to_json(json & j, const NamedView & x) {
+        j = json::object();
+        j["name"] = x.name;
+        j["view"] = x.view;
+    }
+
+    inline void from_json(const json & j, AirportViews& x) {
+        x.defaultView = get_stack_optional<std::string>(j, "defaultView");
+        x.icao = j.at("icao").get<std::string>();
+        x.views = j.at("views").get<std::vector<NamedView>>();
+    }
+
+    inline void to_json(json & j, const AirportViews & x) {
+        j = json::object();
+        j["defaultView"] = x.defaultView;
+        j["icao"] = x.icao;
+        j["views"] = x.views;
+    }
+
+    inline void from_json(const json & j, SavedViews& x) {
+        x.airports = j.at("airports").get<std::vector<AirportViews>>();
+        x.cinematic = get_stack_optional<bool>(j, "cinematic");
+    }
+
+    inline void to_json(json & j, const SavedViews & x) {
+        j = json::object();
+        j["airports"] = x.airports;
+        j["cinematic"] = x.cinematic;
+    }
+
+    inline void from_json(const json & j, EsFlight& x) {
+        x.aircraftType = get_stack_optional<std::string>(j, "aircraftType");
+        x.callsign = j.at("callsign").get<std::string>();
+        x.destination = get_stack_optional<std::string>(j, "destination");
+        x.origin = get_stack_optional<std::string>(j, "origin");
+        x.wake = get_stack_optional<std::string>(j, "wake");
+    }
+
+    inline void to_json(json & j, const EsFlight & x) {
+        j = json::object();
+        j["aircraftType"] = x.aircraftType;
+        j["callsign"] = x.callsign;
+        j["destination"] = x.destination;
+        j["origin"] = x.origin;
+        j["wake"] = x.wake;
+    }
+
+    inline void from_json(const json & j, EsCommand& x) {
+        x.altM = get_stack_optional<double>(j, "altM");
+        x.autoZoom = get_stack_optional<EsAutoZoom>(j, "autoZoom");
+        x.callsign = get_stack_optional<std::string>(j, "callsign");
+        x.cinematic = get_stack_optional<bool>(j, "cinematic");
+        x.icao = get_stack_optional<std::string>(j, "icao");
+        x.kind = j.at("kind").get<EsRequestKind>();
+        x.label = get_stack_optional<EsLabel>(j, "label");
+        x.latDeg = get_stack_optional<double>(j, "latDeg");
+        x.lonDeg = get_stack_optional<double>(j, "lonDeg");
+        x.view = get_stack_optional<std::string>(j, "view");
+    }
+
+    inline void to_json(json & j, const EsCommand & x) {
+        j = json::object();
+        j["altM"] = x.altM;
+        j["autoZoom"] = x.autoZoom;
+        j["callsign"] = x.callsign;
+        j["cinematic"] = x.cinematic;
+        j["icao"] = x.icao;
+        j["kind"] = x.kind;
+        j["label"] = x.label;
+        j["latDeg"] = x.latDeg;
+        j["lonDeg"] = x.lonDeg;
+        j["view"] = x.view;
+    }
+
+    inline void from_json(const json & j, EsRequest& x) {
+        x.flight = get_stack_optional<EsFlight>(j, "flight");
+        x.request = get_stack_optional<EsCommand>(j, "request");
+        x.requestId = j.at("requestId").get<int64_t>();
+        x.seq = j.at("seq").get<int64_t>();
+        x.type = j.at("type").get<EsRequestType>();
+        x.v = j.at("v").get<int64_t>();
+    }
+
+    inline void to_json(json & j, const EsRequest & x) {
+        j = json::object();
+        j["flight"] = x.flight;
+        j["request"] = x.request;
+        j["requestId"] = x.requestId;
+        j["seq"] = x.seq;
+        j["type"] = x.type;
+        j["v"] = x.v;
+    }
+
+    inline void from_json(const json & j, EsCamera& x) {
+        x.headingDeg = j.at("headingDeg").get<double>();
+        x.latDeg = j.at("latDeg").get<double>();
+        x.lonDeg = j.at("lonDeg").get<double>();
+    }
+
+    inline void to_json(json & j, const EsCamera & x) {
+        j = json::object();
+        j["headingDeg"] = x.headingDeg;
+        j["latDeg"] = x.latDeg;
+        j["lonDeg"] = x.lonDeg;
+    }
+
+    inline void from_json(const json & j, EsSavedView& x) {
+        x.active = j.at("active").get<bool>();
+        x.headingDeg = j.at("headingDeg").get<double>();
+        x.icao = j.at("icao").get<std::string>();
+        x.latDeg = j.at("latDeg").get<double>();
+        x.lonDeg = j.at("lonDeg").get<double>();
+        x.name = j.at("name").get<std::string>();
+    }
+
+    inline void to_json(json & j, const EsSavedView & x) {
+        j = json::object();
+        j["active"] = x.active;
+        j["headingDeg"] = x.headingDeg;
+        j["icao"] = x.icao;
+        j["latDeg"] = x.latDeg;
+        j["lonDeg"] = x.lonDeg;
+        j["name"] = x.name;
+    }
+
+    inline void from_json(const json & j, EsStatus& x) {
+        x.answeredId = j.at("answeredId").get<int64_t>();
+        x.camera = get_stack_optional<EsCamera>(j, "camera");
+        x.following = get_stack_optional<std::string>(j, "following");
+        x.lines = j.at("lines").get<std::vector<std::string>>();
+        x.messageId = j.at("messageId").get<int64_t>();
+        x.seq = j.at("seq").get<int64_t>();
+        x.type = j.at("type").get<EsStatusType>();
+        x.v = j.at("v").get<int64_t>();
+        x.views = get_stack_optional<std::vector<EsSavedView>>(j, "views");
+    }
+
+    inline void to_json(json & j, const EsStatus & x) {
+        j = json::object();
+        j["answeredId"] = x.answeredId;
+        j["camera"] = x.camera;
+        j["following"] = x.following;
+        j["lines"] = x.lines;
+        j["messageId"] = x.messageId;
+        j["seq"] = x.seq;
+        j["type"] = x.type;
+        j["v"] = x.v;
+        j["views"] = x.views;
+    }
+
+    inline void from_json(const json & j, BrowserSelection& x) {
+        x.callsign = get_stack_optional<std::string>(j, "callsign");
+        x.reader = j.at("reader").get<BrowserReader>();
+        x.seq = j.at("seq").get<int64_t>();
+        x.site = get_stack_optional<std::string>(j, "site");
+        x.type = j.at("type").get<BrowserSelectionType>();
+        x.v = j.at("v").get<int64_t>();
+    }
+
+    inline void to_json(json & j, const BrowserSelection & x) {
+        j = json::object();
+        j["callsign"] = x.callsign;
+        j["reader"] = x.reader;
+        j["seq"] = x.seq;
+        j["site"] = x.site;
+        j["type"] = x.type;
+        j["v"] = x.v;
+    }
+
+    inline void from_json(const json & j, BrowserView& x) {
+        x.icao = j.at("icao").get<std::string>();
+        x.name = j.at("name").get<std::string>();
+    }
+
+    inline void to_json(json & j, const BrowserView & x) {
+        j = json::object();
+        j["icao"] = x.icao;
+        j["name"] = x.name;
+    }
+
+    inline void from_json(const json & j, BrowserRequest& x) {
+        x.autoZoom = get_stack_optional<EsAutoZoom>(j, "autoZoom");
+        x.hold = get_stack_optional<bool>(j, "hold");
+        x.label = get_stack_optional<BrowserLabel>(j, "label");
+        x.load = get_stack_optional<BrowserView>(j, "load");
+        x.save = get_stack_optional<BrowserView>(j, "save");
+        x.seq = j.at("seq").get<int64_t>();
+        x.type = j.at("type").get<BrowserRequestType>();
+        x.v = j.at("v").get<int64_t>();
+    }
+
+    inline void to_json(json & j, const BrowserRequest & x) {
+        j = json::object();
+        j["autoZoom"] = x.autoZoom;
+        j["hold"] = x.hold;
+        j["label"] = x.label;
+        j["load"] = x.load;
+        j["save"] = x.save;
+        j["seq"] = x.seq;
+        j["type"] = x.type;
+        j["v"] = x.v;
+    }
+
+    inline void from_json(const json & j, BrowserCameraAt& x) {
+        x.following = get_stack_optional<std::string>(j, "following");
+        x.headingDeg = j.at("headingDeg").get<double>();
+        x.latDeg = j.at("latDeg").get<double>();
+        x.lonDeg = j.at("lonDeg").get<double>();
+    }
+
+    inline void to_json(json & j, const BrowserCameraAt & x) {
+        j = json::object();
+        j["following"] = x.following;
+        j["headingDeg"] = x.headingDeg;
+        j["latDeg"] = x.latDeg;
+        j["lonDeg"] = x.lonDeg;
+    }
+
+    inline void from_json(const json & j, BrowserSavedView& x) {
+        x.headingDeg = j.at("headingDeg").get<double>();
+        x.icao = j.at("icao").get<std::string>();
+        x.latDeg = j.at("latDeg").get<double>();
+        x.lonDeg = j.at("lonDeg").get<double>();
+        x.name = j.at("name").get<std::string>();
+    }
+
+    inline void to_json(json & j, const BrowserSavedView & x) {
+        j = json::object();
+        j["headingDeg"] = x.headingDeg;
+        j["icao"] = x.icao;
+        j["latDeg"] = x.latDeg;
+        j["lonDeg"] = x.lonDeg;
+        j["name"] = x.name;
+    }
+
+    inline void from_json(const json & j, BrowserStatus& x) {
+        x.airport = get_stack_optional<std::string>(j, "airport");
+        x.answer = get_stack_optional<std::string>(j, "answer");
+        x.at = get_stack_optional<BrowserView>(j, "at");
+        x.autoZoom = j.at("autoZoom").get<EsAutoZoom>();
+        x.camera = j.at("camera").get<BrowserCamera>();
+        x.cameraAt = get_stack_optional<BrowserCameraAt>(j, "cameraAt");
+        x.label = j.at("label").get<BrowserLabel>();
+        x.labelNote = get_stack_optional<std::string>(j, "labelNote");
+        x.reason = get_stack_optional<std::string>(j, "reason");
+        x.seq = j.at("seq").get<int64_t>();
+        x.tracking = get_stack_optional<std::string>(j, "tracking");
+        x.type = j.at("type").get<BrowserStatusType>();
+        x.v = j.at("v").get<int64_t>();
+        x.views = j.at("views").get<std::vector<BrowserSavedView>>();
+    }
+
+    inline void to_json(json & j, const BrowserStatus & x) {
+        j = json::object();
+        j["airport"] = x.airport;
+        j["answer"] = x.answer;
+        j["at"] = x.at;
+        j["autoZoom"] = x.autoZoom;
+        j["camera"] = x.camera;
+        j["cameraAt"] = x.cameraAt;
+        j["label"] = x.label;
+        j["labelNote"] = x.labelNote;
+        j["reason"] = x.reason;
+        j["seq"] = x.seq;
+        j["tracking"] = x.tracking;
+        j["type"] = x.type;
+        j["v"] = x.v;
+        j["views"] = x.views;
+    }
+
+    inline void from_json(const json & j, Others & x) {
+        if (j == "active") x = Others::ACTIVE;
+        else if (j == "all") x = Others::ALL;
+        else { throw std::runtime_error("Cannot deserialize to enumeration \"Others\""); }
+    }
+
+    inline void to_json(json & j, const Others & x) {
+        switch (x) {
+            case Others::ACTIVE: j = "active"; break;
+            case Others::ALL: j = "all"; break;
+            default: throw std::runtime_error("Unexpected value in enumeration \"Others\": " + std::to_string(static_cast<int>(x)));
+        }
+    }
+
+    inline void from_json(const json & j, IntentType & x) {
+        if (j == "intent") x = IntentType::INTENT;
+        else { throw std::runtime_error("Cannot deserialize to enumeration \"IntentType\""); }
+    }
+
+    inline void to_json(json & j, const IntentType & x) {
+        switch (x) {
+            case IntentType::INTENT: j = "intent"; break;
+            default: throw std::runtime_error("Unexpected value in enumeration \"IntentType\": " + std::to_string(static_cast<int>(x)));
+        }
+    }
+
+    inline void from_json(const json & j, CameraHold & x) {
+        if (j == "free") x = CameraHold::FREE;
+        else if (j == "held") x = CameraHold::HELD;
+        else if (j == "lost") x = CameraHold::LOST;
+        else { throw std::runtime_error("Cannot deserialize to enumeration \"CameraHold\""); }
+    }
+
+    inline void to_json(json & j, const CameraHold & x) {
+        switch (x) {
+            case CameraHold::FREE: j = "free"; break;
+            case CameraHold::HELD: j = "held"; break;
+            case CameraHold::LOST: j = "lost"; break;
+            default: throw std::runtime_error("Unexpected value in enumeration \"CameraHold\": " + std::to_string(static_cast<int>(x)));
+        }
+    }
+
+    inline void from_json(const json & j, TargetState & x) {
+        if (j == "badPosition") x = TargetState::BAD_POSITION;
+        else if (j == "notFound") x = TargetState::NOT_FOUND;
+        else if (j == "tracking") x = TargetState::TRACKING;
+        else { throw std::runtime_error("Cannot deserialize to enumeration \"TargetState\""); }
+    }
+
+    inline void to_json(json & j, const TargetState & x) {
+        switch (x) {
+            case TargetState::BAD_POSITION: j = "badPosition"; break;
+            case TargetState::NOT_FOUND: j = "notFound"; break;
+            case TargetState::TRACKING: j = "tracking"; break;
+            default: throw std::runtime_error("Unexpected value in enumeration \"TargetState\": " + std::to_string(static_cast<int>(x)));
+        }
+    }
+
+    inline void from_json(const json & j, XplaneStateType & x) {
+        if (j == "xplaneState") x = XplaneStateType::XPLANE_STATE;
+        else { throw std::runtime_error("Cannot deserialize to enumeration \"XplaneStateType\""); }
+    }
+
+    inline void to_json(json & j, const XplaneStateType & x) {
+        switch (x) {
+            case XplaneStateType::XPLANE_STATE: j = "xplaneState"; break;
+            default: throw std::runtime_error("Unexpected value in enumeration \"XplaneStateType\": " + std::to_string(static_cast<int>(x)));
+        }
+    }
+
+    inline void from_json(const json & j, EsAutoZoom & x) {
+        if (j == "off") x = EsAutoZoom::OFF;
+        else if (j == "on") x = EsAutoZoom::ON;
+        else if (j == "spotter") x = EsAutoZoom::SPOTTER;
+        else { throw std::runtime_error("Cannot deserialize to enumeration \"EsAutoZoom\""); }
+    }
+
+    inline void to_json(json & j, const EsAutoZoom & x) {
+        switch (x) {
+            case EsAutoZoom::OFF: j = "off"; break;
+            case EsAutoZoom::ON: j = "on"; break;
+            case EsAutoZoom::SPOTTER: j = "spotter"; break;
+            default: throw std::runtime_error("Unexpected value in enumeration \"EsAutoZoom\": " + std::to_string(static_cast<int>(x)));
+        }
+    }
+
+    inline void from_json(const json & j, EsRequestKind & x) {
+        if (j == "acquire") x = EsRequestKind::ACQUIRE;
+        else if (j == "autozoom") x = EsRequestKind::AUTOZOOM;
+        else if (j == "cinematic") x = EsRequestKind::CINEMATIC;
+        else if (j == "label") x = EsRequestKind::LABEL;
+        else if (j == "none") x = EsRequestKind::NONE;
+        else if (j == "position") x = EsRequestKind::POSITION;
+        else if (j == "positionDefault") x = EsRequestKind::POSITION_DEFAULT;
+        else if (j == "positionDelete") x = EsRequestKind::POSITION_DELETE;
+        else if (j == "positionList") x = EsRequestKind::POSITION_LIST;
+        else if (j == "positionLoad") x = EsRequestKind::POSITION_LOAD;
+        else if (j == "positionSave") x = EsRequestKind::POSITION_SAVE;
+        else if (j == "release") x = EsRequestKind::RELEASE;
+        else if (j == "reset") x = EsRequestKind::RESET;
+        else if (j == "status") x = EsRequestKind::STATUS;
+        else if (j == "track") x = EsRequestKind::TRACK;
+        else { throw std::runtime_error("Cannot deserialize to enumeration \"EsRequestKind\""); }
+    }
+
+    inline void to_json(json & j, const EsRequestKind & x) {
+        switch (x) {
+            case EsRequestKind::ACQUIRE: j = "acquire"; break;
+            case EsRequestKind::AUTOZOOM: j = "autozoom"; break;
+            case EsRequestKind::CINEMATIC: j = "cinematic"; break;
+            case EsRequestKind::LABEL: j = "label"; break;
+            case EsRequestKind::NONE: j = "none"; break;
+            case EsRequestKind::POSITION: j = "position"; break;
+            case EsRequestKind::POSITION_DEFAULT: j = "positionDefault"; break;
+            case EsRequestKind::POSITION_DELETE: j = "positionDelete"; break;
+            case EsRequestKind::POSITION_LIST: j = "positionList"; break;
+            case EsRequestKind::POSITION_LOAD: j = "positionLoad"; break;
+            case EsRequestKind::POSITION_SAVE: j = "positionSave"; break;
+            case EsRequestKind::RELEASE: j = "release"; break;
+            case EsRequestKind::RESET: j = "reset"; break;
+            case EsRequestKind::STATUS: j = "status"; break;
+            case EsRequestKind::TRACK: j = "track"; break;
+            default: throw std::runtime_error("Unexpected value in enumeration \"EsRequestKind\": " + std::to_string(static_cast<int>(x)));
+        }
+    }
+
+    inline void from_json(const json & j, EsLabel & x) {
+        if (j == "active") x = EsLabel::ACTIVE;
+        else if (j == "all") x = EsLabel::ALL;
+        else if (j == "auto") x = EsLabel::AUTO;
+        else if (j == "card") x = EsLabel::CARD;
+        else if (j == "day") x = EsLabel::DAY;
+        else if (j == "night") x = EsLabel::NIGHT;
+        else if (j == "off") x = EsLabel::OFF;
+        else if (j == "on") x = EsLabel::ON;
+        else if (j == "radar") x = EsLabel::RADAR;
+        else { throw std::runtime_error("Cannot deserialize to enumeration \"EsLabel\""); }
+    }
+
+    inline void to_json(json & j, const EsLabel & x) {
+        switch (x) {
+            case EsLabel::ACTIVE: j = "active"; break;
+            case EsLabel::ALL: j = "all"; break;
+            case EsLabel::AUTO: j = "auto"; break;
+            case EsLabel::CARD: j = "card"; break;
+            case EsLabel::DAY: j = "day"; break;
+            case EsLabel::NIGHT: j = "night"; break;
+            case EsLabel::OFF: j = "off"; break;
+            case EsLabel::ON: j = "on"; break;
+            case EsLabel::RADAR: j = "radar"; break;
+            default: throw std::runtime_error("Unexpected value in enumeration \"EsLabel\": " + std::to_string(static_cast<int>(x)));
+        }
+    }
+
+    inline void from_json(const json & j, EsRequestType & x) {
+        if (j == "esRequest") x = EsRequestType::ES_REQUEST;
+        else { throw std::runtime_error("Cannot deserialize to enumeration \"EsRequestType\""); }
+    }
+
+    inline void to_json(json & j, const EsRequestType & x) {
+        switch (x) {
+            case EsRequestType::ES_REQUEST: j = "esRequest"; break;
+            default: throw std::runtime_error("Unexpected value in enumeration \"EsRequestType\": " + std::to_string(static_cast<int>(x)));
+        }
+    }
+
+    inline void from_json(const json & j, EsStatusType & x) {
+        if (j == "esStatus") x = EsStatusType::ES_STATUS;
+        else { throw std::runtime_error("Cannot deserialize to enumeration \"EsStatusType\""); }
+    }
+
+    inline void to_json(json & j, const EsStatusType & x) {
+        switch (x) {
+            case EsStatusType::ES_STATUS: j = "esStatus"; break;
+            default: throw std::runtime_error("Unexpected value in enumeration \"EsStatusType\": " + std::to_string(static_cast<int>(x)));
+        }
+    }
+
+    inline void from_json(const json & j, BrowserReader & x) {
+        if (j == "broken") x = BrowserReader::BROKEN;
+        else if (j == "ok") x = BrowserReader::OK;
+        else { throw std::runtime_error("Cannot deserialize to enumeration \"BrowserReader\""); }
+    }
+
+    inline void to_json(json & j, const BrowserReader & x) {
+        switch (x) {
+            case BrowserReader::BROKEN: j = "broken"; break;
+            case BrowserReader::OK: j = "ok"; break;
+            default: throw std::runtime_error("Unexpected value in enumeration \"BrowserReader\": " + std::to_string(static_cast<int>(x)));
+        }
+    }
+
+    inline void from_json(const json & j, BrowserSelectionType & x) {
+        if (j == "browserSelection") x = BrowserSelectionType::BROWSER_SELECTION;
+        else { throw std::runtime_error("Cannot deserialize to enumeration \"BrowserSelectionType\""); }
+    }
+
+    inline void to_json(json & j, const BrowserSelectionType & x) {
+        switch (x) {
+            case BrowserSelectionType::BROWSER_SELECTION: j = "browserSelection"; break;
+            default: throw std::runtime_error("Unexpected value in enumeration \"BrowserSelectionType\": " + std::to_string(static_cast<int>(x)));
+        }
+    }
+
+    inline void from_json(const json & j, BrowserLabel & x) {
+        if (j == "active") x = BrowserLabel::ACTIVE;
+        else if (j == "all") x = BrowserLabel::ALL;
+        else if (j == "off") x = BrowserLabel::OFF;
+        else if (j == "on") x = BrowserLabel::ON;
+        else { throw std::runtime_error("Cannot deserialize to enumeration \"BrowserLabel\""); }
+    }
+
+    inline void to_json(json & j, const BrowserLabel & x) {
+        switch (x) {
+            case BrowserLabel::ACTIVE: j = "active"; break;
+            case BrowserLabel::ALL: j = "all"; break;
+            case BrowserLabel::OFF: j = "off"; break;
+            case BrowserLabel::ON: j = "on"; break;
+            default: throw std::runtime_error("Unexpected value in enumeration \"BrowserLabel\": " + std::to_string(static_cast<int>(x)));
+        }
+    }
+
+    inline void from_json(const json & j, BrowserRequestType & x) {
+        if (j == "browserRequest") x = BrowserRequestType::BROWSER_REQUEST;
+        else { throw std::runtime_error("Cannot deserialize to enumeration \"BrowserRequestType\""); }
+    }
+
+    inline void to_json(json & j, const BrowserRequestType & x) {
+        switch (x) {
+            case BrowserRequestType::BROWSER_REQUEST: j = "browserRequest"; break;
+            default: throw std::runtime_error("Unexpected value in enumeration \"BrowserRequestType\": " + std::to_string(static_cast<int>(x)));
+        }
+    }
+
+    inline void from_json(const json & j, BrowserCamera & x) {
+        if (j == "asking") x = BrowserCamera::ASKING;
+        else if (j == "free") x = BrowserCamera::FREE;
+        else if (j == "held") x = BrowserCamera::HELD;
+        else { throw std::runtime_error("Cannot deserialize to enumeration \"BrowserCamera\""); }
+    }
+
+    inline void to_json(json & j, const BrowserCamera & x) {
+        switch (x) {
+            case BrowserCamera::ASKING: j = "asking"; break;
+            case BrowserCamera::FREE: j = "free"; break;
+            case BrowserCamera::HELD: j = "held"; break;
+            default: throw std::runtime_error("Unexpected value in enumeration \"BrowserCamera\": " + std::to_string(static_cast<int>(x)));
+        }
+    }
+
+    inline void from_json(const json & j, BrowserStatusType & x) {
+        if (j == "browserStatus") x = BrowserStatusType::BROWSER_STATUS;
+        else { throw std::runtime_error("Cannot deserialize to enumeration \"BrowserStatusType\""); }
+    }
+
+    inline void to_json(json & j, const BrowserStatusType & x) {
+        switch (x) {
+            case BrowserStatusType::BROWSER_STATUS: j = "browserStatus"; break;
+            default: throw std::runtime_error("Unexpected value in enumeration \"BrowserStatusType\": " + std::to_string(static_cast<int>(x)));
+        }
+    }
+}
+}

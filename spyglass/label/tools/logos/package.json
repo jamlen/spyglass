@@ -1,0 +1,13 @@
+{
+  "name": "spyglass-logos",
+  "private": true,
+  "description": "Makes the airline logo files the label shows (ADR 0015). The logos are trademarks: never commit them.",
+  "type": "module",
+  "scripts": {
+    "make": "node logos.js"
+  },
+  "devDependencies": {
+    "@resvg/resvg-js": "2.6.2",
+    "soaring-symbols": "0.6.6"
+  }
+}

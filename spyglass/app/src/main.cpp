@@ -1,0 +1,388 @@
+// Spyglass (ADR 0007, ADR 0008): the console, the controller, SimConnect for MSFS, the intent link
+// to the X-Plane plugin on UDP 127.0.0.1:52702 (ADR 0011), and the EuroScope plugin's requests on
+// 127.0.0.1:52703 (ADR 0013), and the browser extension's WebSocket on 127.0.0.1:52701 (ADR 0014).
+// The composition root: everything it wires is in the core libraries.
+// The log, spyglass.log, and the named views (issue #44), positions.json, are in dataDir().
+#include <spdlog/sinks/rotating_file_sink.h>
+#include <spdlog/spdlog.h>
+#ifdef _WIN32
+// windows.h must come before mmsystem.h.
+// clang-format off
+#include <windows.h>
+#include <mmsystem.h>
+// clang-format on
+#endif
+
+#include <algorithm>
+#include <chrono>
+#include <cstdlib>
+#include <deque>
+#include <filesystem>
+#include <functional>
+#include <iostream>
+#include <mutex>
+#include <string>
+#include <thread>
+#include <vector>
+
+#include "browser_server.h"
+#include "spyglass/app/arguments.h"
+#include "spyglass/app/controller.h"
+#include "spyglass/console/parse.h"
+#include "spyglass/link/link.h"
+#include "spyglass/msfs/simconnect_link.h"
+#include "spyglass/overlay/overlay.h"
+#include "spyglass/store/setting_file.h"
+#include "spyglass/store/view_file.h"
+#include "spyglass/udp/loopback.h"
+#include "spyglass/vatsim/download.h"
+#include "spyglass/vatsim/plans.h"
+
+using namespace spyglass;
+
+namespace {
+
+constexpr unsigned short kPluginPort = 52702;
+constexpr unsigned short kEuroScopePort = 52703;  // ADR 0013
+// Short enough to answer each of MSFS's frames (about 16-33 ms) with a pose.
+constexpr auto kLoopEvery = std::chrono::milliseconds(2);
+// MSFS only runs on Windows, so elsewhere Spyglass waits for X-Plane.
+#ifdef _WIN32
+constexpr sim::Sim kIdleSim = sim::Sim::Msfs;
+#else
+constexpr sim::Sim kIdleSim = sim::Sim::XPlane;
+#endif
+constexpr auto kSaveRetry = std::chrono::seconds(5);
+
+// Lines typed at the console, handed from the reader thread to the main loop.
+class Typed {
+  public:
+    void push(std::string line) {
+        std::lock_guard lock(mutex_);
+        lines_.push_back(std::move(line));
+    }
+
+    std::optional<std::string> pop() {
+        std::lock_guard lock(mutex_);
+        if (lines_.empty()) return std::nullopt;
+        std::string line = std::move(lines_.front());
+        lines_.pop_front();
+        return line;
+    }
+
+  private:
+    std::mutex mutex_;
+    std::deque<std::string> lines_;
+};
+
+std::filesystem::path folderIn(const char* variable) {
+    const char* value = std::getenv(variable);
+    return value ? value : "";
+}
+
+// Where the platform keeps an app's own files for one user.
+std::filesystem::path dataDir() {
+#if defined(_WIN32)
+    return folderIn("LOCALAPPDATA") / "Spyglass";
+#elif defined(__APPLE__)
+    return folderIn("HOME") / "Library/Application Support/Spyglass";
+#else
+    const auto data = folderIn("XDG_DATA_HOME");
+    return (data.is_absolute() ? data : folderIn("HOME") / ".local/share") / "spyglass";
+#endif
+}
+
+std::shared_ptr<spdlog::logger> openLog() {
+    const std::filesystem::path dir = dataDir();
+    std::filesystem::create_directories(dir);
+    auto log = spdlog::rotating_logger_mt("spyglass", (dir / "spyglass.log").string(), 1024 * 1024, 3);
+    log->flush_on(spdlog::level::info);
+    return log;
+}
+
+// A line that starts with an error id, such as [APP-RESTORE], is an error and is logged as one.
+void show(const std::vector<std::string>& lines, spdlog::logger& log) {
+    for (const auto& line : lines) {
+        std::cout << line << std::endl;
+        if (line.starts_with('['))
+            log.error("[APP-SAID] {}", line);
+        else
+            log.info("[APP-SAID] {}", line);
+    }
+}
+
+// A UDP socket on loopback, bound to `port` (0: any).
+class Udp {
+  public:
+    Udp(unsigned short port, spdlog::logger& log) : log_(log) {
+        if (const auto failed = socket_.open(port))
+            throw std::runtime_error("[APP-BIND] can't open a UDP socket on port " + std::to_string(port) +
+                                     ": " + std::to_string(failed->error));
+    }
+
+    void send(const std::string& datagram, udp::Peer to) {
+        if (const auto failed = socket_.send(datagram, to))
+            log_.error("[APP-SEND] sendto port {} failed: {}", to.port, failed->error);
+    }
+
+    // Reads every waiting datagram and hands each to `take(text, from)`, which parses it as `T` and logs
+    // a bad one with `who`. A version mismatch is also put in `notices`, once.
+    template <class T>
+    void drain(link::Parsed<T> (*parse)(std::string_view), const char* who, std::vector<std::string>& notices,
+               const std::function<void(T, udp::Peer)>& take) {
+        for (;;) {
+            const auto received = socket_.receive(link::kMaxDatagram);
+            if (std::holds_alternative<udp::Empty>(received)) return;
+            if (std::holds_alternative<udp::TooLarge>(received)) {
+                log_.error("{} dropped a datagram from the {}: over {} bytes",
+                           link::errorId(link::ParseError::TooLarge), who, link::kMaxDatagram);
+                continue;
+            }
+            if (const auto* failed = std::get_if<udp::Failed>(&received)) {
+                log_.error("[APP-RECV] recvfrom failed: {}", failed->error);
+                return;
+            }
+            const auto& datagram = std::get<udp::Datagram>(received);
+            auto parsed = parse(datagram.text);
+            if (auto* message = std::get_if<T>(&parsed)) {
+                take(std::move(*message), datagram.from);
+                continue;
+            }
+            const auto& e = std::get<link::LinkError>(parsed);
+            log_.error("{} dropped a datagram from the {}: {}", link::errorId(e.error), who, e.detail);
+            if (e.error == link::ParseError::Version && !versionShown_) {
+                versionShown_ = true;
+                notices.push_back(std::string("the ") + who + " speaks another protocol version (" +
+                                  e.detail + "): install the plugin that came with this Spyglass");
+            }
+        }
+    }
+
+  private:
+    spdlog::logger& log_;
+    udp::Loopback socket_;
+    bool versionShown_ = false;
+};
+
+// Raises Windows' timer resolution to 1 ms while alive, so the loop's 2 ms sleep isn't a 15.6 ms tick.
+// Mac and Linux need nothing.
+class TimerResolution {
+  public:
+#ifdef _WIN32
+    TimerResolution() : raised_(timeBeginPeriod(1) == TIMERR_NOERROR) {}
+    ~TimerResolution() {
+        if (raised_) timeEndPeriod(1);
+    }
+#else
+    TimerResolution() : raised_(true) {}
+#endif
+    TimerResolution(const TimerResolution&) = delete;
+    TimerResolution& operator=(const TimerResolution&) = delete;
+    bool raised() const { return raised_; }
+
+  private:
+    bool raised_;
+};
+
+int run() {
+    auto log = openLog();
+    log->info("[APP-START] Spyglass started");
+    Udp xplane(0, *log);
+    constexpr udp::Peer xplanePlugin{kPluginPort};
+    Udp euroScope(kEuroScopePort, *log);
+    app::BrowserServer browser(*log);
+    msfs::SimConnectLink msfsLink(*log);
+    overlay::Overlay overlay(*log, dataDir() / "logos");
+    const TimerResolution timer;
+    if (!timer.raised())
+        log->warn("[APP-TIMER] timeBeginPeriod(1) failed: poses will be late on some frames");
+    // Milliseconds since the epoch: each run's acquire ids are new to the plugin (ADR 0011).
+    const auto runStart = std::chrono::duration_cast<std::chrono::milliseconds>(
+                              std::chrono::system_clock::now().time_since_epoch())
+                              .count();
+    app::Controller controller(session::Range::standard(), runStart, kIdleSim);
+    const auto viewPath = dataDir() / "positions.json";
+    const store::ViewFile viewFile(viewPath);
+    bool saveFailureShown = false;
+    const store::SettingFile styleFile(dataDir() / "label-style.txt");
+    if (const auto style = styleFile.load()) controller.restoreLabelStyle(*style);
+    std::string savedStyle = controller.labelStyle();
+    std::optional<bool> labelInPicture;
+    vatsim::Lookup plans;
+    vatsim::Download download;
+    bool browserVersionShown = false;
+    // A failed save (the file locked by a virus scan, say) is tried again, but not every loop.
+    app::Clock::time_point saveRetryAt{};
+
+    Typed typed;
+    std::thread([&typed] {
+        std::string line;
+        while (std::getline(std::cin, line)) typed.push(line);
+        typed.push("quit");  // stdin closed
+    }).detach();
+
+    std::cout << "Spyglass for MSFS and X-Plane. Type help for the commands." << std::endl;
+    if (!browser.failure().empty()) show({browser.failure()}, *log);
+    const auto saved = viewFile.load();
+    if (const auto* views = std::get_if<protocol::SavedViews>(&saved)) show(controller.load(*views), *log);
+    // A file that can't be read is never written over: it may hold views the user wants back.
+    const bool canSave = !std::holds_alternative<store::StoreError>(saved);
+    if (!canSave) {
+        log->error("[APP-VIEW-LOAD] {}", std::get<store::StoreError>(saved).detail);
+        show({"couldn't read the saved views in " + viewPath.string() +
+              ": views and settings saved now last until Spyglass exits. Fix or remove the file, then "
+              "restart"},
+             *log);
+    }
+    for (;;) {
+        const auto now = app::Clock::now();
+        while (auto line = typed.pop()) {
+            log->info("[APP-TYPED] {}", *line);
+            const auto parsed = console::parse(*line);
+            if (const auto* usage = std::get_if<console::Usage>(&parsed)) show({usage->message}, *log);
+            if (const auto* command = std::get_if<console::Command>(&parsed))
+                show(controller.command(*command, now), *log);
+        }
+        std::vector<std::string> notices;
+        msfsLink.poll(now);
+        if (const auto report = msfsLink.report(now)) {
+            auto lines = controller.received(sim::Sim::Msfs, *report, now);
+            notices.insert(notices.end(), lines.begin(), lines.end());
+        }
+        xplane.drain<protocol::XplaneState>(link::parseXplaneState, "X-Plane plugin", notices,
+                                            [&](protocol::XplaneState state, udp::Peer) {
+                                                auto lines = controller.received(state, now);
+                                                notices.insert(notices.end(), lines.begin(), lines.end());
+                                            });
+        euroScope.drain<protocol::EsRequest>(link::parseEsRequest, "EuroScope plugin", notices,
+                                             [&](protocol::EsRequest request, udp::Peer from) {
+                                                 auto lines = controller.received(request, now, from.port);
+                                                 notices.insert(notices.end(), lines.begin(), lines.end());
+                                             });
+        const auto fromBrowser = browser.poll(now);
+        for (const auto& message : fromBrowser.messages) {
+            const auto parsed = link::parseFromBrowser(message);
+            if (const auto* bad = std::get_if<link::LinkError>(&parsed)) {
+                log->error("{} dropped a message from the browser extension: {}", link::errorId(bad->error),
+                           bad->detail);
+                if (bad->error == link::ParseError::Version && !browserVersionShown) {
+                    browserVersionShown = true;
+                    notices.push_back("the browser extension speaks another protocol version (" +
+                                      bad->detail + "): load the extension that came with this Spyglass");
+                }
+                continue;
+            }
+            auto lines = std::visit([&](const auto& m) { return controller.received(m, now); },
+                                    std::get<link::FromBrowser>(parsed));
+            notices.insert(notices.end(), lines.begin(), lines.end());
+        }
+        if (fromBrowser.closed) {
+            auto lines = controller.browserClosed();
+            notices.insert(notices.end(), lines.begin(), lines.end());
+        }
+        const auto ticked = controller.tick(now);
+        notices.insert(notices.end(), ticked.begin(), ticked.end());
+        show(notices, *log);
+        if (const auto intent = controller.outgoing(now)) {
+            xplane.send(link::encode(controller.intentFor(sim::Sim::XPlane, *intent)), xplanePlugin);
+            msfsLink.send(controller.intentFor(sim::Sim::Msfs, *intent));
+        }
+        for (const auto plugin : controller.euroScopes())
+            if (const auto status = controller.esStatus(now, plugin))
+                euroScope.send(link::encode(*status), udp::Peer{plugin});
+        if (auto body = download.finished()) {
+            if (const auto* failure = std::get_if<vatsim::Failure>(&*body))
+                log->error("[VATSIM-GET] {}", failure->detail);
+            else
+                log->info("[VATSIM-GOT] {} bytes", std::get<std::string>(*body).size());
+            plans.downloaded(std::move(*body), now);
+        }
+        if (const auto callsign = controller.planWanted()) {
+            controller.planAnswered(*callsign, plans.answer(*callsign, now));
+        }
+        const auto planOf = [&](const std::string& callsign) { return plans.find(callsign); };
+        const auto tags = controller.tags(planOf);
+        const auto radar = controller.radarTags(planOf);
+        if (!tags.empty() || std::ranges::any_of(radar, [](const auto& t) { return !t.followed; }))
+            plans.wantNear(now);
+        if (plans.due(now)) download.start();
+        // In MSFS's own picture when its label panel is open, so a stream of MSFS has it; otherwise over the
+        // sim, in a window of Spyglass's.
+        const auto label = controller.label();
+        const bool msfs = controller.activeSim() == sim::Sim::Msfs;
+        const bool night = controller.labelsNight(
+            std::chrono::floor<std::chrono::seconds>(std::chrono::system_clock::now()));
+        msfsLink.wantNeighbours(msfs && controller.neighboursWanted());
+        msfsLink.wantPanel(msfs && controller.labelsWanted(), now);
+        const bool inPicture =
+            controller.labelsRadar()
+                ? msfsLink.showLabels(msfs ? radar : std::vector<label::RadarTag>{}, night, now)
+                : msfsLink.showLabels(msfs ? label : std::nullopt, msfs ? tags : std::vector<label::Tag>{},
+                                      night, now);
+        // Until MSFS has had time to open the panel, no other window for it.
+        const bool opening = msfs && msfsLink.panelOpening(now);
+        const bool ownWindow = !(msfs && inPicture) && !opening;
+        if (controller.labelsRadar())
+            overlay.show(ownWindow ? radar : std::vector<label::RadarTag>{}, night, controller.activeSim(),
+                         now);
+        else
+            overlay.show(ownWindow ? label : std::nullopt, ownWindow ? tags : std::vector<label::Tag>{},
+                         night, controller.activeSim(), now);
+        if ((label || !tags.empty() || !radar.empty()) && msfs && !opening && labelInPicture != inPicture) {
+            labelInPicture = inPicture;
+            show(
+                {inPicture ? "labels: in MSFS's picture"
+                           : "labels: in Spyglass's own window over MSFS, which a stream of MSFS leaves out; "
+                             "open \"Spyglass label\" from MSFS's toolbar to have it in the picture"},
+                *log);
+        }
+        show(controller.labelsMissing(), *log);
+        if (const auto status = controller.browserStatus(now)) browser.send(link::encode(*status));
+        if (const auto views = controller.viewsToSave(); views && canSave && now >= saveRetryAt) {
+            if (const auto error = viewFile.save(*views)) {
+                log->error("[APP-VIEW-SAVE] {}", error->detail);
+                if (!saveFailureShown) show({"couldn't save the views for next time: see the log"}, *log);
+                saveFailureShown = true;
+                saveRetryAt = now + kSaveRetry;
+            } else {
+                controller.viewsSaved();
+            }
+        }
+        if (const auto style = controller.labelStyle(); style != savedStyle) {
+            savedStyle = style;
+            if (const auto error = styleFile.save(style)) log->error("[APP-STYLE-SAVE] {}", error->detail);
+        }
+        if (controller.quitting()) break;
+        std::this_thread::sleep_for(kLoopEvery);
+    }
+    msfsLink.close();
+    log->info("[APP-STOP] Spyglass stopped");
+    return 0;
+}
+
+}  // namespace
+
+int main(int argc, char** argv) {
+    // --help and --version answer before the log or the socket is opened.
+    const std::vector<std::string_view> args(argv + 1, argv + argc);
+    const auto invocation = app::parseArguments(args);
+    if (std::holds_alternative<app::ShowHelp>(invocation)) {
+        std::cout << app::helpText() << std::endl;
+        return 0;
+    }
+    if (std::holds_alternative<app::ShowVersion>(invocation)) {
+        std::cout << app::versionText() << std::endl;
+        return 0;
+    }
+    if (const auto* bad = std::get_if<app::BadArguments>(&invocation)) {
+        std::cerr << bad->message << std::endl;
+        return 2;
+    }
+    try {
+        return run();
+    } catch (const std::exception& e) {
+        std::cerr << e.what() << std::endl;
+        if (auto log = spdlog::get("spyglass")) log->critical("[APP-FATAL] {}", e.what());
+        return 1;
+    }
+}

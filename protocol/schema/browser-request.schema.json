@@ -1,0 +1,90 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "browser-request.schema.json",
+  "title": "BrowserRequest",
+  "description": "Browser extension to app: what the user chose in its menu, sent once; the parts not chosen are null (ADR 0014 rule 11).",
+  "type": "object",
+  "properties": {
+    "v": {
+      "type": "integer",
+      "const": 2
+    },
+    "type": {
+      "type": "string",
+      "const": "browserRequest"
+    },
+    "seq": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "autoZoom": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "enum": [
+        "off",
+        "on",
+        "spotter",
+        null
+      ],
+      "title": "EsAutoZoom",
+      "description": "The auto-zoom to use, or null to leave it."
+    },
+    "label": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "enum": [
+        "off",
+        "on",
+        "active",
+        "all",
+        null
+      ],
+      "title": "BrowserLabel",
+      "description": "Which aircraft to label, or null to leave it."
+    },
+    "hold": {
+      "type": [
+        "boolean",
+        "null"
+      ],
+      "description": "true to take the sim's camera, false to give it back."
+    },
+    "load": {
+      "description": "The saved view to move the camera to.",
+      "anyOf": [
+        {
+          "$ref": "browser-view.schema.json"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "save": {
+      "description": "The name to save the camera's view under, over any saved there before.",
+      "anyOf": [
+        {
+          "$ref": "browser-view.schema.json"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    }
+  },
+  "required": [
+    "v",
+    "type",
+    "seq",
+    "autoZoom",
+    "label",
+    "hold",
+    "load",
+    "save"
+  ],
+  "additionalProperties": false
+}

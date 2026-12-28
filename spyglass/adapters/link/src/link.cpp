@@ -1,0 +1,146 @@
+#include "spyglass/link/link.h"
+
+#include <nlohmann/json-schema.hpp>
+
+#include "spyglass/protocol/schemas.h"
+
+namespace spyglass::link {
+
+namespace {
+
+using nlohmann::json;
+using nlohmann::json_schema::json_validator;
+
+// Resolves the `$ref`s the message schemas use.
+void loadReferenced(const nlohmann::json_uri& uri, json& schema) {
+    if (uri.path().ends_with("browser-view.schema.json")) {
+        schema = json::parse(protocol::schema::browserView);
+        return;
+    }
+    if (uri.path().ends_with("view.schema.json")) {
+        schema = json::parse(protocol::schema::view);
+        return;
+    }
+    throw std::invalid_argument("[LINK-REF] no schema for " + uri.url());
+}
+
+json_validator validatorFor(const char* schema) {
+    json_validator validator(loadReferenced);
+    validator.set_root_schema(json::parse(schema));
+    return validator;
+}
+
+// Built once, on first use; validate() doesn't change a validator, so sharing one is safe.
+const json_validator& intentValidator() {
+    static const json_validator validator = validatorFor(protocol::schema::intent);
+    return validator;
+}
+
+const json_validator& stateValidator() {
+    static const json_validator validator = validatorFor(protocol::schema::xplaneState);
+    return validator;
+}
+
+const json_validator& esRequestValidator() {
+    static const json_validator validator = validatorFor(protocol::schema::esRequest);
+    return validator;
+}
+
+const json_validator& esStatusValidator() {
+    static const json_validator validator = validatorFor(protocol::schema::esStatus);
+    return validator;
+}
+
+const json_validator& browserSelectionValidator() {
+    static const json_validator validator = validatorFor(protocol::schema::browserSelection);
+    return validator;
+}
+
+const json_validator& browserRequestValidator() {
+    static const json_validator validator = validatorFor(protocol::schema::browserRequest);
+    return validator;
+}
+
+const json_validator& savedViewsValidator() {
+    static const json_validator validator = validatorFor(protocol::schema::savedViews);
+    return validator;
+}
+
+template <class T>
+Parsed<T> parse(std::string_view datagram, const json_validator& validator) {
+    if (datagram.size() > kMaxDatagram)
+        return LinkError{ParseError::TooLarge, std::to_string(datagram.size()) + " bytes"};
+    const json j = json::parse(datagram, nullptr, false);
+    if (j.is_discarded()) return LinkError{ParseError::NotJson, std::string(datagram.substr(0, 80))};
+    // Checked before the schema, whose `const` would report a mismatch as just another schema error.
+    if (j.is_object() && j.contains("v") && j["v"] != kVersion)
+        return LinkError{ParseError::Version, "v " + j["v"].dump()};
+    try {
+        validator.validate(j);
+    } catch (const std::exception& e) {
+        return LinkError{ParseError::Schema, e.what()};
+    }
+    return j.get<T>();
+}
+
+}  // namespace
+
+const char* errorId(ParseError error) {
+    switch (error) {
+        case ParseError::TooLarge:
+            return "[LINK-SIZE]";
+        case ParseError::NotJson:
+            return "[LINK-JSON]";
+        case ParseError::Version:
+            return "[LINK-VERSION]";
+        case ParseError::Schema:
+            return "[LINK-SCHEMA]";
+    }
+    return "[LINK-UNKNOWN]";
+}
+
+Parsed<protocol::Intent> parseIntent(std::string_view datagram) {
+    return parse<protocol::Intent>(datagram, intentValidator());
+}
+
+Parsed<protocol::XplaneState> parseXplaneState(std::string_view datagram) {
+    return parse<protocol::XplaneState>(datagram, stateValidator());
+}
+
+Parsed<protocol::EsRequest> parseEsRequest(std::string_view datagram) {
+    return parse<protocol::EsRequest>(datagram, esRequestValidator());
+}
+
+Parsed<protocol::EsStatus> parseEsStatus(std::string_view datagram) {
+    return parse<protocol::EsStatus>(datagram, esStatusValidator());
+}
+
+Parsed<FromBrowser> parseFromBrowser(std::string_view message) {
+    const auto widen = [](auto parsed) -> Parsed<FromBrowser> {
+        if (auto* error = std::get_if<LinkError>(&parsed)) return std::move(*error);
+        return FromBrowser{std::get<0>(std::move(parsed))};
+    };
+    // A message too large isn't read even for its type: either parse refuses it for its size.
+    const json j = message.size() > kMaxDatagram ? json() : json::parse(message, nullptr, false);
+    if (j.is_object() && j.value("type", json()) == "browserRequest")
+        return widen(parse<protocol::BrowserRequest>(message, browserRequestValidator()));
+    return widen(parse<protocol::BrowserSelection>(message, browserSelectionValidator()));
+}
+
+Parsed<protocol::SavedViews> parseSavedViews(std::string_view text) {
+    return parse<protocol::SavedViews>(text, savedViewsValidator());
+}
+
+std::string encode(const protocol::Intent& message) { return json(message).dump(); }
+
+std::string encode(const protocol::XplaneState& message) { return json(message).dump(); }
+
+std::string encode(const protocol::EsRequest& message) { return json(message).dump(); }
+
+std::string encode(const protocol::EsStatus& message) { return json(message).dump(); }
+
+std::string encode(const protocol::BrowserStatus& message) { return json(message).dump(); }
+
+std::string encode(const protocol::SavedViews& saved) { return json(saved).dump(); }
+
+}  // namespace spyglass::link

@@ -1,0 +1,34 @@
+#!/bin/sh
+# Copies the plugin, which is beside this script, into every X-Plane 12 on this Mac, and records where.
+set -eu
+here=$(cd "$(dirname "$0")" && pwd)
+data="$HOME/Library/Application Support/Spyglass"
+is_x_plane() { [ -d "$1/Resources/plugins" ]; }
+
+# X-Plane's installer lists its folders, one per line; Steam's copy is only in Steam's library.
+folders=$({
+  cat "$HOME/Library/Preferences/x-plane_install_12.txt" 2>/dev/null || true
+  echo "$HOME/Library/Application Support/Steam/steamapps/common/X-Plane 12"
+} | tr -d '\r' | sed 's:/*$::' | while IFS= read -r line; do
+  if [ -n "$line" ] && is_x_plane "$line"; then (cd "$line" && pwd -P); fi
+done | awk '!seen[$0]++')
+
+# None found: ask, unless there is no one to ask.
+while [ -z "$folders" ] && [ -z "${COMMAND_LINE_INSTALL:-}" ]; do
+  chosen=$(osascript -e 'POSIX path of (choose folder with prompt "Where is X-Plane 12? Choose the folder with X-Plane.app in it.")' 2>/dev/null) || break
+  if is_x_plane "$chosen"; then folders=${chosen%/}; fi
+done
+if [ -z "$folders" ]; then
+  echo "[INST-NO-XPLANE] X-Plane 12 wasn't found, so its plugin isn't installed" >&2
+  exit 1
+fi
+
+mkdir -p "$data"
+printf '%s\n' "$folders" | while IFS= read -r folder; do
+  plugin=$folder/Resources/plugins/Spyglass/mac_x64
+  mkdir -p "$plugin"
+  # Swapped in, as a running X-Plane must keep the file it loaded.
+  cp "$here/Spyglass.xpl" "$plugin/Spyglass.xpl.new"
+  mv -f "$plugin/Spyglass.xpl.new" "$plugin/Spyglass.xpl"
+  printf '%s\n' "$folder" >> "$data/x-plane-folders"
+done

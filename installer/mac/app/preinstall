@@ -1,0 +1,12 @@
+#!/bin/sh
+# Takes out the X-Plane plugins the last install put in. The X-Plane part, if ticked, comes after this
+# and puts in the new one: an old plugin can't talk to a new app.
+set -eu
+record="$HOME/Library/Application Support/Spyglass/x-plane-folders"
+[ -f "$record" ] || exit 0
+while IFS= read -r folder; do
+  plugin=$folder/Resources/plugins/Spyglass
+  rm -f "$plugin/mac_x64/Spyglass.xpl"
+  rmdir "$plugin/mac_x64" "$plugin" 2>/dev/null || true
+done < "$record"
+rm -f "$record"

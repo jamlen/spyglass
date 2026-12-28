@@ -1,0 +1,408 @@
+#pragma once
+
+#include <array>
+#include <chrono>
+#include <cstdint>
+#include <functional>
+#include <map>
+#include <optional>
+#include <string>
+#include <variant>
+#include <vector>
+
+#include "spyglass/console/parse.h"
+#include "spyglass/label/label.h"
+#include "spyglass/label/radar.h"
+#include "spyglass/label/sun.h"
+#include "spyglass/protocol/messages.h"
+#include "spyglass/session/ownership.h"
+#include "spyglass/session/saved_views.h"
+#include "spyglass/session/session.h"
+#include "spyglass/sim/report.h"
+#include "spyglass/vatsim/plans.h"
+
+namespace spyglass::app {
+
+/// The clock the controller is driven by.
+using Clock = session::ownership::Clock;
+
+/// How long the plugin may go quiet before it counts as gone (ADR 0011 rule 7).
+inline constexpr Clock::duration kPluginSilence = std::chrono::seconds(3);
+
+/// The longest an unchanged intent waits before it is sent again (ADR 0011 rule 2).
+inline constexpr Clock::duration kIntentResend = std::chrono::seconds(1);
+
+/// How long the EuroScope plugin may go quiet before it counts as gone (ADR 0013 rule 6). EuroScope
+/// pauses its thread, and so the plugin, for about 4 s at times.
+inline constexpr Clock::duration kEuroScopeSilence = std::chrono::seconds(5);
+
+/// Which EuroScope plugin, when several EuroScopes run at once: the UDP port it sends from.
+using EsPlugin = std::uint16_t;
+
+/// The longest an unchanged status waits before it is sent to EuroScope again (ADR 0013 rule 5).
+inline constexpr Clock::duration kEsStatusResend = std::chrono::seconds(1);
+
+/// The shortest gap between statuses that change only the aircraft followed or the request answered. New
+/// lines are sent at once.
+inline constexpr Clock::duration kEsStatusEvery = std::chrono::milliseconds(250);
+
+/// How long the browser extension may go quiet before it counts as gone (ADR 0014 rule 7).
+inline constexpr Clock::duration kBrowserSilence = std::chrono::seconds(3);
+
+/// The longest an unchanged status waits before it is sent to the browser again (ADR 0014 rule 3).
+inline constexpr Clock::duration kBrowserStatusResend = std::chrono::seconds(1);
+
+/// The shortest gap between statuses sent to the browser.
+inline constexpr Clock::duration kBrowserStatusEvery = std::chrono::milliseconds(50);
+
+/// How long the browser is told the answer to a request from its menu.
+inline constexpr Clock::duration kBrowserAnswerFor = std::chrono::seconds(10);
+
+/// The most saved views the browser is told of: the schema's limit.
+inline constexpr std::size_t kBrowserMaxViews = 200;
+
+/// The most lines one status carries: the schema's limit.
+inline constexpr std::size_t kEsMaxLines = 20;
+
+/// How near the camera a saved view must be for EuroScope to draw it, and how many it draws: the schema's
+/// limit, which keeps a status within one datagram.
+inline constexpr double kEsViewsWithinM = 15000;
+inline constexpr std::size_t kEsMaxViews = 16;
+
+/// How near the held camera must be to a saved view to be at it, for EuroScope to mark the view active.
+inline constexpr double kAtViewM = 5;
+
+/// How long a command waits for the plugin to confirm it before the user is told it didn't.
+inline constexpr Clock::duration kConfirmWait = std::chrono::seconds(5);
+
+/// How far one look key press turns the held view, in degrees.
+inline constexpr double kLookStepDeg = 2;
+/// How much one zoom key press zooms the held view.
+inline constexpr double kZoomStep = 1.1;
+/// The widest the zoom keys take the held view. Both sims' own views go under zoom 1.
+inline constexpr double kMinViewZoom = 0.5;
+/// How far one look key press moves the followed aircraft on screen, in shares of the view's width.
+inline constexpr double kNudgeStep = 0.02;
+/// The furthest the look keys move the followed aircraft: its centre on the view's edge.
+inline constexpr double kMaxNudge = 0.5;
+
+/// An X-Plane plugin report, as the controller takes it.
+sim::Report fromXplane(const protocol::XplaneState& state);
+
+/// The app's core: console commands and the sims' reports in, intents and console lines out. Every command
+/// answers with at least one line, and changes the user didn't make come back as notices (issue #19). A
+/// command that needs the sim is answered once its `appliedSeq` shows it took effect (ADR 0011 rule 6).
+/// Single-threaded, and never reads the clock: every call is given the time.
+class Controller {
+  public:
+    /// Targets beyond `range` are dropped (issue #11). Acquire ids are raised from `lastAcquireId`:
+    /// main starts each run from the clock, so a plugin still holding for the last run never takes a
+    /// new run's id for one it served (ADR 0011, consequences). `idleSim` is the one used while the
+    /// X-Plane plugin is silent: X-Plane itself where there is no MSFS (ADR 0016 rule 2).
+    explicit Controller(session::Range range, std::int64_t lastAcquireId = 0,
+                        sim::Sim idleSim = sim::Sim::Msfs);
+
+    /// Carries out `command`, and returns what to show for it now.
+    std::vector<std::string> command(const console::Command& command, Clock::time_point now);
+
+    /// Takes in the X-Plane plugin's report, and returns the notices it causes.
+    std::vector<std::string> received(const protocol::XplaneState& state, Clock::time_point now);
+
+    /// Takes in a report from `from`, and returns the notices it causes. MSFS is used until the X-Plane
+    /// plugin answers; then X-Plane is, until the plugin goes quiet. Reports from the other sim only keep
+    /// it counted as connected.
+    std::vector<std::string> received(sim::Sim from, const sim::Report& report, Clock::time_point now);
+
+    /// Takes in the snapshot of the EuroScope plugin `from`, and carries out its request unless that id was
+    /// the last carried out for it (ADR 0013 rule 3). Returns what to show in the console; the answer also
+    /// goes to that plugin.
+    std::vector<std::string> received(const protocol::EsRequest& request, Clock::time_point now,
+                                      EsPlugin from = 0);
+
+    /// Takes in the browser extension's selection (ADR 0014 rules 4 and 5): a new callsign is followed, none
+    /// stops following the aircraft the browser chose, and a repeat or an unreadable page changes nothing.
+    /// Returns what to show in the console.
+    std::vector<std::string> received(const protocol::BrowserSelection& selection, Clock::time_point now);
+
+    /// Carries out what the user chose in the browser extension's menu (ADR 0014 rule 11). Returns what to
+    /// show in the console; the answer also goes to the browser.
+    std::vector<std::string> received(const protocol::BrowserRequest& request, Clock::time_point now);
+
+    /// The browser extension's connection closed: its target goes with it (ADR 0009). Returns what to show:
+    /// nothing if it had none, as the extension also disconnects when its menu closes.
+    std::vector<std::string> browserClosed();
+
+    /// The status to send the browser extension now, if it was heard: on a change, at most every
+    /// `kBrowserStatusEvery`, and after `kBrowserStatusResend` unchanged (ADR 0014 rule 3).
+    std::optional<protocol::BrowserStatus> browserStatus(Clock::time_point now);
+
+    /// Time passed: returns the notices for a sim, the EuroScope plugin or the browser that went quiet, or a
+    /// command the sim never confirmed.
+    std::vector<std::string> tick(Clock::time_point now);
+
+    /// The EuroScope plugins heard, each to be sent its own `esStatus`.
+    std::vector<EsPlugin> euroScopes() const;
+
+    /// The status to send the EuroScope plugin `to` now, if it was heard (ADR 0013 rules 4 and 5): at once
+    /// with new lines (answers to its requests, and every notice), after `kEsStatusEvery` when only the
+    /// rest (the aircraft followed, the answered id, the held camera) changed, and after `kEsStatusResend`
+    /// unchanged. Each `messageId` carries its lines until the next; ids start above the run's
+    /// `lastAcquireId`, so a restarted app's are new to the plugin.
+    std::optional<protocol::EsStatus> esStatus(Clock::time_point now, EsPlugin to = 0);
+
+    /// The intent to send now, if it changed or `kIntentResend` passed since it was last sent.
+    std::optional<protocol::Intent> outgoing(Clock::time_point now);
+
+    /// The named views saved by earlier runs (issue #44), and their `cinematic` setting. Returns what to
+    /// show.
+    std::vector<std::string> load(const protocol::SavedViews& saved);
+
+    /// Every named view and the `cinematic` setting, if they changed since `viewsSaved`.
+    std::optional<protocol::SavedViews> viewsToSave() const;
+
+    /// What `viewsToSave` returned was written: it isn't offered again until one changes. A failed
+    /// write isn't marked, so it is offered again.
+    void viewsSaved() { viewsChanged_ = false; }
+
+    /// The card to show on the followed aircraft now (ADR 0015): nothing while the labels are off or in the
+    /// radar style, or unless the camera is held and the sim shows the aircraft.
+    std::optional<label::Label> label() const;
+
+    /// Whether there may be labels to show: they are on, and the camera is held.
+    bool labelsWanted() const;
+
+    /// Whether other aircraft near the camera are to have a label too, not only the one followed.
+    bool labelsOthers() const {
+        return label_ == console::LabelMode::All || label_ == console::LabelMode::Active;
+    }
+
+    /// What to show when `labelsOthers` starts to go without them: the X-Plane plugin is too old to report
+    /// the other aircraft.
+    std::vector<std::string> labelsMissing();
+
+    /// Whether the labels are dark: at night where the camera is, or as set. `now` is the real time, taken
+    /// for the sim's when the sim doesn't say.
+    bool labelsNight(label::Utc now) const;
+
+    /// Whether the sim is to look for the other aircraft near the camera: for `labelsOthers`, while it is
+    /// held.
+    bool neighboursWanted() const;
+
+    /// Gives an aircraft's flight plan from VATSIM's data, or null.
+    using PlanOf = std::function<const vatsim::Plan*(const std::string& callsign)>;
+
+    /// The tags to show on the other aircraft near the camera, nearest first: none in the radar style, or
+    /// unless `labelsOthers` and the camera is held.
+    std::vector<label::Tag> tags(const PlanOf& plan) const;
+
+    /// Whether the labels are a controller's, given by `radarTags`, and not `label` and `tags`.
+    bool labelsRadar() const { return style_ == console::LabelStyle::Radar; }
+
+    /// The labels' style by name, to keep between runs, and the one kept: a name that isn't one is ignored.
+    std::string labelStyle() const;
+    void restoreLabelStyle(const std::string& name);
+
+    /// The boxes to show in the radar style, on the same aircraft as `label` and `tags`: the one followed
+    /// first, then the nearest.
+    std::vector<label::RadarTag> radarTags(const PlanOf& plan) const;
+
+    /// The aircraft whose route the label needs and EuroScope doesn't give, to look up in VATSIM's data.
+    /// Nothing while the label is off, so nothing is downloaded for it.
+    std::optional<std::string> planWanted() const;
+
+    /// What VATSIM's data says of the aircraft `planWanted` named.
+    void planAnswered(std::string callsign, vatsim::Answer answer);
+
+    /// The sim in use.
+    sim::Sim activeSim() const { return active_; }
+
+    /// What to send `sim` for `intent` from `outgoing`: the sim in use gets it as it is; the other gets
+    /// it without the camera or a target, which keeps the X-Plane plugin answering (so X-Plane is
+    /// noticed) and makes MSFS let go of its camera.
+    protocol::Intent intentFor(sim::Sim sim, protocol::Intent intent) const;
+
+    /// `quit` was typed. The app sends one last `outgoing` (which releases the camera) and exits.
+    bool quitting() const { return quitting_; }
+
+  private:
+    enum class Awaiting { Acquire, Release, Move, Track, Clear, AutoZoom, Cinematic };
+
+    struct Pending {
+        Awaiting what;
+        std::int64_t seq;
+        Clock::time_point deadline;
+    };
+
+    std::vector<std::string> acquire(const std::optional<console::ViewRef>& view, Clock::time_point now);
+    std::vector<std::string> saveView(const console::ViewRef& ref);
+    std::vector<std::string> loadView(const console::ViewRef& ref, Clock::time_point now);
+    std::vector<std::string> listViews(const std::optional<session::Icao>& typed) const;
+    std::vector<std::string> defaultView(const console::ViewRef& ref);
+    std::vector<std::string> deleteView(const console::ViewRef& ref);
+    struct Found {
+        session::Icao icao;
+        session::View view;
+    };
+    // The saved view `ref` names, or why there is none, naming `command` as it would be typed.
+    std::variant<Found, std::string> lookUp(const console::ViewRef& ref, const char* command) const;
+    // Where the camera is: the held view's, else the sim's.
+    std::optional<rig::GeoPoint> cameraPoint() const;
+    // The airport a command means (issue #44): the one typed, else the last named, else the only one
+    // with views near the camera.
+    std::optional<session::Icao> airport(const std::optional<session::Icao>& typed) const;
+    // What `airport` gives when none is typed, and why, for `status`.
+    std::string airportText() const;
+    // Moves the camera to `view`, and returns what to show now.
+    std::vector<std::string> moveTo(const session::View& view, Clock::time_point now);
+    std::vector<std::string> release(Clock::time_point now);
+    std::vector<std::string> position(const console::Position& p, Clock::time_point now);
+    std::vector<std::string> track(const rig::Callsign& callsign, session::Source source,
+                                   Clock::time_point now);
+    std::vector<std::string> clearTarget(session::Source source, Clock::time_point now);
+    std::vector<std::string> carryOut(const protocol::EsCommand& request, Clock::time_point now);
+    std::vector<std::string> heardFrom(sim::Sim from, const sim::Report& report, Clock::time_point now);
+    std::vector<std::string> ticked(Clock::time_point now);
+    // The last EuroScope plugin went quiet: EuroScope's target goes with it (ADR 0009).
+    std::string euroScopeGone();
+    // The saved views to offer in the browser's menu, those of the airport in context first.
+    std::vector<protocol::BrowserSavedView> browserViews() const;
+    // The held camera, for the browser to draw.
+    std::optional<protocol::BrowserCameraAt> browserCamera() const;
+    // The saved view the held camera is at.
+    std::optional<protocol::BrowserView> viewHeld() const;
+    // Why the camera isn't following the browser's aircraft; nothing while it is.
+    std::optional<std::string> browserReason() const;
+    // Stops following the aircraft `source` chose and returns its callsign; nothing if it chose none.
+    std::optional<std::string> dropTargetOf(session::Source source);
+    // The held camera, for EuroScope to draw; nothing while not held.
+    std::optional<protocol::EsCamera> esCamera() const;
+    // The saved views near the camera, nearest first, for EuroScope to draw; nothing with none near.
+    std::optional<std::vector<protocol::EsSavedView>> esViews() const;
+    // Queues `lines` for every EuroScope plugin heard.
+    void tellEuroScope(const std::vector<std::string>& lines);
+    std::vector<std::string> autoZoom(console::AutoZoomMode mode, Clock::time_point now);
+    std::vector<std::string> cinematic(bool on, Clock::time_point now);
+    std::vector<std::string> showLabel(console::LabelMode mode);
+    std::vector<std::string> setLook(console::LabelLook look);
+    std::vector<std::string> setStyle(console::LabelStyle style);
+    std::string labelText() const;
+    // The followed aircraft as the sim shows it, if it is to have a label.
+    const protocol::TargetReport* labelled() const;
+    // What is known of the followed aircraft's flight, `t`; it refers to this controller's own.
+    label::Flight flightOf(const protocol::TargetReport& t) const;
+    // The other aircraft to label, nearest first.
+    std::vector<const sim::Neighbour*> othersLabelled() const;
+    std::vector<std::string> status(Clock::time_point now) const;
+    std::vector<std::string> reset();
+
+    // Applies key presses counted since the last report (ADR 0012 rule 5).
+    // `shownZoom`: the zoom the sim last showed the target at, if it said.
+    void press(const protocol::Keys& presses, std::optional<double> shownZoom, std::vector<std::string>& out);
+    // Moves the held view; its zoom by `zoomBy` from `fromZoom`, or from its own.
+    void moveView(double headingByDeg, double pitchByDeg, double zoomBy, std::vector<std::string>& out,
+                  std::optional<double> fromZoom = std::nullopt);
+    // The share of the width auto-zoom fills, or nothing when it is off.
+    std::optional<double> share() const;
+    protocol::Nudge nudge() const;
+    std::string framingText() const;
+
+    void apply(const session::ownership::Event& event, std::vector<std::string>& out);
+    struct Heard {
+        std::optional<Clock::time_point> at;
+        bool alive = false;
+        // The key counts last reported.
+        protocol::Keys keys{};
+    };
+
+    void confirm(const sim::Report& state, std::vector<std::string>& out);
+    void checkRange(const sim::Report& state, Clock::time_point now, std::vector<std::string>& out);
+    void noticeTargetChange(const sim::Report& state, std::vector<std::string>& out);
+    void switchToXPlane(std::vector<std::string>& out);
+    // The active sim went quiet.
+    void gone(std::vector<std::string>& out);
+    Heard& heard(sim::Sim s) { return heard_[static_cast<std::size_t>(s)]; }
+    bool alive() const { return heard_[static_cast<std::size_t>(active_)].alive; }
+    bool holding() const;
+    std::string rangeText() const;
+    // Rebuilds the intent; a change raises `seq`.
+    void refresh();
+    void await(Awaiting what, Clock::time_point now);
+
+    session::Range range_;
+    session::Session session_;
+    session::ownership::State ownership_ = session::ownership::Idle{};
+    std::int64_t acquireId_ = 0;
+    protocol::Intent intent_;
+    std::optional<std::int64_t> sentSeq_;
+    Clock::time_point sentAt_{};
+    std::optional<Pending> pending_;
+    sim::Sim idleSim_;
+    sim::Sim active_ = idleSim_;
+    std::array<Heard, 2> heard_{};
+    std::optional<protocol::View> simView_;
+    std::optional<Clock::time_point> seenRejection_;
+    std::optional<protocol::TargetReport> lastTarget_;
+    // The named views (issue #44), whether they changed since last written, and the airport last named.
+    session::SavedViews views_;
+    bool viewsChanged_ = false;
+    std::optional<session::Icao> lastAirport_;
+    bool quitting_ = false;
+    console::AutoZoomMode autoZoom_ = console::AutoZoomMode::Off;
+    // The camera swings to a new target, instead of cutting to it.
+    bool cinematic_ = true;
+    // Off until asked for: xPilot already tags aircraft in X-Plane.
+    console::LabelMode label_ = console::LabelMode::Off;
+    console::LabelLook look_ = console::LabelLook::Auto;
+    console::LabelStyle style_ = console::LabelStyle::Card;
+    // Which aircraft climb, for the radar style.
+    label::Trends trends_;
+    // The time in the sim in use, if it says.
+    std::optional<label::Utc> simTime_;
+    // The other aircraft near the camera, from the sim's last report.
+    std::vector<sim::Neighbour> neighbours_;
+    // The look and zoom keys' framing, kept across targets until `reset`. The nudge is counted in
+    // `kNudgeStep`s.
+    int nudgeRightSteps_ = 0;
+    int nudgeUpSteps_ = 0;
+    // A EuroScope plugin (ADR 0013), kept once it goes quiet so a request it resends isn't repeated.
+    struct EuroScope {
+        bool alive = false;
+        Clock::time_point heardAt{};
+        // The flight plan it last sent, for the label.
+        std::optional<protocol::EsFlight> flight;
+        std::int64_t answeredId = 0;
+        std::vector<std::string> lines;
+        std::optional<protocol::EsStatus> sent;
+        Clock::time_point sentAt{};
+    };
+    std::map<EsPlugin, EuroScope> euroScopes_;
+    // What VATSIM's data last said, and of which aircraft.
+    std::string vatsimFor_;
+    vatsim::Answer vatsim_ = vatsim::Looking{};
+
+    // The plan for `callsign` of the first EuroScope whose plan `has` what is wanted.
+    const protocol::EsFlight* euroScopePlan(const std::string& callsign,
+                                            bool (*has)(const protocol::EsFlight&)) const;
+    // EuroScope's plan for `callsign`, if it has a route.
+    const protocol::EsFlight* euroScopeRoute(const std::string& callsign) const;
+    // The last given to lines for any EuroScope.
+    std::int64_t messageId_;
+    // The browser extension (ADR 0014): the callsign it last selected, as it sent it.
+    bool browserAlive_ = false;
+    // Said once a run: the extension connects each time its menu opens.
+    bool browserGreeted_ = false;
+    bool browserBroken_ = false;
+    Clock::time_point browserHeardAt_{};
+    std::optional<std::string> browserSelected_;
+    // Why only the followed aircraft has a label though more were asked for.
+    std::optional<std::string> labelNote_;
+    // The X-Plane plugin reports the other aircraft when asked: false once it is seen not to.
+    bool pluginListsOthers_ = true;
+    std::optional<std::string> browserAnswer_;
+    Clock::time_point browserAnsweredAt_{};
+    Clock::time_point browserCheckedAt_{};
+    std::optional<protocol::BrowserStatus> browserSent_;
+    Clock::time_point browserSentAt_{};
+};
+
+}  // namespace spyglass::app

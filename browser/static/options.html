@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width" />
+    <title>Spyglass settings</title>
+    <link rel="stylesheet" href="common.css" />
+    <link rel="stylesheet" href="options.css" />
+  </head>
+  <body>
+    <main>
+      <header>
+        <img src="icons/48.png" alt="" width="40" height="40" />
+        <div>
+          <h1>Spyglass</h1>
+          <p>Switch on tracking in the toolbar menu to follow the aircraft you select on these websites.</p>
+        </div>
+      </header>
+
+      <h2>Websites</h2>
+      <ul id="sites"></ul>
+      <button id="add" type="button">Add a website</button>
+
+      <dialog id="editor">
+        <form id="form" novalidate>
+          <h2 id="editor-title"></h2>
+          <label>
+            Name
+            <input name="name" maxlength="60" autocomplete="off" />
+            <span class="problem" data-for="name"></span>
+          </label>
+          <label>
+            Address
+            <input name="host" placeholder="https://example.com" autocomplete="off" spellcheck="false" />
+            <span class="hint">Use *.example.com to include every subdomain.</span>
+            <span class="problem" data-for="host"></span>
+          </label>
+          <label>
+            Aircraft panel
+            <input name="panel" placeholder=".flight-panel" autocomplete="off" spellcheck="false" />
+            <span class="hint">
+              A CSS selector for the panel that is only there while an aircraft is selected. To find it, right-click
+              the panel on the website and choose Inspect.
+            </span>
+            <span class="problem" data-for="panel"></span>
+          </label>
+          <label>
+            Callsign
+            <input name="callsign" placeholder=".callsign" autocomplete="off" spellcheck="false" />
+            <span class="hint">A CSS selector for the callsign inside that panel.</span>
+            <span class="problem" data-for="callsign"></span>
+          </label>
+          <label>
+            Pick out the callsign (optional)
+            <input name="pattern" placeholder="\((\w+)\)" autocomplete="off" spellcheck="false" />
+            <span class="hint">
+              If that text holds more than the callsign, a regular expression whose first group is the callsign.
+            </span>
+            <span class="problem" data-for="pattern"></span>
+          </label>
+          <p class="problem" id="refused"></p>
+          <div class="buttons">
+            <button id="reset" type="button">Reset to default</button>
+            <button id="cancel" type="button">Cancel</button>
+            <button type="submit" class="primary">Save</button>
+          </div>
+        </form>
+      </dialog>
+
+      <template id="site">
+        <li>
+          <label class="switch"><input type="checkbox" /><span></span></label>
+          <div class="about">
+            <strong class="name"></strong>
+            <span class="host"></span>
+            <span class="reading"></span>
+          </div>
+          <button class="allow" type="button">Allow access</button>
+          <button class="edit" type="button">Edit</button>
+          <button class="remove" type="button">Remove</button>
+        </li>
+      </template>
+    </main>
+    <script src="options.js"></script>
+  </body>
+</html>

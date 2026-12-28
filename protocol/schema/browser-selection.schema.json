@@ -1,0 +1,57 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "browser-selection.schema.json",
+  "title": "BrowserSelection",
+  "description": "Browser extension to app: the aircraft selected on a supported website, or none while following is switched off (ADR 0014 rule 3).",
+  "type": "object",
+  "properties": {
+    "v": {
+      "type": "integer",
+      "const": 2
+    },
+    "type": {
+      "type": "string",
+      "const": "browserSelection"
+    },
+    "seq": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "site": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "minLength": 1,
+      "maxLength": 60,
+      "description": "The website's name in the extension's settings, to show the user; null before any site was read."
+    },
+    "reader": {
+      "type": "string",
+      "enum": [
+        "ok",
+        "broken"
+      ],
+      "title": "BrowserReader",
+      "description": "broken: an aircraft's panel is open but its callsign can't be read, so callsign means nothing."
+    },
+    "callsign": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "minLength": 1,
+      "maxLength": 16,
+      "description": "The aircraft selected, or null for none."
+    }
+  },
+  "required": [
+    "v",
+    "type",
+    "seq",
+    "site",
+    "reader",
+    "callsign"
+  ],
+  "additionalProperties": false
+}

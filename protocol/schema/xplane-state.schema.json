@@ -1,0 +1,267 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "xplane-state.schema.json",
+  "title": "XplaneState",
+  "description": "X-Plane plugin to app: what the plugin is doing (ADR 0011 rule 5).",
+  "type": "object",
+  "properties": {
+    "v": {
+      "type": "integer",
+      "const": 2
+    },
+    "type": {
+      "type": "string",
+      "const": "xplaneState"
+    },
+    "seq": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "appliedSeq": {
+      "type": [
+        "integer",
+        "null"
+      ],
+      "minimum": 0,
+      "description": "The last intent applied; absent before the first."
+    },
+    "camera": {
+      "type": "string",
+      "enum": [
+        "free",
+        "held",
+        "lost"
+      ],
+      "description": "lost: X-Plane took the camera back for acquireId, and the plugin won't take it again for that id.",
+      "title": "CameraHold"
+    },
+    "acquireId": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "view": {
+      "$ref": "view.schema.json",
+      "description": "Where X-Plane's camera is now, held or not."
+    },
+    "target": {
+      "description": "The target the plugin was given; absent: none.",
+      "anyOf": [
+        {
+          "type": "object",
+          "properties": {
+            "aircraftType": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "minLength": 2,
+              "maxLength": 4,
+              "description": "The aircraft's ICAO type designator; absent if the sim doesn't give it."
+            },
+            "callsign": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 16
+            },
+            "state": {
+              "type": "string",
+              "enum": [
+                "tracking",
+                "notFound",
+                "badPosition"
+              ],
+              "title": "TargetState"
+            },
+            "rangeM": {
+              "type": [
+                "number",
+                "null"
+              ],
+              "minimum": 0,
+              "description": "To the aircraft, or where it was last found; absent if never found."
+            },
+            "altM": {
+              "type": [
+                "number",
+                "null"
+              ],
+              "description": "The aircraft's height above mean sea level, or where it was last found; absent if never found."
+            },
+            "spanM": {
+              "type": [
+                "number",
+                "null"
+              ],
+              "exclusiveMinimum": 0,
+              "description": "The aircraft's wingspan; absent if the sim doesn't give it."
+            },
+            "zoom": {
+              "type": [
+                "number",
+                "null"
+              ],
+              "exclusiveMinimum": 0,
+              "description": "The zoom the camera showed the aircraft at in its last frame; absent before the first. The zoom keys take over from it when auto-zoom is on."
+            },
+            "rightShare": {
+              "type": [
+                "number",
+                "null"
+              ],
+              "description": "How far right of the middle of the view the aircraft was in the last frame, in shares of the view's width; absent when it was never found, and until the camera has settled on it. It differs from the nudge while a look key moves it (ADR 0015)."
+            },
+            "upShare": {
+              "type": [
+                "number",
+                "null"
+              ],
+              "description": "How far above the middle, likewise."
+            }
+          },
+          "required": [
+            "callsign",
+            "state"
+          ],
+          "title": "TargetReport"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "keys": {
+      "type": "object",
+      "description": "Look and zoom key presses since the plugin started, while the camera was held; counts only rise (ADR 0012).",
+      "properties": {
+        "lookLeft": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "Presses of look left."
+        },
+        "lookRight": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "Presses of look right."
+        },
+        "lookUp": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "Presses of look up."
+        },
+        "lookDown": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "Presses of look down."
+        },
+        "zoomIn": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "Presses of zoom in."
+        },
+        "zoomOut": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "Presses of zoom out."
+        }
+      },
+      "required": [
+        "lookLeft",
+        "lookRight",
+        "lookUp",
+        "lookDown",
+        "zoomIn",
+        "zoomOut"
+      ],
+      "additionalProperties": false
+    },
+    "others": {
+      "description": "The other aircraft near the camera and in its view, when the intent asks for them and the camera is held; empty while the camera moves to a new target (ADR 0015).",
+      "anyOf": [
+        {
+          "type": "object",
+          "title": "OthersReport",
+          "properties": {
+            "zoom": {
+              "type": "number",
+              "exclusiveMinimum": 0,
+              "description": "The zoom they were shown at."
+            },
+            "aircraft": {
+              "type": "array",
+              "maxItems": 40,
+              "description": "The nearest first.",
+              "items": {
+                "type": "object",
+                "title": "OtherAircraft",
+                "properties": {
+                  "callsign": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 16
+                  },
+                  "aircraftType": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "minLength": 2,
+                    "maxLength": 4,
+                    "description": "Its ICAO type designator; absent if the sim doesn't give it."
+                  },
+                  "spanM": {
+                    "type": [
+                      "number",
+                      "null"
+                    ],
+                    "exclusiveMinimum": 0,
+                    "description": "Its wingspan; absent if not known."
+                  },
+                  "altM": {
+                    "type": "number",
+                    "description": "Its height above mean sea level."
+                  },
+                  "rangeM": {
+                    "type": "number",
+                    "exclusiveMinimum": 0,
+                    "description": "From the camera."
+                  },
+                  "rightShare": {
+                    "type": "number",
+                    "description": "Where it is in the view, as the target's rightShare."
+                  },
+                  "upShare": {
+                    "type": "number",
+                    "description": "Likewise, as upShare."
+                  }
+                },
+                "required": [
+                  "callsign",
+                  "altM",
+                  "rangeM",
+                  "rightShare",
+                  "upShare"
+                ]
+              }
+            }
+          },
+          "required": [
+            "zoom",
+            "aircraft"
+          ]
+        },
+        {
+          "type": "null"
+        }
+      ]
+    }
+  },
+  "required": [
+    "v",
+    "type",
+    "seq",
+    "camera",
+    "acquireId",
+    "view",
+    "keys"
+  ]
+}

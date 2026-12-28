@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="Windows-1252"?>
+<SimBase.Document Type="InGamePanels" version="1,0">
+  <Descr>Spyglass label</Descr>
+  <Filename>InGamePanel_SpyglassLabel.spb</Filename>
+  <InGamePanels.InGamePanelDefinition id="PANEL_SPYGLASS_LABEL" Name="Spyglass label" url="html_ui/InGamePanels/SpyglassLabel/SpyglassLabel.html" resizeDirections="Both" minWidth="20" minHeight="20" defaultWidth="177.8" defaultHeight="100" defaultTop="0" defaultRight="0" icon="ICON_TOOLBAR_SPYGLASS_LABEL" buttonVisible="true"/>
+</SimBase.Document>

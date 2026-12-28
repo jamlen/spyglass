@@ -1,0 +1,64 @@
+# Spyglass
+
+Select an aircraft in EuroScope, and Spyglass, a companion app, points the Microsoft
+Flight Simulator 2024 camera at it. The EuroScope plugin draws the camera's
+position and view on the radar screen.
+
+EuroScope and MSFS run on Windows. With X-Plane 12, Spyglass also runs on Mac and
+Linux. Development happens on a Mac.
+
+| Folder | What |
+|---|---|
+| [`spyglass/`](spyglass) | Spyglass, being rewritten in C++ ([ADR 0008](docs/adr/0008-cpp-core-and-rig.md)): `rig/` is the per-frame core, `session/` decides what it follows, `sim/` is the report both sims give it, `adapters/` holds the intent link, the console parser, the saved view and VATSIM's flight plans, `label/` and `overlay/` are the label on the followed aircraft ([ADR 0015](docs/adr/0015-label-overlay.md)), `app/` is the executable, [`msfs/`](spyglass/msfs/README.md) its MSFS side, [`xplane/`](spyglass/xplane/README.md) the X-Plane plugin, and [`euroscope/`](spyglass/euroscope/README.md) the EuroScope plugin. The C# `Spyglass.Core` stays until it is deleted. |
+| [`browser/`](browser/README.md) | The Chrome extension: follow the aircraft selected on vatsim-radar.com, or on another website you add ([ADR 0014](docs/adr/0014-browser-link.md)) |
+| [`protocol/`](protocol) | The JSON Schema for the app ↔ plugin and app ↔ browser messages and the generator for their C++ and TypeScript types ([ADR 0002](docs/adr/0002-plugin-companion-link.md), [ADR 0011](docs/adr/0011-xplane-intent-link.md), [ADR 0013](docs/adr/0013-euroscope-request-link.md)) |
+| [`spyglass/xplane/sdk/`](spyglass/xplane/sdk/README.md) | The X-Plane plugin SDK files the Spyglass plugin builds against |
+| [`installer/`](installer/README.md) | The installers for Windows, Mac and Linux, which ask which parts to install ([ADR 0016](docs/adr/0016-installer.md)) |
+| [`icon/`](icon/README.md) | The app's icon, and the script that makes its Windows and Mac files |
+| [`cmake/`](cmake) | The toolchains for cross-compiling from the Mac: clang-cl for Windows, Zig for Linux |
+| [`scripts/`](scripts) | Local checks ([ADR 0004](docs/adr/0004-local-checks.md)) |
+| [`docs/adr/`](docs/adr/README.md) | Architecture decision records |
+| [`docs/spike-findings.md`](docs/spike-findings.md) | What early experiments showed about MSFS, EuroScope, X-Plane and VATSIM Radar, which the decision records cite |
+
+## SDK files
+
+The Windows builds need files that aren't ours to share (ADR 0017). Copy them
+once from a PC that has them, or set the variable to the folder they are in:
+
+| Files | From | To | Variable |
+|---|---|---|---|
+| `EuroScopePlugIn.h`, `EuroScopePlugInDll.lib` | EuroScope's `PlugIn` folder, `%APPDATA%\EuroScope\PlugIn` | `~/.euroscope-sdk` | `EUROSCOPE_SDK_DIR` |
+
+The Mac and Linux builds, and the tests, don't need them.
+
+## Checking changes
+
+There is no CI. Every pull request is checked locally ([ADR 0004](docs/adr/0004-local-checks.md)).
+
+Once per clone, install the pre-push hook:
+
+```bash
+scripts/install-hooks.sh
+```
+
+After that, every `git push` runs `scripts/check.sh` on the commits being
+pushed and refuses the push if it fails. Once GitHub has the commit, a passing
+check is recorded as a `local-check` commit status. To run the check yourself:
+
+```bash
+scripts/check.sh
+```
+
+It needs the .NET 10 or later SDK, Node 20 or later, ShellCheck, NSIS and Zig
+(`brew install makensis zig`), and the GitHub CLI signed in.
+
+The Windows parts of the check need the [SDK files](#sdk-files).
+
+## Licence
+
+[MIT](LICENSE), except the connection to MSFS, `spyglass/msfs/client/`, which is
+under the [LGPL-3.0](spyglass/msfs/client/README.md). The libraries in
+`spyglass/third_party/` and the X-Plane SDK in `spyglass/xplane/sdk/` have their
+own licences, beside them. EuroScope,
+Microsoft Flight Simulator, X-Plane and VATSIM belong to their owners, who
+aren't involved with Spyglass.

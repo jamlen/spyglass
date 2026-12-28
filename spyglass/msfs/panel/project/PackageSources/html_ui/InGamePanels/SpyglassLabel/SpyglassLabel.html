@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <title>Spyglass label</title>
+  <link rel="stylesheet" href="/SCSS/common.css">
+  <link rel="stylesheet" href="SpyglassLabel.css">
+  <script type="text/javascript" src="/JS/coherent.js"></script>
+  <script type="text/javascript" src="/JS/common.js"></script>
+  <script type="text/javascript" src="/JS/dataStorage.js"></script>
+  <script type="text/javascript" src="/JS/buttons.js"></script>
+  <script type="text/javascript" src="/JS/Services/ToolBarPanels.js"></script>
+  <script type="text/javascript" src="/JS/Services/CommBus.js"></script>
+  <link rel="import" href="/templates/NewPushButton/NewPushButton.html">
+  <link rel="import" href="/templates/ingameUi/ingameUi.html">
+  <link rel="import" href="/templates/ingameUiHeader/ingameUiHeader.html">
+</head>
+<body>
+  <ingamepanel-spyglass-label>
+    <ingame-ui id="SpyglassLabel" panel-id="PANEL_SPYGLASS_LABEL" title="Spyglass label" class="ingameUiFrame" min-width="100" min-height="100"></ingame-ui>
+  </ingamepanel-spyglass-label>
+  <!-- Outside MSFS's window element, so nothing that element does to its contents can hide the label. -->
+  <div id="label" class="hidden">
+    <div class="pointer up"></div>
+    <div class="header">
+      <div class="callsign"><span id="callsign"></span></div>
+      <div class="airline"><span id="airline"></span><img id="logo"></div>
+    </div>
+    <div class="route">
+      <div class="airport"><b id="originCode"></b><span id="originCity"></span></div>
+      <!-- Drawn, as MSFS's font has no plane. -->
+      <svg viewBox="-50 -50 100 100"><path fill="#f0c14b" d="M50 0 L42 -6 L14 -7 L-10 -45 L-20 -45 L-8 -7 L-34 -6 L-43 -18 L-50 -18 L-45 0 L-50 18 L-43 18 L-34 6 L-8 7 L-20 45 L-10 45 L14 7 L42 6 Z"/></svg>
+      <div class="airport"><b id="destinationCode"></b><span id="destinationCity"></span></div>
+    </div>
+    <div class="details"><b id="aircraft"></b><span id="altitude"></span><span id="distance"></span></div>
+    <div class="pointer down"></div>
+  </div>
+  <script type="text/javascript" src="SpyglassLabel.js"></script>
+</body>
+</html>

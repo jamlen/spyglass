@@ -1,0 +1,29 @@
+{
+  "manifest_version": 3,
+  "name": "Spyglass",
+  "version": "0.2.0",
+  "description": "Points the sim's camera at the aircraft you select on VATSIM Radar, or on another website you add.",
+  "author": "James Allen",
+  "minimum_chrome_version": "120",
+  "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAmmtQUlX+AQikfyfh2P1gyKjk8WCQWnakHQgqhJ7+vXCkRLqB3+LiR9dN3jS7rEKtPIWMqLq0j7IQqLgbBP72iJtWREbsXWw2F/T+K6ZkPz4uc7OChRkix8IREZq5zZYz0Lyn9WcLBiXZUg4m9+eDhEO5fUYGFvTzD9BbXGt+1jO6vRE0FpT1+0j+GPDQLqyxj5CfHrt5888U0W9V3u1UG+ZCCKW9iLcyiTGl3WzgJzeeDh1lmdhihtxjdyOr0j928d2Ie/K9M96Iq0Q6ES6OXCLckwHytO3PCu+3EmECcFmjJArEG7fvmqhePQ9MjuBKoVLzZRvVZxR7xlttR1v9dwIDAQAB",
+  "icons": {
+    "16": "icons/16.png",
+    "32": "icons/32.png",
+    "48": "icons/48.png",
+    "128": "icons/128.png"
+  },
+  "action": {
+    "default_title": "Spyglass",
+    "default_popup": "menu.html"
+  },
+  "background": {
+    "service_worker": "worker.js"
+  },
+  "options_ui": {
+    "page": "options.html",
+    "open_in_tab": true
+  },
+  "permissions": ["alarms", "scripting", "storage"],
+  "host_permissions": ["https://vatsim-radar.com/*", "http://127.0.0.1/*"],
+  "optional_host_permissions": ["https://*/*"]
+}

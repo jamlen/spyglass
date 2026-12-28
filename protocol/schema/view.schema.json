@@ -1,0 +1,16 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "view.schema.json",
+  "title": "View",
+  "description": "A camera view: position (MSL), aim and zoom.",
+  "type": "object",
+  "properties": {
+    "latDeg": { "type": "number", "minimum": -90, "maximum": 90 },
+    "lonDeg": { "type": "number", "minimum": -180, "maximum": 180 },
+    "altM": { "type": "number", "description": "Metres above mean sea level." },
+    "headingDeg": { "type": "number", "minimum": 0, "exclusiveMaximum": 360 },
+    "pitchDeg": { "type": "number", "minimum": -90, "maximum": 90 },
+    "zoom": { "type": "number", "exclusiveMinimum": 0, "description": "1 is normal; 2 magnifies twice." }
+  },
+  "required": ["latDeg", "lonDeg", "altM", "headingDeg", "pitchDeg", "zoom"]
+}

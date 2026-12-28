@@ -1,0 +1,163 @@
+#pragma once
+
+#include <optional>
+#include <string>
+#include <string_view>
+#include <variant>
+
+#include "spyglass/rig/callsign.h"
+#include "spyglass/session/saved_views.h"
+
+/// The console's typed commands (ADR 0007 rule 6, issue #19). Parsing is all this knows: what a
+/// command does is the app's.
+namespace spyglass::console {
+
+/// A saved view by name (issue #44). Without an ICAO, it is at the airport in context.
+struct ViewRef {
+    std::optional<session::Icao> icao;
+    session::ViewName name;
+};
+
+/// Take the sim's camera where it is, or at a saved view.
+struct Acquire {
+    std::optional<ViewRef> view;
+};
+/// Give the camera back.
+struct Release {};
+/// Move the camera. Latitude within ±90, longitude within ±180; all finite.
+struct Position {
+    /// Degrees north.
+    double latDeg;
+    /// Degrees east.
+    double lonDeg;
+    /// Metres above mean sea level; nothing keeps the current altitude.
+    std::optional<double> altM;
+};
+/// Save the camera's view under a name, replacing a view saved under it before.
+struct SaveView {
+    ViewRef ref;
+};
+/// Move the camera to a saved view: position, heading, pitch and zoom.
+struct LoadView {
+    ViewRef ref;
+};
+/// List an airport's saved views; without an ICAO, the airport in context's.
+struct ListViews {
+    std::optional<session::Icao> icao;
+};
+/// Mark a saved view as its airport's default.
+struct DefaultView {
+    ViewRef ref;
+};
+/// Remove a saved view.
+struct DeleteView {
+    ViewRef ref;
+};
+/// Aim at an aircraft.
+struct Track {
+    /// The aircraft.
+    rig::Callsign callsign;
+};
+/// Stop aiming at an aircraft.
+struct ClearTarget {};
+/// How auto-zoom frames the target (issue #33).
+enum class AutoZoomMode {
+    /// The view's own zoom.
+    Off,
+    /// Zoom with the target's distance, with room around it.
+    On,
+    /// Zoom with the target's distance, close up.
+    Spotter,
+};
+/// Set auto-zoom.
+struct AutoZoom {
+    AutoZoomMode mode;
+};
+/// Set how the camera goes to a new target: swinging there as an operator would, or cutting to it.
+struct Cinematic {
+    bool on;
+};
+/// Which aircraft have a label (ADR 0015).
+enum class LabelMode {
+    /// None.
+    Off,
+    /// The one followed.
+    On,
+    /// The one followed, and every other near the camera that isn't parked.
+    Active,
+    /// The one followed, and every other near the camera.
+    All,
+};
+/// Set which aircraft have a label.
+struct Label {
+    LabelMode mode;
+};
+/// How the labels look (ADR 0015).
+enum class LabelLook {
+    /// By the light where the camera is.
+    Auto,
+    /// Light.
+    Day,
+    /// Dark.
+    Night,
+};
+/// Set how the labels look.
+struct SetLabelLook {
+    LabelLook look;
+};
+/// What the labels say (ADR 0015 rule 14).
+enum class LabelStyle {
+    /// Airline, route, type, altitude and distance.
+    Card,
+    /// A controller's: wake category, altitude, type and distance.
+    Radar,
+};
+/// Set what the labels say.
+struct SetLabelStyle {
+    LabelStyle style;
+};
+/// Draw the camera and saved views on EuroScope's radar screen, or hide them (ADR 0013 rule 10).
+struct Radar {
+    bool on;
+};
+/// Undo the look keys' framing: centre the target again (ADR 0012).
+struct Reset {};
+/// Show the camera, target and link.
+struct Status {};
+/// List the commands.
+struct Help {};
+/// Release the camera and exit.
+struct Quit {};
+
+/// A command the user typed.
+using Command = std::variant<Acquire, Release, Position, SaveView, LoadView, ListViews, DefaultView,
+                             DeleteView, Track, ClearTarget, AutoZoom, Cinematic, Label, SetLabelLook,
+                             SetLabelStyle, Radar, Reset, Status, Help, Quit>;
+
+/// A line that isn't a command, with the line to show the user.
+struct Usage {
+    /// What to type instead.
+    std::string message;
+};
+
+/// A blank line: nothing to do, nothing to say.
+struct Empty {};
+
+/// What a typed line was.
+using Parsed = std::variant<Command, Usage, Empty>;
+
+/// The command `line` types. Command names ignore case.
+Parsed parse(std::string_view line);
+
+/// Where the commands are typed.
+enum class Front {
+    /// Spyglass's own console, which takes every command but `radar`.
+    Console,
+    /// EuroScope, after `.spyglass`, which takes every command but `quit`, and `radar` too (ADR 0013).
+    EuroScope,
+};
+
+/// One line per command `front` takes, for `help`.
+std::string helpText(Front front = Front::Console);
+
+}  // namespace spyglass::console

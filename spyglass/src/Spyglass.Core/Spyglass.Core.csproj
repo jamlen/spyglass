@@ -1,0 +1,5 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- The domain and application core: no Windows, SimConnect or UI dependency (ADR 0003, rule 1). -->
+
+</Project>

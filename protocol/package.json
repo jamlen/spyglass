@@ -1,0 +1,11 @@
+{
+  "name": "spyglass-protocol",
+  "private": true,
+  "description": "Generates the C++ protocol types from schema/ (ADR 0002 rule 3).",
+  "scripts": {
+    "generate": "./generate.sh"
+  },
+  "devDependencies": {
+    "quicktype": "26.0.0"
+  }
+}

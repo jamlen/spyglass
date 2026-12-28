@@ -1,0 +1,204 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "browser-status.schema.json",
+  "title": "BrowserStatus",
+  "description": "App to browser extension: whether the camera follows the browser's aircraft, and the settings its menu shows (ADR 0014 rule 3).",
+  "type": "object",
+  "properties": {
+    "v": {
+      "type": "integer",
+      "const": 2
+    },
+    "type": {
+      "type": "string",
+      "const": "browserStatus"
+    },
+    "seq": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "tracking": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "minLength": 1,
+      "maxLength": 16,
+      "description": "The browser's aircraft while the camera follows it, otherwise null."
+    },
+    "reason": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "maxLength": 200,
+      "description": "Why the camera isn't following the browser's aircraft, to show the user; null while it is."
+    },
+    "autoZoom": {
+      "type": "string",
+      "enum": [
+        "off",
+        "on",
+        "spotter"
+      ],
+      "title": "EsAutoZoom",
+      "description": "The auto-zoom in use."
+    },
+    "label": {
+      "type": "string",
+      "enum": [
+        "off",
+        "on",
+        "active",
+        "all"
+      ],
+      "title": "BrowserLabel",
+      "description": "Which aircraft have a label (ADR 0015)."
+    },
+    "camera": {
+      "type": "string",
+      "enum": [
+        "free",
+        "asking",
+        "held"
+      ],
+      "title": "BrowserCamera",
+      "description": "Whether Spyglass holds the sim's camera, or is asking for it."
+    },
+    "views": {
+      "type": "array",
+      "maxItems": 200,
+      "items": {
+        "type": "object",
+        "title": "BrowserSavedView",
+        "properties": {
+          "icao": {
+            "type": "string",
+            "pattern": "^[A-Z]{4}$"
+          },
+          "name": {
+            "type": "string",
+            "pattern": "^[a-z0-9_-]{1,32}$"
+          },
+          "latDeg": {
+            "type": "number",
+            "minimum": -90,
+            "maximum": 90
+          },
+          "lonDeg": {
+            "type": "number",
+            "minimum": -180,
+            "maximum": 180
+          },
+          "headingDeg": {
+            "type": "number",
+            "minimum": 0,
+            "exclusiveMaximum": 360
+          }
+        },
+        "required": [
+          "icao",
+          "name",
+          "latDeg",
+          "lonDeg",
+          "headingDeg"
+        ],
+        "additionalProperties": false
+      },
+      "description": "The saved views, those of the airport in context first (issue #44)."
+    },
+    "at": {
+      "description": "The saved view the held camera is at, or null.",
+      "anyOf": [
+        {
+          "$ref": "browser-view.schema.json"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "airport": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "pattern": "^[A-Z]{4}$",
+      "description": "The airport in context, offered for saving a view."
+    },
+    "answer": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "maxLength": 300,
+      "description": "What Spyglass said to the menu's last request, for a few seconds."
+    },
+    "labelNote": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "maxLength": 300,
+      "description": "Why only the followed aircraft has a label though more were asked for, or null."
+    },
+    "cameraAt": {
+      "type": [
+        "object",
+        "null"
+      ],
+      "title": "BrowserCameraAt",
+      "description": "The held camera, for the extension to draw on the website's map; null while it isn't held.",
+      "properties": {
+        "latDeg": {
+          "type": "number",
+          "minimum": -90,
+          "maximum": 90
+        },
+        "lonDeg": {
+          "type": "number",
+          "minimum": -180,
+          "maximum": 180
+        },
+        "headingDeg": {
+          "type": "number",
+          "minimum": 0,
+          "exclusiveMaximum": 360,
+          "description": "The view's heading when it follows no aircraft; following one, it faces the aircraft."
+        },
+        "following": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "maxLength": 16,
+          "description": "The aircraft the camera follows, whoever chose it."
+        }
+      },
+      "required": [
+        "latDeg",
+        "lonDeg",
+        "headingDeg",
+        "following"
+      ],
+      "additionalProperties": false
+    }
+  },
+  "required": [
+    "v",
+    "type",
+    "seq",
+    "tracking",
+    "reason",
+    "autoZoom",
+    "label",
+    "camera",
+    "views",
+    "at",
+    "airport",
+    "answer",
+    "labelNote",
+    "cameraAt"
+  ],
+  "additionalProperties": false
+}

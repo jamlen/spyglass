@@ -1,0 +1,5 @@
+# Built and filled in by install.ps1
+project/Packages/
+project/PackagesMetadata/
+project/_PackageInt/
+project/PackageSources/html_ui/InGamePanels/SpyglassLabel/logos/

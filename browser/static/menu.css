@@ -1,0 +1,163 @@
+body {
+  width: 304px;
+  padding: 14px;
+  display: grid;
+  gap: 14px;
+  background: var(--card);
+  font-size: 14px;
+}
+
+#tracking {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  cursor: pointer;
+}
+
+#tracking > span:first-child {
+  display: grid;
+}
+
+#line,
+#camera,
+#answer,
+#label-note {
+  color: var(--quiet);
+  font-size: 13px;
+}
+
+#line.good {
+  color: var(--accent);
+}
+
+.switch {
+  margin: 0 0 0 12px;
+}
+
+fieldset {
+  min-width: 0;
+  margin: 0;
+  padding: 14px 0;
+  border: 0;
+  border-block: 1px solid var(--line);
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 14px;
+}
+
+fieldset:disabled {
+  opacity: 0.5;
+}
+
+.name {
+  font-weight: 600;
+}
+
+.row {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+
+#camera {
+  flex: 1;
+}
+
+.stack {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 6px;
+}
+
+#save {
+  display: flex;
+  gap: 6px;
+  margin-top: -8px;
+}
+
+input:not([type='checkbox'], [type='radio']),
+select,
+button {
+  min-width: 0;
+  padding: 6px 9px;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  background-color: light-dark(#ffffff, #14171d);
+  color: inherit;
+  font: inherit;
+  font-size: 13px;
+}
+
+button {
+  cursor: pointer;
+}
+
+button:hover:enabled {
+  border-color: var(--quiet);
+}
+
+#icao {
+  width: 58px;
+  text-transform: uppercase;
+}
+
+#icao::placeholder {
+  text-transform: none;
+}
+
+#name {
+  flex: 1;
+}
+
+.choices {
+  display: flex;
+  padding: 2px;
+  border-radius: 8px;
+  background: light-dark(#e9ecf0, #14171d);
+}
+
+.choices label {
+  position: relative;
+  flex: 1;
+}
+
+.choices input {
+  position: absolute;
+  inset: 0;
+  margin: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.choices span {
+  display: block;
+  padding: 4px 0;
+  border-radius: 6px;
+  text-align: center;
+  font-size: 13px;
+}
+
+.choices input:checked + span {
+  background: #15803d;
+  color: #fff;
+}
+
+.choices input:focus-visible + span {
+  outline: 2px solid #3b82f6;
+}
+
+p {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+#settings {
+  border: 0;
+  padding: 0;
+  background: none;
+  text-align: left;
+  color: var(--quiet);
+  text-decoration: underline;
+}
