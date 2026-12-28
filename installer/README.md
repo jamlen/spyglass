@@ -17,9 +17,10 @@ The browser extension isn't part of them: Spyglass is ready for it, and
 | X-Plane 12 plugin | `Resources\plugins\Spyglass` in the X-Plane folder it finds or you choose |
 | MSFS 2024 label panel | `spyglass-label` in MSFS's Community folder, which it finds or you choose |
 
-The panel shows airlines' names. For logos, put your own in
-`%LOCALAPPDATA%\Spyglass\logos` (`BAW.png` and so on) before installing, and
-run the installer again after adding more.
+The panel shows airlines' names. For logos,
+[make a set or use your own](../spyglass/label/tools/logos/README.md) in
+`%LOCALAPPDATA%\Spyglass\logos` before installing, and run the installer again
+after adding more.
 
 Close Spyglass, EuroScope and your sim first. The installer isn't signed, so
 Windows may say it protected your PC: choose **More info**, then **Run anyway**.

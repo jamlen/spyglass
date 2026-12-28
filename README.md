@@ -14,6 +14,14 @@ Download the installer for your system from the
 [What each part does, and the warning you will see](installer/README.md),
 because the installers aren't signed.
 
+## Labels and airline logos
+
+`labels on`, in Spyglass's window, labels the aircraft it follows in the sim's
+picture. [More label commands](spyglass/euroscope/README.md) show other aircraft
+or a controller's label. Labels are on Windows only, and show airlines' names.
+Logos don't come with Spyglass, as they are trademarks, but
+[you can add them yourself](spyglass/label/tools/logos/README.md).
+
 ## Known problems
 
 - **MSFS 2024: the sound can be wrong or missing while Spyglass holds the
