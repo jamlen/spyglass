@@ -67,8 +67,8 @@ check is recorded as a `local-check` commit status. To run the check yourself:
 scripts/check.sh
 ```
 
-It needs the .NET 10 or later SDK, Node 20 or later, ShellCheck, NSIS and Zig
-(`brew install makensis zig`), and the GitHub CLI signed in.
+It needs the .NET 10 or later SDK, Node 20 or later, ShellCheck and Zig
+(`brew install zig`), and the GitHub CLI signed in.
 
 The Windows parts of the check need the [SDK files](#sdk-files).
 

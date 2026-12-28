@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-"""Makes spyglass.ico and spyglass.icns, which are committed, from the two SVGs here. Run it after changing one.
+"""Makes spyglass.ico, spyglass.icns and the Windows installer's two pictures, which are committed, from the two
+SVGs here. Run it after changing one.
 
 Needs rsvg-convert (brew install librsvg) and Pillow (pip install pillow).
 """
@@ -17,6 +18,9 @@ SMALL_UP_TO = 24
 ICO_SIZES = [16, 20, 24, 32, 40, 48, 64, 128, 256]
 # A Mac icon fills 824 of its 1024 pixels, so that it matches the others in the Dock.
 MAC_FILL = 824 / 1024
+# The largest size Inno Setup shows the installer's side picture at, and spyglass.svg's background.
+WIZARD_SIDE = (534, 1022)
+NAVY = "#12233f"
 ICNS_TYPES = {b"icp4": 16, b"ic11": 32, b"icp5": 32, b"ic12": 64, b"ic07": 128, b"ic13": 256, b"ic08": 256,
               b"ic14": 512, b"ic09": 512, b"ic10": 1024}
 
@@ -64,5 +68,15 @@ def icns() -> bytes:
     return b"icns" + struct.pack(">I", len(chunks) + 8) + chunks
 
 
+def wizard_side() -> bytes:
+    """What the Windows installer shows beside its first and last pages: the icon, on its own navy."""
+    canvas = Image.new("RGBA", WIZARD_SIDE, NAVY)
+    drawn = draw(round(canvas.width * 0.8))
+    canvas.alpha_composite(drawn, ((canvas.width - drawn.width) // 2, (canvas.height - drawn.height) // 2))
+    return png(canvas.convert("RGB"))
+
+
 (HERE / "spyglass.ico").write_bytes(ico())
 (HERE / "spyglass.icns").write_bytes(icns())
+(HERE / "wizard.png").write_bytes(png(draw(159)))
+(HERE / "wizard-side.png").write_bytes(wizard_side())

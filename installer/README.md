@@ -28,8 +28,13 @@ Uninstall from Windows' Settings.
 If you copied `Spyglass.dll` by hand to another folder before, unload that
 copy in EuroScope's Plug-ins dialog and load the installed one.
 
-`/S` installs without asking, with the parts the installer would have ticked.
-It exits with 2, having changed nothing, if a file it must replace is in use.
+It replaces a Spyglass installed by the first installer, made with NSIS, and
+keeps its parts and folders.
+
+`/VERYSILENT /SUPPRESSMSGBOXES` installs without asking, with the parts the
+installer would have ticked, or those you name, such as
+`/COMPONENTS=app,euroscope` (also `startup`, `xplane` and `panel`). It exits
+with 7, having changed nothing, if a file it must replace is in use.
 
 ## Mac: `Spyglass-<version>-mac.pkg`
 
@@ -63,14 +68,20 @@ sh ~/.local/lib/spyglass/uninstall.sh # to uninstall
 ## Build on the Mac
 
 ```bash
-brew install makensis zig
+brew install zig
 installer/build.sh
 ```
 
-This builds Spyglass for each system and puts the installers in
-`spyglass/build/`. They are not committed. It also needs what the Windows
+This builds Spyglass for each system and puts the Mac and Linux installers in
+`spyglass/build/`, with `Spyglass-<version>-windows-files.zip`. They are not
+committed. It also needs what the Windows
 builds do: Homebrew's `llvm` and `lld`, an `xwin` splat (ADR 0003), and the
 [SDK files](../README.md#sdk-files).
+
+The Windows installer needs [Inno Setup 7](https://jrsoftware.org/isdl.php),
+which only runs on Windows. Unzip the Windows files on a PC that has it, and run
+`compile.cmd` there. Where Wine runs, `build.sh` can do that step too: set `ISCC`
+to the command for Inno Setup's compiler, such as `wine /path/to/ISCC.exe`.
 
 The panel's `.spb` can only be made by the MSFS SDK on the PC, so the built one
 is committed in `spyglass/msfs/panel/built/`. The build stops if the panel's XML

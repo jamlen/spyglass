@@ -63,7 +63,7 @@ cmake --build build/linux-x64
 step "spyglass: C++ Mac build (Apple silicon and Intel)"
 cmake -S . -B build/mac -G Ninja -DCMAKE_OSX_ARCHITECTURES="arm64;x86_64" -DCMAKE_OSX_DEPLOYMENT_TARGET=12.0 -DCMAKE_BUILD_TYPE=Release -DSPYGLASS_TESTS=OFF >/dev/null
 cmake --build build/mac
-step "installers: Windows, Linux and Mac"
+step "installers: Windows (what goes in it, unless ISCC is set), Linux and Mac"
 "$work"/installer/build.sh windows build/win-x64 build/win-x86
 "$work"/installer/build.sh linux build/linux-x64
 "$work"/installer/build.sh mac build/mac
