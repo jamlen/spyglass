@@ -28,8 +28,8 @@ class Connection {
         Closed,
     };
 
-    /// Only a client whose `Origin` is exactly `origin` is accepted (ADR 0014 rule 2).
-    explicit Connection(std::string origin) : origin_(std::move(origin)) {}
+    /// Only a client whose `Origin` is exactly one of `origins` is accepted (ADR 0014 rule 2).
+    explicit Connection(std::vector<std::string> origins) : origins_(std::move(origins)) {}
 
     /// Takes in bytes read from the client, and returns the text messages they complete.
     std::vector<std::string> received(std::string_view bytes);
@@ -58,7 +58,7 @@ class Connection {
     bool takeFrame(std::vector<std::string>& messages);
     void sendFrame(std::uint8_t opcode, std::string_view payload);
 
-    std::string origin_;
+    std::vector<std::string> origins_;
     State state_ = State::Handshake;
     std::string input_;
     std::string output_;

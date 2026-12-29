@@ -11,6 +11,7 @@ using Messages = std::vector<std::string>;
 namespace {
 
 const std::string kOrigin = "chrome-extension://abcdefghijklmnopabcdefghijklmnop";
+const std::string kOtherOrigin = "chrome-extension://ponmlkjihgfedcbaponmlkjihgfedcba";
 
 std::string handshake(const std::string& origin = "Origin: " + kOrigin + "\r\n",
                       const std::string& version = "13") {
@@ -40,7 +41,7 @@ std::string frame(std::uint8_t first, const std::string& payload) {
 std::string text(const std::string& payload) { return frame(0x81, payload); }
 
 Connection open() {
-    Connection c(kOrigin);
+    Connection c({kOrigin, kOtherOrigin});
     c.received(handshake());
     c.takeOutput();
     return c;
@@ -63,7 +64,7 @@ TEST_CASE("the accept value is RFC 6455's for its example key") {
 }
 
 TEST_CASE("the extension's handshake is accepted") {
-    Connection c(kOrigin);
+    Connection c({kOrigin, kOtherOrigin});
     c.received(handshake());
     CHECK(c.takeOutput() ==
           "HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\n"
@@ -71,61 +72,67 @@ TEST_CASE("the extension's handshake is accepted") {
 }
 
 TEST_CASE("a handshake that arrives in pieces is accepted") {
-    Connection c(kOrigin);
+    Connection c({kOrigin, kOtherOrigin});
     for (const char byte : handshake()) c.received(std::string_view(&byte, 1));
     CHECK(c.state() == Connection::State::Open);
 }
 
 TEST_CASE("a web page's handshake is refused") {
-    Connection c(kOrigin);
+    Connection c({kOrigin, kOtherOrigin});
     c.received(handshake("Origin: https://example.com\r\n"));
     CHECK(c.takeOutput().starts_with("HTTP/1.1 403 Forbidden\r\n"));
 }
 
 TEST_CASE("a refused web page is named for the log") {
-    Connection c(kOrigin);
+    Connection c({kOrigin, kOtherOrigin});
     c.received(handshake("Origin: https://example.com\r\n"));
     CHECK(c.failure() == "[WS-ORIGIN] refused a connection from \"https://example.com\"");
 }
 
 TEST_CASE("a handshake without an origin is refused") {
-    Connection c(kOrigin);
+    Connection c({kOrigin, kOtherOrigin});
     c.received(handshake(""));
     CHECK(c.failure() == "[WS-ORIGIN] refused a connection from a program without an origin");
 }
 
 TEST_CASE("a handshake with two origins is refused") {
-    Connection c(kOrigin);
+    Connection c({kOrigin, kOtherOrigin});
     c.received(handshake("Origin: https://example.com\r\nOrigin: " + kOrigin + "\r\n"));
     CHECK(c.state() == Connection::State::Closed);
 }
 
+TEST_CASE("the extension's other origin is accepted") {
+    Connection c({kOrigin, kOtherOrigin});
+    c.received(handshake("Origin: " + kOtherOrigin + "\r\n"));
+    CHECK(c.state() == Connection::State::Open);
+}
+
 TEST_CASE("an origin that only starts with the extension's is refused") {
-    Connection c(kOrigin);
+    Connection c({kOrigin, kOtherOrigin});
     c.received(handshake("Origin: " + kOrigin + ".example.com\r\n"));
     CHECK(c.state() == Connection::State::Closed);
 }
 
 TEST_CASE("another WebSocket version is refused") {
-    Connection c(kOrigin);
+    Connection c({kOrigin, kOtherOrigin});
     c.received(handshake("Origin: " + kOrigin + "\r\n", "8"));
     CHECK(c.takeOutput().starts_with("HTTP/1.1 426 "));
 }
 
 TEST_CASE("something that isn't HTTP is refused") {
-    Connection c(kOrigin);
+    Connection c({kOrigin, kOtherOrigin});
     c.received("hello\r\n\r\n");
     CHECK(c.takeOutput().starts_with("HTTP/1.1 400 "));
 }
 
 TEST_CASE("an endless handshake is refused") {
-    Connection c(kOrigin);
+    Connection c({kOrigin, kOtherOrigin});
     c.received(std::string(websocket::kMaxHandshake + 1, 'a'));
     CHECK(c.takeOutput().starts_with("HTTP/1.1 431 "));
 }
 
 TEST_CASE("a message sent with the handshake is received") {
-    Connection c(kOrigin);
+    Connection c({kOrigin, kOtherOrigin});
     CHECK(c.received(handshake() + text("Hello")) == Messages{"Hello"});
 }
 
@@ -218,7 +225,7 @@ TEST_CASE("a message over 125 bytes is sent with a two-byte length") {
 }
 
 TEST_CASE("nothing is sent before the handshake") {
-    Connection c(kOrigin);
+    Connection c({kOrigin, kOtherOrigin});
     c.send("Hello");
     CHECK(c.takeOutput().empty());
 }

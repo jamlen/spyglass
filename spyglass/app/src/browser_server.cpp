@@ -75,7 +75,8 @@ void BrowserServer::acceptNew(std::chrono::steady_clock::time_point now) {
             return;
         }
         clients_.push_back({std::move(std::get<tcp::Stream>(accepted)),
-                            websocket::Connection(kExtensionOrigin),
+                            websocket::Connection(
+                                std::vector<std::string>(kExtensionOrigins.begin(), kExtensionOrigins.end())),
                             now,
                             {},
                             false});

@@ -2,6 +2,7 @@
 
 #include <spdlog/spdlog.h>
 
+#include <array>
 #include <chrono>
 #include <deque>
 #include <string>
@@ -19,8 +20,11 @@ class BrowserServer {
     /// The port the extension connects to.
     static constexpr unsigned short kPort = 52701;
 
-    /// The extension's origin, from the `key` in browser/static/manifest.json (ADR 0014 rule 2).
-    static constexpr const char* kExtensionOrigin = "chrome-extension://cdbnhacfnafagddikckpjkmlnffnifff";
+    /// The extension's origins (ADR 0014 rule 2).
+    static constexpr std::array kExtensionOrigins{
+        // Loaded by hand: from the `key` in browser/static/manifest.json.
+        "chrome-extension://cdbnhacfnafagddikckpjkmlnffnifff",
+    };
 
     /// Starts listening. A failure is logged and left in `failure()`: Spyglass works without the browser.
     explicit BrowserServer(spdlog::logger& log);
