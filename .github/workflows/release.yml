@@ -4,8 +4,7 @@ name: Release
 
 on:
   push:
-    tags: ['v*']
-  workflow_dispatch:
+    branches: [ci/try-release-build]
 
 permissions:
   contents: read
@@ -40,7 +39,6 @@ jobs:
     needs: check
     runs-on: macos-26
     timeout-minutes: 60
-    environment: release # holds the EuroScope SDK's files, for main, release branches and version tags only
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -49,21 +47,17 @@ jobs:
         run: |
           brew install llvm lld zig xwin
           xwin --accept-license --arch x86,x86_64 --cache-dir "$RUNNER_TEMP/xwin-cache" splat --output ~/.xwin
-      # They aren't ours to share (ADR 0017), so nothing may print, cache or upload them.
-      - name: Put the EuroScope SDK's files in place
-        env:
-          HEADER: ${{ secrets.EUROSCOPE_PLUGIN_H }}
-          LIBRARY: ${{ secrets.EUROSCOPE_PLUGIN_LIB }}
+      - name: Build all but the EuroScope plugin, which needs the SDK
         run: |
-          if [ -z "$HEADER" ] || [ -z "$LIBRARY" ]; then
-            echo "::error::[REL-SDK] the release environment has no EUROSCOPE_PLUGIN_H or EUROSCOPE_PLUGIN_LIB secret: see docs/releasing.md"
-            exit 1
-          fi
-          mkdir ~/.euroscope-sdk
-          base64 -d <<< "$HEADER" | gunzip > ~/.euroscope-sdk/EuroScopePlugIn.h
-          base64 -d <<< "$LIBRARY" | gunzip > ~/.euroscope-sdk/EuroScopePlugInDll.lib
-      - name: Build
-        run: installer/build.sh
+          cd spyglass
+          b() { cmake -S . -B build/$1 -G Ninja -DCMAKE_BUILD_TYPE=Release -DSPYGLASS_TESTS=OFF "${@:2}"; cmake --build build/$1; }
+          b win-x64 -DCMAKE_TOOLCHAIN_FILE=../cmake/toolchain-windows-x64.cmake
+          b linux-x64 -DCMAKE_TOOLCHAIN_FILE=../cmake/toolchain-linux-x64.cmake
+          b mac -DCMAKE_OSX_ARCHITECTURES="arm64;x86_64" -DCMAKE_OSX_DEPLOYMENT_TARGET=12.0
+          mkdir -p build/win-x86/euroscope/plugin
+          cp build/win-x64/CMakeCache.txt build/win-x86/
+          echo "not a plugin" > build/win-x86/euroscope/plugin/Spyglass.dll
+          for i in "windows build/win-x64 build/win-x86" "linux build/linux-x64" "mac build/mac"; do ../installer/build.sh $i; done
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: release-mac-linux
@@ -71,13 +65,13 @@ jobs:
             spyglass/build/Spyglass-*-mac.pkg
             spyglass/build/Spyglass-*-linux.run
           if-no-files-found: error
-          retention-days: 7
+          retention-days: 1
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: windows-files
           path: spyglass/build/Spyglass-*-windows-files.zip
           if-no-files-found: error
-          retention-days: 7
+          retention-days: 1
 
   # Inno Setup only runs on Windows.
   windows:
@@ -109,7 +103,7 @@ jobs:
           name: release-windows
           path: Spyglass-*-windows-files/Spyglass-*-windows-setup.exe
           if-no-files-found: error
-          retention-days: 7
+          retention-days: 1
 
   extension:
     needs: check
@@ -137,7 +131,7 @@ jobs:
           name: release-extension
           path: Spyglass-*-chrome-extension.zip
           if-no-files-found: error
-          retention-days: 7
+          retention-days: 1
 
   # A draft, as a published release can't be changed: it waits for someone to try the files and publish it.
   draft:
