@@ -19,9 +19,12 @@ inline constexpr int kVersion = protocol::schema::kLinkVersion;
 /// The largest datagram either side accepts (ADR 0002 rule 2).
 inline constexpr std::size_t kMaxDatagram = 8 * 1024;
 
+/// The largest saved views text read: over what the most views allowed take (500 airports with 100 each).
+inline constexpr std::size_t kMaxSavedViews = 16 * 1024 * 1024;
+
 /// Why a datagram was dropped.
 enum class ParseError {
-    /// Over `kMaxDatagram`.
+    /// Over `kMaxDatagram`, or `kMaxSavedViews` for saved views.
     TooLarge,
     /// Not JSON.
     NotJson,

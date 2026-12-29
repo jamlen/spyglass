@@ -53,6 +53,18 @@ struct DefaultView {
 struct DeleteView {
     ViewRef ref;
 };
+/// Add the saved views in a file someone shared (ADR 0020).
+struct ImportViews {
+    /// The file's path, in UTF-8.
+    std::string path;
+};
+/// Write saved views to a zip file to share (ADR 0020).
+struct ExportViews {
+    /// The airport; nothing means the one in context.
+    std::optional<session::Icao> icao;
+    /// Every airport instead.
+    bool all = false;
+};
 /// Aim at an aircraft.
 struct Track {
     /// The aircraft.
@@ -134,8 +146,8 @@ struct Quit {};
 
 /// A command the user typed.
 using Command = std::variant<Acquire, Release, Position, SaveView, LoadView, ListViews, DefaultView,
-                             DeleteView, Track, ClearTarget, AutoZoom, Cinematic, Label, SetLabelLook,
-                             SetLabelStyle, Radar, Reset, Status, Help, Quit>;
+                             DeleteView, ImportViews, ExportViews, Track, ClearTarget, AutoZoom, Cinematic,
+                             Label, SetLabelLook, SetLabelStyle, Radar, Reset, Status, Help, Quit>;
 
 /// A line that isn't a command, with the line to show the user.
 struct Usage {
@@ -149,14 +161,16 @@ struct Empty {};
 /// What a typed line was.
 using Parsed = std::variant<Command, Usage, Empty>;
 
-/// The command `line` types. Command names ignore case.
+/// The command `line` types. Command names ignore case. A file's full path alone imports it: that is what a
+/// terminal types when a file is dropped on it.
 Parsed parse(std::string_view line);
 
 /// Where the commands are typed.
 enum class Front {
     /// Spyglass's own console, which takes every command but `radar`.
     Console,
-    /// EuroScope, after `.spyglass`, which takes every command but `quit`, and `radar` too (ADR 0013).
+    /// EuroScope, after `.spyglass`, which takes every command but `quit`, `position import` and
+    /// `position export`, and `radar` too (ADR 0013).
     EuroScope,
 };
 

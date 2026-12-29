@@ -17,6 +17,8 @@ namespace {
 
 constexpr const char* kPositionUsage = "usage: position <lat> <lon> [alt m MSL]";
 constexpr const char* kAcquireUsage = "usage: acquire [ICAO] [view]";
+constexpr const char* kImportUsage =
+    "usage: position import <zip file>, or drop the file on Spyglass's window and press Enter";
 constexpr const char* kNameRule = "a view's name is up to 32 letters, digits, - and _";
 
 std::vector<std::string> words(std::string_view line) {
@@ -32,6 +34,52 @@ std::vector<std::string> words(std::string_view line) {
     }
     if (!word.empty()) out.push_back(std::move(word));
     return out;
+}
+
+std::string_view trimmed(std::string_view s) {
+    constexpr const char* kSpace = " \t\r\n\v\f";
+    const auto first = s.find_first_not_of(kSpace);
+    if (first == std::string_view::npos) return {};
+    return s.substr(first, s.find_last_not_of(kSpace) - first + 1);
+}
+
+// What follows the first `count` words.
+std::string_view afterWords(std::string_view line, int count) {
+    line = trimmed(line);
+    for (; count > 0; --count) {
+        const auto end = std::find_if(line.begin(), line.end(),
+                                      [](char c) { return std::isspace(static_cast<unsigned char>(c)); });
+        line = trimmed(line.substr(static_cast<std::size_t>(end - line.begin())));
+    }
+    return line;
+}
+
+// Whether `path` is a full path, on Windows (`C:\...`, `\\server\...`) or elsewhere (`/...`).
+bool isFullPath(std::string_view path) {
+    if (path.starts_with('/') || path.starts_with("\\\\")) return true;
+    return path.size() > 2 && std::isalpha(static_cast<unsigned char>(path[0])) && path[1] == ':' &&
+           (path[2] == '\\' || path[2] == '/');
+}
+
+// The path a terminal typed for a dropped file, without its quotes and escapes. Windows puts double quotes
+// round a path with spaces; Mac's Terminal has a backslash before each space or sign, and Linux's
+// terminals single quotes round it all, with '\'' for one inside.
+std::string unquoted(std::string_view typed) {
+    typed = trimmed(typed);
+    if (typed.size() >= 2 && typed.front() == '"' && typed.back() == '"')
+        return std::string(typed.substr(1, typed.size() - 2));
+    if (!typed.starts_with('/') && !typed.starts_with("'/")) return std::string(typed);
+    std::string path;
+    bool quoted = false;
+    for (std::size_t i = 0; i < typed.size(); ++i) {
+        if (typed[i] == '\'')
+            quoted = !quoted;
+        else if (typed[i] == '\\' && !quoted && i + 1 < typed.size())
+            path += typed[++i];
+        else
+            path += typed[i];
+    }
+    return path;
 }
 
 std::string lower(std::string s) {
@@ -87,6 +135,14 @@ Parsed listViews(const std::vector<std::string>& w) {
     return Command{ListViews{icao}};
 }
 
+Parsed exportViews(const std::vector<std::string>& w) {
+    if (w.size() == 2) return Command{ExportViews{}};
+    if (w.size() == 3 && lower(w[2]) == "all") return Command{ExportViews{std::nullopt, true}};
+    const auto icao = w.size() == 3 ? session::Icao::parse(w[2]) : std::nullopt;
+    if (!icao) return Usage{"usage: position export [ICAO], or position export all"};
+    return Command{ExportViews{icao}};
+}
+
 // `position <action> ...` (issue #44), or nothing if `action` isn't one.
 std::optional<Parsed> viewAction(const std::vector<std::string>& w, const std::string& action) {
     const std::string usage = "usage: position " + action + " [ICAO] <view>";
@@ -96,6 +152,7 @@ std::optional<Parsed> viewAction(const std::vector<std::string>& w, const std::s
         return withView(w, 2, usage, [](ViewRef r) { return DefaultView{std::move(r)}; });
     if (action == "delete") return withView(w, 2, usage, [](ViewRef r) { return DeleteView{std::move(r)}; });
     if (action == "list") return listViews(w);
+    if (action == "export") return exportViews(w);
     // The name `load` replaced, as it read too like `save`.
     if (action == "set") return Usage{"position set is now position load [ICAO] <view>"};
     return std::nullopt;
@@ -106,7 +163,8 @@ Parsed position(const std::vector<std::string>& w) {
         if (auto parsed = viewAction(w, lower(w[1]))) return *parsed;
         // A word, not a number, meant a view action.
         if (std::isalpha(static_cast<unsigned char>(w[1][0])))
-            return Usage{std::string(kPositionUsage) + ", or position save|load|list|default|delete"};
+            return Usage{std::string(kPositionUsage) +
+                         ", or position save|load|list|default|delete|import|export"};
     }
     if (w.size() < 3 || w.size() > 4) return Usage{kPositionUsage};
     const auto lat = number(w[1]);
@@ -174,8 +232,17 @@ Parsed radar(const std::vector<std::string>& w) {
 Parsed parse(std::string_view line) {
     const auto w = words(line);
     if (w.empty()) return Empty{};
+    if (auto dropped = unquoted(line); isFullPath(dropped)) return Command{ImportViews{std::move(dropped)}};
     const std::string name = lower(w[0]);
-    if (name == "position" || name == "pos") return position(w);
+    if (name == "position" || name == "pos") {
+        // Not by words: a path may have spaces.
+        if (w.size() > 1 && lower(w[1]) == "import") {
+            auto path = unquoted(afterWords(line, 2));
+            if (path.empty()) return Usage{kImportUsage};
+            return Command{ImportViews{std::move(path)}};
+        }
+        return position(w);
+    }
     if (name == "track") return track(w);
     if (name == "autozoom") return autoZoom(w);
     if (name == "cinematic") return cinematic(w);
@@ -222,9 +289,12 @@ std::string helpText(Front front) {
         {"reset", "centre the aircraft again after the look keys"},
         {"status", "show the camera, target and X-Plane link"},
     };
-    if (front == Front::Console)
+    if (front == Front::Console) {
+        lines.emplace_back("position import <zip>", "add the views in a file someone shared");
+        lines.emplace_back("position export [ICAO]", "put an airport's saved views in a zip file to share");
+        lines.emplace_back("position export all", "put every saved view in one");
         lines.emplace_back("quit", "release the camera and exit");
-    else
+    } else
         lines.emplace_back("radar on|off",
                            "draw the camera and saved views on the radar screen, or hide them");
     std::size_t width = 0;
@@ -236,6 +306,8 @@ std::string helpText(Front front) {
     }
     text += "\nWithout an ICAO, the airport is the last one named, or the one whose views are nearby.";
     text += "\npos is short for position.";
+    if (front == Front::Console)
+        text += "\nTo import a zip file of views, you can also drop it on this window and press Enter.";
     return text;
 }
 

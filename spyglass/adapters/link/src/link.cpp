@@ -67,8 +67,9 @@ const json_validator& savedViewsValidator() {
 }
 
 template <class T>
-Parsed<T> parse(std::string_view datagram, const json_validator& validator) {
-    if (datagram.size() > kMaxDatagram)
+Parsed<T> parse(std::string_view datagram, const json_validator& validator,
+                std::size_t largest = kMaxDatagram) {
+    if (datagram.size() > largest)
         return LinkError{ParseError::TooLarge, std::to_string(datagram.size()) + " bytes"};
     const json j = json::parse(datagram, nullptr, false);
     if (j.is_discarded()) return LinkError{ParseError::NotJson, std::string(datagram.substr(0, 80))};
@@ -128,7 +129,7 @@ Parsed<FromBrowser> parseFromBrowser(std::string_view message) {
 }
 
 Parsed<protocol::SavedViews> parseSavedViews(std::string_view text) {
-    return parse<protocol::SavedViews>(text, savedViewsValidator());
+    return parse<protocol::SavedViews>(text, savedViewsValidator(), kMaxSavedViews);
 }
 
 std::string encode(const protocol::Intent& message) { return json(message).dump(); }

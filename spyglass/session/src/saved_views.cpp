@@ -21,6 +21,19 @@ double groundDistanceM(rig::GeoPoint a, rig::GeoPoint b) {
     return std::hypot(offset.eastM, offset.northM);
 }
 
+bool same(const View& a, const View& b) {
+    return a.camera().latDeg == b.camera().latDeg && a.camera().lonDeg == b.camera().lonDeg &&
+           a.camera().altM == b.camera().altM && a.aim().headingDeg == b.aim().headingDeg &&
+           a.aim().pitchDeg == b.aim().pitchDeg && a.zoom() == b.zoom();
+}
+
+// `name` itself for 1, else `<name>-<n>`, cut short to fit.
+ViewName numbered(const ViewName& name, std::size_t n) {
+    if (n == 1) return name;
+    const std::string suffix = "-" + std::to_string(n);
+    return *ViewName::parse(name.value().substr(0, kMaxViewNameLength - suffix.size()) + suffix);
+}
+
 }  // namespace
 
 std::optional<Icao> Icao::parse(std::string_view raw) {
@@ -67,6 +80,28 @@ SaveResult SavedViews::save(const Icao& icao, const ViewName& name, const View& 
     if (airport->views.size() == kMaxViewsPerAirport) return SaveResult::Full;
     airport->views.push_back({name, view});
     return SaveResult::Added;
+}
+
+Merged SavedViews::merge(const AirportViews& theirs) {
+    Merged merged;
+    const bool isNew = !at(theirs.icao);
+    for (const NamedView& v : theirs.views) {
+        // An airport's views are limited, so a free name or the same view is always found.
+        std::size_t n = 1;
+        std::optional<View> taken;
+        while ((taken = find(theirs.icao, numbered(v.name, n))) && !same(*taken, v.view)) ++n;
+        const ViewName name = numbered(v.name, n);
+        if (taken) {
+            ++merged.already;
+        } else if (save(theirs.icao, name, v.view) == SaveResult::Full) {
+            ++merged.full;
+        } else {
+            merged.added.push_back(name);
+            if (n > 1) ++merged.renamed;
+        }
+    }
+    if (isNew && theirs.marked) markDefault(theirs.icao, *theirs.marked);
+    return merged;
 }
 
 std::optional<View> SavedViews::find(const Icao& icao, const ViewName& name) const {

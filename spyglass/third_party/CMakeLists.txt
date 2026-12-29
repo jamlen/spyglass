@@ -16,3 +16,10 @@ target_include_directories(spyglass_spdlog SYSTEM INTERFACE ${CMAKE_CURRENT_SOUR
 add_library(spyglass_protocol INTERFACE)
 target_include_directories(spyglass_protocol SYSTEM INTERFACE ${CMAKE_CURRENT_SOURCE_DIR}/../../protocol/generated)
 target_link_libraries(spyglass_protocol INTERFACE spyglass_json)
+
+# Built as C++, so the toolchains need no C compiler. Files are read and written by our own streams, which
+# take any path on Windows, so without its stdio.
+add_library(spyglass_miniz STATIC miniz/miniz.c)
+set_source_files_properties(miniz/miniz.c PROPERTIES LANGUAGE CXX)
+target_include_directories(spyglass_miniz SYSTEM PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/miniz)
+target_compile_definitions(spyglass_miniz PUBLIC MINIZ_NO_STDIO MINIZ_NO_ZLIB_COMPATIBLE_NAMES PRIVATE _CRT_SECURE_NO_WARNINGS)

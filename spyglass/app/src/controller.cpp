@@ -49,6 +49,52 @@ protocol::View toWire(const session::View& v) {
             v.camera().lonDeg, v.aim().pitchDeg,   v.zoom()};
 }
 
+struct FromWire {
+    std::vector<session::AirportViews> airports;
+    // How many views can't be used, and aren't in `airports`.
+    std::size_t unusable = 0;
+};
+
+FromWire fromWire(const protocol::SavedViews& saved) {
+    FromWire out;
+    for (const auto& wire : saved.airports) {
+        const auto icao = session::Icao::parse(wire.icao);
+        if (!icao) {
+            out.unusable += wire.views.size();
+            continue;
+        }
+        session::AirportViews airport{*icao, {}, std::nullopt};
+        if (wire.defaultView) airport.marked = session::ViewName::parse(*wire.defaultView);
+        for (const auto& named : wire.views) {
+            const auto name = session::ViewName::parse(named.name);
+            const auto view = fromWire(named.view);
+            if (name && view)
+                airport.views.push_back({*name, *view});
+            else
+                ++out.unusable;
+        }
+        out.airports.push_back(std::move(airport));
+    }
+    return out;
+}
+
+protocol::AirportViews toWire(const session::AirportViews& a) {
+    protocol::AirportViews wire{.defaultView = std::nullopt, .icao = a.icao.value(), .views = {}};
+    if (a.marked) wire.defaultView = a.marked->value();
+    for (const auto& v : a.views) wire.views.push_back({v.name.value(), toWire(v.view)});
+    return wire;
+}
+
+// The most airports an import names, one a line.
+constexpr std::size_t kImportMaxLines = 10;
+
+// Whether a shared view is somewhere the sims can show: a stranger's file could hold any number.
+bool plausible(const session::View& v) {
+    constexpr double kLowestM = -1000, kHighestM = 100000, kLeastZoom = 0.01, kMostZoom = 1000;
+    return v.camera().altM >= kLowestM && v.camera().altM <= kHighestM && v.zoom() >= kLeastZoom &&
+           v.zoom() <= kMostZoom;
+}
+
 bool sameView(const std::optional<protocol::View>& a, const std::optional<protocol::View>& b) {
     if (!a || !b) return a.has_value() == b.has_value();
     return a->latDeg == b->latDeg && a->lonDeg == b->lonDeg && a->altM == b->altM &&
@@ -520,6 +566,12 @@ std::vector<std::string> Controller::command(const console::Command& command, Cl
             [&](const console::ListViews& v) { return listViews(v.icao); },
             [&](const console::DefaultView& v) { return defaultView(v.ref); },
             [&](const console::DeleteView& v) { return deleteView(v.ref); },
+            [&](const console::ImportViews&) {
+                return std::vector<std::string>{"[APP-SHARE] position import needs carryOut"};
+            },
+            [&](const console::ExportViews&) {
+                return std::vector<std::string>{"[APP-SHARE] position export needs carryOut"};
+            },
             [&](const console::Release&) { return release(now); },
             [&](const console::Position& p) { return position(p, now); },
             [&](const console::Track& t) { return track(t.callsign, session::Source::Console, now); },
@@ -1525,26 +1577,7 @@ std::vector<std::string> Controller::ticked(Clock::time_point now) {
 }
 
 std::vector<std::string> Controller::load(const protocol::SavedViews& saved) {
-    std::vector<session::AirportViews> airports;
-    std::size_t unusable = 0;
-    for (const auto& wire : saved.airports) {
-        const auto icao = session::Icao::parse(wire.icao);
-        if (!icao) {
-            unusable += wire.views.size();
-            continue;
-        }
-        session::AirportViews airport{*icao, {}, std::nullopt};
-        if (wire.defaultView) airport.marked = session::ViewName::parse(*wire.defaultView);
-        for (const auto& named : wire.views) {
-            const auto name = session::ViewName::parse(named.name);
-            const auto view = fromWire(named.view);
-            if (name && view)
-                airport.views.push_back({*name, *view});
-            else
-                ++unusable;
-        }
-        airports.push_back(std::move(airport));
-    }
+    auto [airports, unusable] = fromWire(saved);
     views_ = session::SavedViews(std::move(airports));
     cinematic_ = saved.cinematic.value_or(true);
     panDegPerSecond_ = saved.panDegPerSecond.value_or(rig::kPanDegPerSecond);
@@ -1562,17 +1595,66 @@ std::vector<std::string> Controller::load(const protocol::SavedViews& saved) {
     return out;
 }
 
+std::vector<std::string> Controller::importViews(const protocol::SavedViews& shared) {
+    auto [airports, unusable] = fromWire(shared);
+    std::vector<std::string> out;
+    std::size_t added = 0, renamed = 0, already = 0, full = 0, airportsAdded = 0;
+    std::optional<session::Icao> last;
+    for (auto& airport : airports) {
+        unusable += std::erase_if(airport.views, [](const auto& v) { return !plausible(v.view); });
+        const session::Merged merged = views_.merge(airport);
+        added += merged.added.size();
+        renamed += merged.renamed;
+        already += merged.already;
+        full += merged.full;
+        if (merged.added.empty()) continue;
+        last = airport.icao;
+        if (++airportsAdded > kImportMaxLines) continue;
+        std::string names;
+        for (const auto& name : merged.added) names += (names.empty() ? "" : ", ") + name.value();
+        out.push_back(airport.icao.value() + ": " + names);
+    }
+    if (airportsAdded > kImportMaxLines)
+        out.push_back(format("and %zu more", airportsAdded - kImportMaxLines));
+    const auto views = [](std::size_t n) { return format("%zu view%s", n, n == 1 ? "" : "s"); };
+    if (added) {
+        viewsChanged_ = true;
+        if (airportsAdded == 1) lastAirport_ = last;
+        out.insert(out.begin(), "imported " + views(added) + ":");
+    }
+    if (renamed) out.push_back(views(renamed) + " got a number, as you have others with those names");
+    if (already) out.push_back(views(already) + " you already had");
+    if (unusable) out.push_back(views(unusable) + " left out: not a place a camera can be");
+    if (full)
+        out.push_back(views(full) + format(" left out: at most %zu airports, and %zu views at each",
+                                           session::kMaxAirports, session::kMaxViewsPerAirport));
+    if (out.empty()) out.push_back("there are no views in that file");
+    if (added) out.push_back("position load <ICAO> <view> goes to one");
+    return out;
+}
+
+std::variant<protocol::SavedViews, std::string> Controller::viewsToShare(
+    const console::ExportViews& wanted) const {
+    protocol::SavedViews out;
+    if (wanted.all) {
+        for (const auto& a : views_.airports()) out.airports.push_back(toWire(a));
+        if (out.airports.empty()) return "no views saved to export: position save <ICAO> <view> saves one";
+        return out;
+    }
+    const auto icao = airport(wanted.icao);
+    if (!icao) return "no airport in context: type position export <ICAO>, or position export all";
+    const session::AirportViews* at = views_.at(*icao);
+    if (!at) return "no views saved at " + icao->value();
+    out.airports.push_back(toWire(*at));
+    return out;
+}
+
 std::optional<protocol::SavedViews> Controller::viewsToSave() const {
     if (!viewsChanged_) return std::nullopt;
     protocol::SavedViews out;
     out.cinematic = cinematic_;
     out.panDegPerSecond = panDegPerSecond_;
-    for (const auto& a : views_.airports()) {
-        protocol::AirportViews wire{.defaultView = std::nullopt, .icao = a.icao.value(), .views = {}};
-        if (a.marked) wire.defaultView = a.marked->value();
-        for (const auto& v : a.views) wire.views.push_back({v.name.value(), toWire(v.view)});
-        out.airports.push_back(std::move(wire));
-    }
+    for (const auto& a : views_.airports()) out.airports.push_back(toWire(a));
     return out;
 }
 

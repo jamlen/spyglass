@@ -103,3 +103,18 @@ TEST_CASE("a leftover from an interrupted save is overwritten") {
     file.save(kSaved);
     CHECK(std::holds_alternative<protocol::SavedViews>(file.load()));
 }
+
+TEST_CASE("the most views the app keeps load back") {
+    TempDir dir;
+    protocol::SavedViews most;
+    for (int a = 0; a < 500; ++a) {
+        const auto letter = [a](int by) { return static_cast<char>('A' + a / by % 26); };
+        protocol::AirportViews airport{std::nullopt, {'E', letter(676), letter(26), letter(1)}, {}};
+        for (int v = 0; v < 100; ++v)
+            airport.views.push_back({"a-name-of-thirty-two-characters" + std::to_string(v % 10), kTowerView});
+        most.airports.push_back(std::move(airport));
+    }
+    const store::ViewFile file(dir.path / "view.json");
+    REQUIRE_FALSE(file.save(most).has_value());
+    CHECK(std::get<protocol::SavedViews>(file.load()).airports.size() == 500);
+}

@@ -102,7 +102,8 @@ class Controller {
     explicit Controller(session::Range range, std::int64_t lastAcquireId = 0,
                         sim::Sim idleSim = sim::Sim::Msfs);
 
-    /// Carries out `command`, and returns what to show for it now.
+    /// Carries out `command`, and returns what to show for it now. `position import` and `position export`
+    /// need files, so `carryOut` (share_views.h) does those.
     std::vector<std::string> command(const console::Command& command, Clock::time_point now);
 
     /// Takes in the X-Plane plugin's report, and returns the notices it causes.
@@ -156,6 +157,12 @@ class Controller {
     /// The named views saved by earlier runs (issue #44), and the `cinematic` settings. Returns what to
     /// show.
     std::vector<std::string> load(const protocol::SavedViews& saved);
+
+    /// Adds the views someone shared (ADR 0020), changing none of the user's own. Returns what to show.
+    std::vector<std::string> importViews(const protocol::SavedViews& shared);
+
+    /// The views `wanted` names, to share, without the user's settings; or why there are none.
+    std::variant<protocol::SavedViews, std::string> viewsToShare(const console::ExportViews& wanted) const;
 
     /// Every named view and the `cinematic` settings, if they changed since `viewsSaved`.
     std::optional<protocol::SavedViews> viewsToSave() const;
