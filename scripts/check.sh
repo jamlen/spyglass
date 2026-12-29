@@ -26,6 +26,9 @@ shellcheck "$work"/scripts/*.sh "$work"/protocol/generate.sh "$work"/installer/b
 step "protocol: generated types match the schema"
 "$work"/protocol/generate.sh --check
 
+step "website: build"
+node "$work/site/build.mjs"
+
 cd "$work/browser"
 step "browser: install"
 npm ci --no-audit --no-fund >/dev/null

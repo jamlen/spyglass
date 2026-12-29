@@ -1,0 +1,49 @@
+<!--{"title":"Spyglass troubleshooting","description":"Fixes for common Spyglass problems: nothing happens on Ctrl+click, an aircraft isn't found or is off-centre, labels don't show, or MSFS's sound is wrong.","class":"page"}-->
+<div class="text">
+<h1>Troubleshooting</h1>
+<p class="lead">Type <code>status</code> first. It shows whether Spyglass has the camera, which sim it is connected to and what it follows.</p>
+
+<h2 id="ctrl-click">Nothing happens when I Ctrl+click</h2>
+<ul>
+<li>Type <code>acquire</code>. Spyglass only follows an aircraft while it has the camera.</li>
+<li>Look in EuroScope's <strong>Spyglass</strong> tab for "connected to Spyglass". If you closed Spyglass, start it again from the Start menu.</li>
+<li>If Ctrl+click is slow, or the camera isn't on the radar screen, add your radar display to <strong>Allowed to draw on types</strong> in <strong>Other SET → Plug-ins…</strong>, then reopen the display.</li>
+</ul>
+
+<h2 id="not-found">It says there is no such aircraft</h2>
+<p>The aircraft must be in your sim, under the same callsign. An aircraft you see on the radar may not have appeared in the sim yet. FSLTL's live traffic, unlike its VATSIM traffic, is listed by registration, so Spyglass can't find it by callsign.</p>
+
+<h2 id="stops">It stops following an aircraft</h2>
+<p>Spyglass lets go once the aircraft is more than 5 NM from the camera and moving away. The camera then goes back to its view.</p>
+
+<h2 id="lost">It loses the camera</h2>
+<p>Changing view in the sim takes the camera from Spyglass, and so can another add-on that controls it. Type <code>acquire</code> to take it back.</p>
+
+<h2 id="centre">The aircraft isn't in the centre</h2>
+<p>Type <code>reset</code>. The look keys, <kbd>Ctrl</kbd> with the arrows, move the aircraft in the picture, and it stays there when you switch to another one.</p>
+
+<h2 id="labels">I can't see the labels</h2>
+<ul>
+<li>They are off when Spyglass starts. Type <code>labels on</code> and follow an aircraft.</li>
+<li>In MSFS with the label panel, open <strong>Spyglass label</strong> from the sim's toolbar.</li>
+<li>In X-Plane, or in MSFS without the panel, run the sim windowed or borderless.</li>
+<li>If X-Plane only labels the aircraft you follow, its plugin may be an older one. Run the installer again and restart X-Plane.</li>
+</ul>
+
+<h2 id="sound">MSFS's sound is wrong or missing</h2>
+<p>With some aircraft, the sound changes or stops while Spyglass has the camera. Type <code>release</code> to get it back.</p>
+<p>It looks like a bug in MSFS's Camera API, <a href="https://devsupport.flightsimulator.com/t/camera-api-cockpit-sound-used-when-custom-camera-is-acquired-interior-audio-regardless-of-reference/17578">reported on the MSFS developer forum</a>. In October 2026 Asobo said that it won't be fixed in Sim Update 7. We haven't found a way round it.</p>
+
+<h2 id="xplane">I have both sims, and it uses the wrong one</h2>
+<p>Spyglass uses X-Plane whenever its plugin answers, and MSFS otherwise. Close X-Plane to use MSFS.</p>
+
+<h2 id="log">Report a bug</h2>
+<p><a href="https://github.com/jamlen/spyglass/issues">Open an issue</a> with your sim, what you did and what happened. Add the end of <code>spyglass.log</code>, once you have checked it for anything private. It is here:</p>
+<div class="scroll"><table>
+<tbody>
+<tr><td>Windows</td><td><code>%LOCALAPPDATA%\Spyglass</code></td></tr>
+<tr><td>Mac</td><td><code>~/Library/Application Support/Spyglass</code></td></tr>
+<tr><td>Linux</td><td><code>~/.local/share/spyglass</code></td></tr>
+</tbody>
+</table></div>
+</div>

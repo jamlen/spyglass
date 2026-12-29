@@ -39,6 +39,7 @@ Logos don't come with Spyglass, as they are trademarks, but
 | [`browser/`](browser/README.md) | The Chrome extension: follow the aircraft selected on vatsim-radar.com, or on another website you add ([ADR 0014](docs/adr/0014-browser-link.md)) |
 | [`protocol/`](protocol) | The JSON Schema for the app ↔ plugin and app ↔ browser messages and the generator for their C++ and TypeScript types ([ADR 0002](docs/adr/0002-plugin-companion-link.md), [ADR 0011](docs/adr/0011-xplane-intent-link.md), [ADR 0013](docs/adr/0013-euroscope-request-link.md)) |
 | [`spyglass/xplane/sdk/`](spyglass/xplane/sdk/README.md) | The X-Plane plugin SDK files the Spyglass plugin builds against |
+| [`site/`](site/README.md) | The website, [simspyglass.app](https://simspyglass.app), with the help |
 | [`installer/`](installer/README.md) | The installers for Windows, Mac and Linux, which ask which parts to install ([ADR 0016](docs/adr/0016-installer.md)) |
 | [`icon/`](icon/README.md) | The app's icon, and the script that makes its Windows and Mac files |
 | [`cmake/`](cmake) | The toolchains for cross-compiling from the Mac: clang-cl for Windows, Zig for Linux |
@@ -75,7 +76,7 @@ check is recorded as a `local-check` commit status. To run the check yourself:
 scripts/check.sh
 ```
 
-It needs the .NET 10 or later SDK, Node 20 or later, ShellCheck and Zig
+It needs the .NET 10 or later SDK, Node 20.12 or later, ShellCheck and Zig
 (`brew install zig`), and the GitHub CLI signed in.
 
 The Windows parts of the check need the [SDK files](#sdk-files).
