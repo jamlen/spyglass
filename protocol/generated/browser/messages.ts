@@ -1,13 +1,12 @@
-// To parse this data:
+// To read and write JSON:
 //
 //   import { Convert, BrowserSelection, BrowserRequest, BrowserStatus } from "./messages";
-//
 //   const browserSelection = Convert.toBrowserSelection(json);
+//   const json = Convert.browserSelectionToJson(browserSelection);
 //   const browserRequest = Convert.toBrowserRequest(json);
+//   const json = Convert.browserRequestToJson(browserRequest);
 //   const browserStatus = Convert.toBrowserStatus(json);
-//
-// These functions will throw an error if the JSON doesn't
-// match the expected interface, even if the JSON is valid.
+//   const json = Convert.browserStatusToJson(browserStatus);
 
 /**
  * Browser extension to app: the aircraft selected on a supported website, or none while
@@ -218,7 +217,7 @@ function prettyTypeName(typ: any): string {
 
 function jsonToJSProps(typ: any): any {
     if (typ.jsonToJS === undefined) {
-        const map: any = {};
+        const map: any = Object.create(null);
         typ.props.forEach((p: any) => map[p.json] = { key: p.js, typ: p.typ });
         typ.jsonToJS = map;
     }
@@ -227,7 +226,7 @@ function jsonToJSProps(typ: any): any {
 
 function jsToJSONProps(typ: any): any {
     if (typ.jsToJSON === undefined) {
-        const map: any = {};
+        const map: any = Object.create(null);
         typ.props.forEach((p: any) => map[p.js] = { key: p.json, typ: p.typ });
         typ.jsToJSON = map;
     }
@@ -260,7 +259,8 @@ function transform(val: any, typ: any, getProps: any, key: any = '', parent: any
     function transformArray(typ: any, val: any): any {
         // val must be an array with no invalid elements
         if (!Array.isArray(val)) return invalidValue(l("array"), val, key, parent);
-        return val.map(el => transform(el, typ, getProps));
+        if ((typ.min !== undefined && val.length < typ.min) || (typ.max !== undefined && val.length > typ.max)) return invalidValue(l("array"), val, key, parent);
+        return val.map(el => transform(el, typ.arrayItems, getProps));
     }
 
     function transformDate(val: any): any {
@@ -274,19 +274,28 @@ function transform(val: any, typ: any, getProps: any, key: any = '', parent: any
         return d;
     }
 
+    function setProperty(obj: any, key: string, value: any) {
+        if (key === "__proto__") {
+            // Assigning to __proto__ would set the prototype instead
+            Object.defineProperty(obj, key, { value, configurable: true, enumerable: true, writable: true });
+        } else {
+            obj[key] = value;
+        }
+    }
+
     function transformObject(props: { [k: string]: any }, additional: any, val: any): any {
-        if (val === null || typeof val !== "object" || Array.isArray(val)) {
+        if (val === null || typeof val !== "object" || Array.isArray(val) || val instanceof Date) {
             return invalidValue(l(ref || "object"), val, key, parent);
         }
         const result: any = {};
         Object.getOwnPropertyNames(props).forEach(key => {
             const prop = props[key];
             const v = Object.prototype.hasOwnProperty.call(val, key) ? val[key] : undefined;
-            result[prop.key] = transform(v, prop.typ, getProps, key, ref);
+            setProperty(result, prop.key, transform(v, prop.typ, getProps, key, ref));
         });
         Object.getOwnPropertyNames(val).forEach(key => {
             if (!Object.prototype.hasOwnProperty.call(props, key)) {
-                result[key] = transform(val[key], additional, getProps, key, ref);
+                setProperty(result, key, transform(val[key], additional, getProps, key, ref));
             }
         });
         return result;
@@ -305,13 +314,17 @@ function transform(val: any, typ: any, getProps: any, key: any = '', parent: any
     }
     if (Array.isArray(typ)) return transformEnum(typ, val);
     if (typeof typ === "object") {
-        return typ.hasOwnProperty("unionMembers") ? transformUnion(typ.unionMembers, val)
-            : typ.hasOwnProperty("arrayItems")    ? transformArray(typ.arrayItems, val)
+        return typ.hasOwnProperty("pattern")      ? typeof val === "string" && new RegExp(typ.pattern).test(val) ? val : invalidValue(typ, val, key, parent)
+            : typ.hasOwnProperty("string")       ? typeof val === "string" && (typ.min === undefined || Array.from(val).length >= typ.min) && (typ.max === undefined || Array.from(val).length <= typ.max) ? transform(val, typ.string, getProps, key, parent) : invalidValue(typ, val, key, parent)
+            : typ.hasOwnProperty("number")       ? typeof val === "number" && (typ.min === undefined || val >= typ.min) && (typ.max === undefined || val <= typ.max) ? transform(val, typ.number, getProps, key, parent) : invalidValue(typ, val, key, parent)
+            : typ.hasOwnProperty("integer")      ? typeof val === "number" && val % 1 === 0 ? val : invalidValue(l("integer"), val, key, parent)
+            : typ.hasOwnProperty("unionMembers") ? transformUnion(typ.unionMembers, val)
+            : typ.hasOwnProperty("arrayItems")    ? transformArray(typ, val)
             : typ.hasOwnProperty("props")         ? transformObject(getProps(typ), typ.additional, val)
             : invalidValue(typ, val, key, parent);
     }
     // Numbers can be parsed by Date but shouldn't be.
-    if (typ === Date && typeof val !== "number") return transformDate(val);
+    if (typ === Date && (typeof val === "string" || val instanceof Date)) return transformDate(val);
     return transformPrimitive(typ, val);
 }
 
@@ -327,8 +340,24 @@ function l(typ: any) {
     return { literal: typ };
 }
 
-function a(typ: any) {
-    return { arrayItems: typ };
+function a(typ: any, min: any = undefined, max: any = undefined) {
+    return { arrayItems: typ, min, max };
+}
+
+function i(typ: any) {
+    return { integer: typ };
+}
+
+function p(pattern: any) {
+    return { pattern };
+}
+
+function s(typ: any, min: any, max: any) {
+    return { string: typ, min, max };
+}
+
+function n(typ: any, min: any, max: any) {
+    return { number: typ, min, max };
 }
 
 function u(...typs: any[]) {
@@ -340,7 +369,8 @@ function o(props: any[], additional: any) {
 }
 
 function m(additional: any) {
-    return { props: [], additional };
+    const props: any[] = [];
+    return { props, additional };
 }
 
 function r(name: string) {
@@ -349,12 +379,12 @@ function r(name: string) {
 
 const typeMap: any = {
     "BrowserSelection": o([
-        { json: "callsign", js: "callsign", typ: u(null, "") },
+        { json: "callsign", js: "callsign", typ: u(null, s("", 1, 16)) },
         { json: "reader", js: "reader", typ: r("BrowserReader") },
-        { json: "seq", js: "seq", typ: 0 },
-        { json: "site", js: "site", typ: u(null, "") },
+        { json: "seq", js: "seq", typ: n(i(0), 0, undefined) },
+        { json: "site", js: "site", typ: u(null, s("", 1, 60)) },
         { json: "type", js: "type", typ: r("BrowserSelectionType") },
-        { json: "v", js: "v", typ: 0 },
+        { json: "v", js: "v", typ: i(0) },
     ], false),
     "BrowserRequest": o([
         { json: "autoZoom", js: "autoZoom", typ: u(r("EsAutoZoom"), null) },
@@ -362,46 +392,46 @@ const typeMap: any = {
         { json: "label", js: "label", typ: u(r("BrowserLabel"), null) },
         { json: "load", js: "load", typ: u(r("BrowserView"), null) },
         { json: "save", js: "save", typ: u(r("BrowserView"), null) },
-        { json: "seq", js: "seq", typ: 0 },
+        { json: "seq", js: "seq", typ: n(i(0), 0, undefined) },
         { json: "type", js: "type", typ: r("BrowserRequestType") },
-        { json: "v", js: "v", typ: 0 },
+        { json: "v", js: "v", typ: i(0) },
     ], false),
     "BrowserView": o([
-        { json: "icao", js: "icao", typ: "" },
-        { json: "name", js: "name", typ: "" },
+        { json: "icao", js: "icao", typ: p("^[A-Z]{4}$") },
+        { json: "name", js: "name", typ: p("^[a-z0-9_-]{1,32}$") },
     ], false),
     "BrowserStatus": o([
-        { json: "airport", js: "airport", typ: u(null, "") },
-        { json: "answer", js: "answer", typ: u(null, "") },
+        { json: "airport", js: "airport", typ: u(null, p("^[A-Z]{4}$")) },
+        { json: "answer", js: "answer", typ: u(null, s("", undefined, 300)) },
         { json: "at", js: "at", typ: u(r("BrowserView"), null) },
         { json: "autoZoom", js: "autoZoom", typ: r("EsAutoZoom") },
         { json: "camera", js: "camera", typ: r("BrowserCamera") },
         { json: "cameraAt", js: "cameraAt", typ: u(r("BrowserCameraAt"), null) },
         { json: "label", js: "label", typ: r("BrowserLabel") },
-        { json: "labelNote", js: "labelNote", typ: u(null, "") },
-        { json: "reason", js: "reason", typ: u(null, "") },
-        { json: "seq", js: "seq", typ: 0 },
-        { json: "tracking", js: "tracking", typ: u(null, "") },
+        { json: "labelNote", js: "labelNote", typ: u(null, s("", undefined, 300)) },
+        { json: "reason", js: "reason", typ: u(null, s("", undefined, 200)) },
+        { json: "seq", js: "seq", typ: n(i(0), 0, undefined) },
+        { json: "tracking", js: "tracking", typ: u(null, s("", 1, 16)) },
         { json: "type", js: "type", typ: r("BrowserStatusType") },
-        { json: "v", js: "v", typ: 0 },
-        { json: "views", js: "views", typ: a(r("BrowserSavedView")) },
+        { json: "v", js: "v", typ: i(0) },
+        { json: "views", js: "views", typ: a(r("BrowserSavedView"), undefined, 200) },
     ], false),
     "BrowserCameraAt": o([
-        { json: "following", js: "following", typ: u(null, "") },
-        { json: "headingDeg", js: "headingDeg", typ: 3.14 },
-        { json: "latDeg", js: "latDeg", typ: 3.14 },
-        { json: "lonDeg", js: "lonDeg", typ: 3.14 },
+        { json: "following", js: "following", typ: u(null, s("", undefined, 16)) },
+        { json: "headingDeg", js: "headingDeg", typ: n(3.14, 0, undefined) },
+        { json: "latDeg", js: "latDeg", typ: n(3.14, -90, 90) },
+        { json: "lonDeg", js: "lonDeg", typ: n(3.14, -180, 180) },
     ], false),
     "BrowserSavedView": o([
-        { json: "headingDeg", js: "headingDeg", typ: 3.14 },
-        { json: "icao", js: "icao", typ: "" },
-        { json: "latDeg", js: "latDeg", typ: 3.14 },
-        { json: "lonDeg", js: "lonDeg", typ: 3.14 },
-        { json: "name", js: "name", typ: "" },
+        { json: "headingDeg", js: "headingDeg", typ: n(3.14, 0, undefined) },
+        { json: "icao", js: "icao", typ: p("^[A-Z]{4}$") },
+        { json: "latDeg", js: "latDeg", typ: n(3.14, -90, 90) },
+        { json: "lonDeg", js: "lonDeg", typ: n(3.14, -180, 180) },
+        { json: "name", js: "name", typ: p("^[a-z0-9_-]{1,32}$") },
     ], false),
     "BrowserReader": [
-        "broken",
         "ok",
+        "broken",
     ],
     "BrowserSelectionType": [
         "browserSelection",
@@ -412,23 +442,25 @@ const typeMap: any = {
         "spotter",
     ],
     "BrowserLabel": [
-        "active",
-        "all",
         "off",
         "on",
+        "active",
+        "all",
     ],
     "BrowserRequestType": [
         "browserRequest",
     ],
     "BrowserCamera": [
-        "asking",
         "free",
+        "asking",
         "held",
     ],
     "BrowserStatusType": [
         "browserStatus",
     ],
 };
+
+// Generated by https://quicktype.io
 
 /** The link protocol's version: the `v` const of the link schemas. */
 export const linkVersion = 2;
