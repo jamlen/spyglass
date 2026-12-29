@@ -40,8 +40,6 @@ jobs:
       - run: |
           ls -l; sha256sum ./*
           sh ./*-linux.run --help
-          sudo apt-get install -y libarchive-tools >/dev/null
-          mkdir p; bsdtar xf ./*-mac.pkg -C p; find p -type f | head -40
 
   # Inno Setup only runs on Windows.
   windows:
@@ -70,7 +68,7 @@ jobs:
           7z x "Spyglass-$VERSION-windows-files.zip" >/dev/null
           cd "Spyglass-$VERSION-windows-files"
           ./compile.cmd
-          ls -l
+          find app euroscope xplane panel licences -type f -exec ls -l {} +
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: release-windows
