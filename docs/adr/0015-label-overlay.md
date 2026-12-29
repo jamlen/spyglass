@@ -41,7 +41,7 @@ elsewhere while the camera glides to it.
    layered (per-pixel alpha), taking no clicks and never the focus. The
    console says which.
 2. **It is off until `labels on`**, in the console or after `.spyglass`
-   (`label`, its first name, still works), and is
+   (`label`, its first name, still works), which is kept between runs. It is
    shown only while the camera is held and the sim shows the aircraft.
 3. **It goes under the aircraft**, clear of its wheels, with a pointer up to
    it; xPilot's tag has the space above. With no room below, it goes over
@@ -144,7 +144,8 @@ elsewhere while the camera glides to it.
     camera, and a line to the aircraft. The followed aircraft's box has a thick
     yellow border, the others' a thin grey one. Either command turns the labels
     on if they are off. The style is kept between runs, in
-    `%LOCALAPPDATA%\Spyglass\label-style.txt`; whether the labels are on isn't.
+    `%LOCALAPPDATA%\Spyglass\label-style.txt`; so are which aircraft have a label
+    and the light or dark look.
     - The altitude is the sim's, above sea level, so it is always `A` and never
       a flight level.
     - The arrow is worked out from altitudes 3 s apart, from 200 ft a minute, as

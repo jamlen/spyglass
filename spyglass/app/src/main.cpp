@@ -204,9 +204,9 @@ int run() {
     const auto viewPath = dataDir() / "positions.json";
     const store::ViewFile viewFile(viewPath);
     bool saveFailureShown = false;
-    const store::SettingFile styleFile(dataDir() / "label-style.txt");
-    if (const auto style = styleFile.load()) controller.restoreLabelStyle(*style);
-    std::string savedStyle = controller.labelStyle();
+    const store::SettingFile labelFile(dataDir() / "label-style.txt");
+    if (const auto kept = labelFile.load()) controller.restoreLabels(*kept);
+    std::string savedLabels = controller.labelSettings();
     std::optional<bool> labelInPicture;
     vatsim::Lookup plans;
     vatsim::Download download;
@@ -348,9 +348,9 @@ int run() {
                 controller.viewsSaved();
             }
         }
-        if (const auto style = controller.labelStyle(); style != savedStyle) {
-            savedStyle = style;
-            if (const auto error = styleFile.save(style)) log->error("[APP-STYLE-SAVE] {}", error->detail);
+        if (const auto labels = controller.labelSettings(); labels != savedLabels) {
+            savedLabels = labels;
+            if (const auto error = labelFile.save(labels)) log->error("[APP-LABEL-SAVE] {}", error->detail);
         }
         if (controller.quitting()) break;
         std::this_thread::sleep_for(kLoopEvery);

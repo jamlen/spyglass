@@ -4,6 +4,7 @@
 #include <cmath>
 #include <cstdio>
 #include <nlohmann/json.hpp>
+#include <sstream>
 #include <stdexcept>
 #include <type_traits>
 
@@ -958,11 +959,23 @@ std::vector<std::string> Controller::setStyle(console::LabelStyle style) {
     throw std::invalid_argument("[APP-LABEL-STYLE] unknown label style");
 }
 
-std::string Controller::labelStyle() const { return modeName(style_); }
+std::string Controller::labelSettings() const {
+    return modeName(style_) + " " + modeName(label_) + " " + modeName(look_);
+}
 
-void Controller::restoreLabelStyle(const std::string& name) {
-    for (const auto style : {console::LabelStyle::Card, console::LabelStyle::Radar})
-        if (modeName(style) == name) style_ = style;
+void Controller::restoreLabels(const std::string& settings) {
+    std::istringstream words(settings);
+    for (std::string word; words >> word;) {
+        for (const auto style : {console::LabelStyle::Card, console::LabelStyle::Radar})
+            if (modeName(style) == word) style_ = style;
+        for (const auto look : {console::LabelLook::Auto, console::LabelLook::Day, console::LabelLook::Night})
+            if (modeName(look) == word) look_ = look;
+        // Only Windows can draw them, as `showLabel` says.
+        if (idleSim_ != Sim::Msfs) continue;
+        for (const auto mode : {console::LabelMode::Off, console::LabelMode::On, console::LabelMode::Active,
+                                console::LabelMode::All})
+            if (modeName(mode) == word) label_ = mode;
+    }
 }
 
 std::vector<std::string> Controller::labelsMissing() {
