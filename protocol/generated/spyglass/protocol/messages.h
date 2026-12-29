@@ -1,17 +1,21 @@
-//  To parse this JSON data, first install
+// To read and write JSON, add nlohmann/json:
 //
-//      json.hpp  https://github.com/nlohmann/json
-//
-//  Then include this file, and then do
-//
-//     Intent data = nlohmann::json::parse(jsonString);
-//     XplaneState data = nlohmann::json::parse(jsonString);
-//     SavedViews data = nlohmann::json::parse(jsonString);
-//     EsRequest data = nlohmann::json::parse(jsonString);
-//     EsStatus data = nlohmann::json::parse(jsonString);
-//     BrowserSelection data = nlohmann::json::parse(jsonString);
-//     BrowserRequest data = nlohmann::json::parse(jsonString);
-//     BrowserStatus data = nlohmann::json::parse(jsonString);
+//   Intent intent = nlohmann::json::parse(text);
+//   std::string text = nlohmann::json(intent).dump();
+//   XplaneState xplaneState = nlohmann::json::parse(text);
+//   std::string text = nlohmann::json(xplaneState).dump();
+//   SavedViews savedViews = nlohmann::json::parse(text);
+//   std::string text = nlohmann::json(savedViews).dump();
+//   EsRequest esRequest = nlohmann::json::parse(text);
+//   std::string text = nlohmann::json(esRequest).dump();
+//   EsStatus esStatus = nlohmann::json::parse(text);
+//   std::string text = nlohmann::json(esStatus).dump();
+//   BrowserSelection browserSelection = nlohmann::json::parse(text);
+//   std::string text = nlohmann::json(browserSelection).dump();
+//   BrowserRequest browserRequest = nlohmann::json::parse(text);
+//   std::string text = nlohmann::json(browserRequest).dump();
+//   BrowserStatus browserStatus = nlohmann::json::parse(text);
+//   std::string text = nlohmann::json(browserStatus).dump();
 
 #pragma once
 
@@ -249,7 +253,7 @@ namespace protocol {
         double zoom;
     };
 
-    enum class TargetState : int { BAD_POSITION, NOT_FOUND, TRACKING };
+    enum class TargetState : int { TRACKING, NOT_FOUND, BAD_POSITION };
 
     struct TargetReport {
         /**
@@ -384,9 +388,9 @@ namespace protocol {
      */
     enum class EsAutoZoom : int { OFF, ON, SPOTTER };
 
-    enum class EsRequestKind : int { ACQUIRE, AUTOZOOM, CINEMATIC, LABEL, NONE, POSITION, POSITION_DEFAULT, POSITION_DELETE, POSITION_LIST, POSITION_LOAD, POSITION_SAVE, RELEASE, RESET, STATUS, TRACK };
+    enum class EsRequestKind : int { ACQUIRE, RELEASE, NONE, TRACK, AUTOZOOM, CINEMATIC, POSITION, POSITION_SAVE, POSITION_LOAD, POSITION_LIST, POSITION_DEFAULT, POSITION_DELETE, LABEL, RESET, STATUS };
 
-    enum class EsLabel : int { ACTIVE, ALL, AUTO, CARD, DAY, NIGHT, OFF, ON, RADAR };
+    enum class EsLabel : int { OFF, ON, ACTIVE, ALL, AUTO, DAY, NIGHT, CARD, RADAR };
 
     struct EsCommand {
         /**
@@ -525,7 +529,7 @@ namespace protocol {
      * broken: an aircraft's panel is open but its callsign can't be read, so callsign means
      * nothing.
      */
-    enum class BrowserReader : int { BROKEN, OK };
+    enum class BrowserReader : int { OK, BROKEN };
 
     enum class BrowserSelectionType : int { BROWSER_SELECTION };
 
@@ -556,7 +560,7 @@ namespace protocol {
     /**
      * Which aircraft have a label (ADR 0015).
      */
-    enum class BrowserLabel : int { ACTIVE, ALL, OFF, ON };
+    enum class BrowserLabel : int { OFF, ON, ACTIVE, ALL };
 
     /**
      * A saved view's airport and name (issue #44), as the browser extension's menu names it.
@@ -601,7 +605,7 @@ namespace protocol {
     /**
      * Whether Spyglass holds the sim's camera, or is asking for it.
      */
-    enum class BrowserCamera : int { ASKING, FREE, HELD };
+    enum class BrowserCamera : int { FREE, ASKING, HELD };
 
     struct BrowserCameraAt {
         /**
@@ -802,6 +806,7 @@ namespace protocol {
     void to_json(json & j, const BrowserStatusType & x);
 
     inline void from_json(const json & j, Nudge& x) {
+        if (!j.is_object()) throw std::runtime_error("Expected object");
         x.rightShare = j.at("rightShare").get<double>();
         x.upShare = j.at("upShare").get<double>();
     }
@@ -813,6 +818,7 @@ namespace protocol {
     }
 
     inline void from_json(const json & j, View& x) {
+        if (!j.is_object()) throw std::runtime_error("Expected object");
         x.altM = j.at("altM").get<double>();
         x.headingDeg = j.at("headingDeg").get<double>();
         x.latDeg = j.at("latDeg").get<double>();
@@ -832,15 +838,20 @@ namespace protocol {
     }
 
     inline void from_json(const json & j, Intent& x) {
+        if (!j.is_object()) throw std::runtime_error("Expected object");
+        if (j.find("acquireId") != j.end() && !j.at("acquireId").is_number_integer()) throw std::runtime_error("Expected integer");
         x.acquireId = j.at("acquireId").get<int64_t>();
+        j.at("autoZoom");
         x.autoZoom = get_stack_optional<double>(j, "autoZoom");
         x.cutToTarget = get_stack_optional<bool>(j, "cutToTarget");
         x.hold = j.at("hold").get<bool>();
         x.nudge = j.at("nudge").get<Nudge>();
         x.others = get_stack_optional<Others>(j, "others");
+        if (j.find("seq") != j.end() && !j.at("seq").is_number_integer()) throw std::runtime_error("Expected integer");
         x.seq = j.at("seq").get<int64_t>();
         x.target = get_stack_optional<std::string>(j, "target");
         x.type = j.at("type").get<IntentType>();
+        if (j.find("v") != j.end() && !j.at("v").is_number_integer()) throw std::runtime_error("Expected integer");
         x.v = j.at("v").get<int64_t>();
         x.view = get_stack_optional<View>(j, "view");
     }
@@ -861,11 +872,18 @@ namespace protocol {
     }
 
     inline void from_json(const json & j, Keys& x) {
+        if (!j.is_object()) throw std::runtime_error("Expected object");
+        if (j.find("lookDown") != j.end() && !j.at("lookDown").is_number_integer()) throw std::runtime_error("Expected integer");
         x.lookDown = j.at("lookDown").get<int64_t>();
+        if (j.find("lookLeft") != j.end() && !j.at("lookLeft").is_number_integer()) throw std::runtime_error("Expected integer");
         x.lookLeft = j.at("lookLeft").get<int64_t>();
+        if (j.find("lookRight") != j.end() && !j.at("lookRight").is_number_integer()) throw std::runtime_error("Expected integer");
         x.lookRight = j.at("lookRight").get<int64_t>();
+        if (j.find("lookUp") != j.end() && !j.at("lookUp").is_number_integer()) throw std::runtime_error("Expected integer");
         x.lookUp = j.at("lookUp").get<int64_t>();
+        if (j.find("zoomIn") != j.end() && !j.at("zoomIn").is_number_integer()) throw std::runtime_error("Expected integer");
         x.zoomIn = j.at("zoomIn").get<int64_t>();
+        if (j.find("zoomOut") != j.end() && !j.at("zoomOut").is_number_integer()) throw std::runtime_error("Expected integer");
         x.zoomOut = j.at("zoomOut").get<int64_t>();
     }
 
@@ -880,6 +898,7 @@ namespace protocol {
     }
 
     inline void from_json(const json & j, OtherAircraft& x) {
+        if (!j.is_object()) throw std::runtime_error("Expected object");
         x.aircraftType = get_stack_optional<std::string>(j, "aircraftType");
         x.altM = j.at("altM").get<double>();
         x.callsign = j.at("callsign").get<std::string>();
@@ -901,6 +920,8 @@ namespace protocol {
     }
 
     inline void from_json(const json & j, OthersReport& x) {
+        if (!j.is_object()) throw std::runtime_error("Expected object");
+        if (j.at("aircraft").size() > 40) throw std::runtime_error("Too many items");
         x.aircraft = j.at("aircraft").get<std::vector<OtherAircraft>>();
         x.zoom = j.at("zoom").get<double>();
     }
@@ -912,6 +933,7 @@ namespace protocol {
     }
 
     inline void from_json(const json & j, TargetReport& x) {
+        if (!j.is_object()) throw std::runtime_error("Expected object");
         x.aircraftType = get_stack_optional<std::string>(j, "aircraftType");
         x.altM = get_stack_optional<double>(j, "altM");
         x.callsign = j.at("callsign").get<std::string>();
@@ -937,14 +959,18 @@ namespace protocol {
     }
 
     inline void from_json(const json & j, XplaneState& x) {
+        if (!j.is_object()) throw std::runtime_error("Expected object");
+        if (j.find("acquireId") != j.end() && !j.at("acquireId").is_number_integer()) throw std::runtime_error("Expected integer");
         x.acquireId = j.at("acquireId").get<int64_t>();
         x.appliedSeq = get_stack_optional<int64_t>(j, "appliedSeq");
         x.camera = j.at("camera").get<CameraHold>();
         x.keys = j.at("keys").get<Keys>();
         x.others = get_stack_optional<OthersReport>(j, "others");
+        if (j.find("seq") != j.end() && !j.at("seq").is_number_integer()) throw std::runtime_error("Expected integer");
         x.seq = j.at("seq").get<int64_t>();
         x.target = get_stack_optional<TargetReport>(j, "target");
         x.type = j.at("type").get<XplaneStateType>();
+        if (j.find("v") != j.end() && !j.at("v").is_number_integer()) throw std::runtime_error("Expected integer");
         x.v = j.at("v").get<int64_t>();
         x.view = j.at("view").get<View>();
     }
@@ -964,6 +990,7 @@ namespace protocol {
     }
 
     inline void from_json(const json & j, NamedView& x) {
+        if (!j.is_object()) throw std::runtime_error("Expected object");
         x.name = j.at("name").get<std::string>();
         x.view = j.at("view").get<View>();
     }
@@ -975,8 +1002,11 @@ namespace protocol {
     }
 
     inline void from_json(const json & j, AirportViews& x) {
+        if (!j.is_object()) throw std::runtime_error("Expected object");
         x.defaultView = get_stack_optional<std::string>(j, "defaultView");
         x.icao = j.at("icao").get<std::string>();
+        if (j.at("views").size() < 1) throw std::runtime_error("Too few items");
+        if (j.at("views").size() > 100) throw std::runtime_error("Too many items");
         x.views = j.at("views").get<std::vector<NamedView>>();
     }
 
@@ -988,6 +1018,8 @@ namespace protocol {
     }
 
     inline void from_json(const json & j, SavedViews& x) {
+        if (!j.is_object()) throw std::runtime_error("Expected object");
+        if (j.at("airports").size() > 500) throw std::runtime_error("Too many items");
         x.airports = j.at("airports").get<std::vector<AirportViews>>();
         x.cinematic = get_stack_optional<bool>(j, "cinematic");
     }
@@ -999,6 +1031,7 @@ namespace protocol {
     }
 
     inline void from_json(const json & j, EsFlight& x) {
+        if (!j.is_object()) throw std::runtime_error("Expected object");
         x.aircraftType = get_stack_optional<std::string>(j, "aircraftType");
         x.callsign = j.at("callsign").get<std::string>();
         x.destination = get_stack_optional<std::string>(j, "destination");
@@ -1016,6 +1049,7 @@ namespace protocol {
     }
 
     inline void from_json(const json & j, EsCommand& x) {
+        if (!j.is_object()) throw std::runtime_error("Expected object");
         x.altM = get_stack_optional<double>(j, "altM");
         x.autoZoom = get_stack_optional<EsAutoZoom>(j, "autoZoom");
         x.callsign = get_stack_optional<std::string>(j, "callsign");
@@ -1043,11 +1077,15 @@ namespace protocol {
     }
 
     inline void from_json(const json & j, EsRequest& x) {
+        if (!j.is_object()) throw std::runtime_error("Expected object");
         x.flight = get_stack_optional<EsFlight>(j, "flight");
         x.request = get_stack_optional<EsCommand>(j, "request");
+        if (j.find("requestId") != j.end() && !j.at("requestId").is_number_integer()) throw std::runtime_error("Expected integer");
         x.requestId = j.at("requestId").get<int64_t>();
+        if (j.find("seq") != j.end() && !j.at("seq").is_number_integer()) throw std::runtime_error("Expected integer");
         x.seq = j.at("seq").get<int64_t>();
         x.type = j.at("type").get<EsRequestType>();
+        if (j.find("v") != j.end() && !j.at("v").is_number_integer()) throw std::runtime_error("Expected integer");
         x.v = j.at("v").get<int64_t>();
     }
 
@@ -1062,6 +1100,7 @@ namespace protocol {
     }
 
     inline void from_json(const json & j, EsCamera& x) {
+        if (!j.is_object()) throw std::runtime_error("Expected object");
         x.headingDeg = j.at("headingDeg").get<double>();
         x.latDeg = j.at("latDeg").get<double>();
         x.lonDeg = j.at("lonDeg").get<double>();
@@ -1075,6 +1114,7 @@ namespace protocol {
     }
 
     inline void from_json(const json & j, EsSavedView& x) {
+        if (!j.is_object()) throw std::runtime_error("Expected object");
         x.active = j.at("active").get<bool>();
         x.headingDeg = j.at("headingDeg").get<double>();
         x.icao = j.at("icao").get<std::string>();
@@ -1094,13 +1134,19 @@ namespace protocol {
     }
 
     inline void from_json(const json & j, EsStatus& x) {
+        if (!j.is_object()) throw std::runtime_error("Expected object");
+        if (j.find("answeredId") != j.end() && !j.at("answeredId").is_number_integer()) throw std::runtime_error("Expected integer");
         x.answeredId = j.at("answeredId").get<int64_t>();
         x.camera = get_stack_optional<EsCamera>(j, "camera");
         x.following = get_stack_optional<std::string>(j, "following");
+        if (j.at("lines").size() > 20) throw std::runtime_error("Too many items");
         x.lines = j.at("lines").get<std::vector<std::string>>();
+        if (j.find("messageId") != j.end() && !j.at("messageId").is_number_integer()) throw std::runtime_error("Expected integer");
         x.messageId = j.at("messageId").get<int64_t>();
+        if (j.find("seq") != j.end() && !j.at("seq").is_number_integer()) throw std::runtime_error("Expected integer");
         x.seq = j.at("seq").get<int64_t>();
         x.type = j.at("type").get<EsStatusType>();
+        if (j.find("v") != j.end() && !j.at("v").is_number_integer()) throw std::runtime_error("Expected integer");
         x.v = j.at("v").get<int64_t>();
         x.views = get_stack_optional<std::vector<EsSavedView>>(j, "views");
     }
@@ -1119,11 +1165,16 @@ namespace protocol {
     }
 
     inline void from_json(const json & j, BrowserSelection& x) {
+        if (!j.is_object()) throw std::runtime_error("Expected object");
+        j.at("callsign");
         x.callsign = get_stack_optional<std::string>(j, "callsign");
         x.reader = j.at("reader").get<BrowserReader>();
+        if (j.find("seq") != j.end() && !j.at("seq").is_number_integer()) throw std::runtime_error("Expected integer");
         x.seq = j.at("seq").get<int64_t>();
+        j.at("site");
         x.site = get_stack_optional<std::string>(j, "site");
         x.type = j.at("type").get<BrowserSelectionType>();
+        if (j.find("v") != j.end() && !j.at("v").is_number_integer()) throw std::runtime_error("Expected integer");
         x.v = j.at("v").get<int64_t>();
     }
 
@@ -1138,6 +1189,7 @@ namespace protocol {
     }
 
     inline void from_json(const json & j, BrowserView& x) {
+        if (!j.is_object()) throw std::runtime_error("Expected object");
         x.icao = j.at("icao").get<std::string>();
         x.name = j.at("name").get<std::string>();
     }
@@ -1149,13 +1201,21 @@ namespace protocol {
     }
 
     inline void from_json(const json & j, BrowserRequest& x) {
+        if (!j.is_object()) throw std::runtime_error("Expected object");
+        j.at("autoZoom");
         x.autoZoom = get_stack_optional<EsAutoZoom>(j, "autoZoom");
+        j.at("hold");
         x.hold = get_stack_optional<bool>(j, "hold");
+        j.at("label");
         x.label = get_stack_optional<BrowserLabel>(j, "label");
+        j.at("load");
         x.load = get_stack_optional<BrowserView>(j, "load");
+        j.at("save");
         x.save = get_stack_optional<BrowserView>(j, "save");
+        if (j.find("seq") != j.end() && !j.at("seq").is_number_integer()) throw std::runtime_error("Expected integer");
         x.seq = j.at("seq").get<int64_t>();
         x.type = j.at("type").get<BrowserRequestType>();
+        if (j.find("v") != j.end() && !j.at("v").is_number_integer()) throw std::runtime_error("Expected integer");
         x.v = j.at("v").get<int64_t>();
     }
 
@@ -1172,6 +1232,8 @@ namespace protocol {
     }
 
     inline void from_json(const json & j, BrowserCameraAt& x) {
+        if (!j.is_object()) throw std::runtime_error("Expected object");
+        j.at("following");
         x.following = get_stack_optional<std::string>(j, "following");
         x.headingDeg = j.at("headingDeg").get<double>();
         x.latDeg = j.at("latDeg").get<double>();
@@ -1187,6 +1249,7 @@ namespace protocol {
     }
 
     inline void from_json(const json & j, BrowserSavedView& x) {
+        if (!j.is_object()) throw std::runtime_error("Expected object");
         x.headingDeg = j.at("headingDeg").get<double>();
         x.icao = j.at("icao").get<std::string>();
         x.latDeg = j.at("latDeg").get<double>();
@@ -1204,19 +1267,30 @@ namespace protocol {
     }
 
     inline void from_json(const json & j, BrowserStatus& x) {
+        if (!j.is_object()) throw std::runtime_error("Expected object");
+        j.at("airport");
         x.airport = get_stack_optional<std::string>(j, "airport");
+        j.at("answer");
         x.answer = get_stack_optional<std::string>(j, "answer");
+        j.at("at");
         x.at = get_stack_optional<BrowserView>(j, "at");
         x.autoZoom = j.at("autoZoom").get<EsAutoZoom>();
         x.camera = j.at("camera").get<BrowserCamera>();
+        j.at("cameraAt");
         x.cameraAt = get_stack_optional<BrowserCameraAt>(j, "cameraAt");
         x.label = j.at("label").get<BrowserLabel>();
+        j.at("labelNote");
         x.labelNote = get_stack_optional<std::string>(j, "labelNote");
+        j.at("reason");
         x.reason = get_stack_optional<std::string>(j, "reason");
+        if (j.find("seq") != j.end() && !j.at("seq").is_number_integer()) throw std::runtime_error("Expected integer");
         x.seq = j.at("seq").get<int64_t>();
+        j.at("tracking");
         x.tracking = get_stack_optional<std::string>(j, "tracking");
         x.type = j.at("type").get<BrowserStatusType>();
+        if (j.find("v") != j.end() && !j.at("v").is_number_integer()) throw std::runtime_error("Expected integer");
         x.v = j.at("v").get<int64_t>();
+        if (j.at("views").size() > 200) throw std::runtime_error("Too many items");
         x.views = j.at("views").get<std::vector<BrowserSavedView>>();
     }
 
@@ -1281,17 +1355,17 @@ namespace protocol {
     }
 
     inline void from_json(const json & j, TargetState & x) {
-        if (j == "badPosition") x = TargetState::BAD_POSITION;
+        if (j == "tracking") x = TargetState::TRACKING;
         else if (j == "notFound") x = TargetState::NOT_FOUND;
-        else if (j == "tracking") x = TargetState::TRACKING;
+        else if (j == "badPosition") x = TargetState::BAD_POSITION;
         else { throw std::runtime_error("Cannot deserialize to enumeration \"TargetState\""); }
     }
 
     inline void to_json(json & j, const TargetState & x) {
         switch (x) {
-            case TargetState::BAD_POSITION: j = "badPosition"; break;
-            case TargetState::NOT_FOUND: j = "notFound"; break;
             case TargetState::TRACKING: j = "tracking"; break;
+            case TargetState::NOT_FOUND: j = "notFound"; break;
+            case TargetState::BAD_POSITION: j = "badPosition"; break;
             default: throw std::runtime_error("Unexpected value in enumeration \"TargetState\": " + std::to_string(static_cast<int>(x)));
         }
     }
@@ -1326,67 +1400,67 @@ namespace protocol {
 
     inline void from_json(const json & j, EsRequestKind & x) {
         if (j == "acquire") x = EsRequestKind::ACQUIRE;
+        else if (j == "release") x = EsRequestKind::RELEASE;
+        else if (j == "none") x = EsRequestKind::NONE;
+        else if (j == "track") x = EsRequestKind::TRACK;
         else if (j == "autozoom") x = EsRequestKind::AUTOZOOM;
         else if (j == "cinematic") x = EsRequestKind::CINEMATIC;
-        else if (j == "label") x = EsRequestKind::LABEL;
-        else if (j == "none") x = EsRequestKind::NONE;
         else if (j == "position") x = EsRequestKind::POSITION;
+        else if (j == "positionSave") x = EsRequestKind::POSITION_SAVE;
+        else if (j == "positionLoad") x = EsRequestKind::POSITION_LOAD;
+        else if (j == "positionList") x = EsRequestKind::POSITION_LIST;
         else if (j == "positionDefault") x = EsRequestKind::POSITION_DEFAULT;
         else if (j == "positionDelete") x = EsRequestKind::POSITION_DELETE;
-        else if (j == "positionList") x = EsRequestKind::POSITION_LIST;
-        else if (j == "positionLoad") x = EsRequestKind::POSITION_LOAD;
-        else if (j == "positionSave") x = EsRequestKind::POSITION_SAVE;
-        else if (j == "release") x = EsRequestKind::RELEASE;
+        else if (j == "label") x = EsRequestKind::LABEL;
         else if (j == "reset") x = EsRequestKind::RESET;
         else if (j == "status") x = EsRequestKind::STATUS;
-        else if (j == "track") x = EsRequestKind::TRACK;
         else { throw std::runtime_error("Cannot deserialize to enumeration \"EsRequestKind\""); }
     }
 
     inline void to_json(json & j, const EsRequestKind & x) {
         switch (x) {
             case EsRequestKind::ACQUIRE: j = "acquire"; break;
+            case EsRequestKind::RELEASE: j = "release"; break;
+            case EsRequestKind::NONE: j = "none"; break;
+            case EsRequestKind::TRACK: j = "track"; break;
             case EsRequestKind::AUTOZOOM: j = "autozoom"; break;
             case EsRequestKind::CINEMATIC: j = "cinematic"; break;
-            case EsRequestKind::LABEL: j = "label"; break;
-            case EsRequestKind::NONE: j = "none"; break;
             case EsRequestKind::POSITION: j = "position"; break;
+            case EsRequestKind::POSITION_SAVE: j = "positionSave"; break;
+            case EsRequestKind::POSITION_LOAD: j = "positionLoad"; break;
+            case EsRequestKind::POSITION_LIST: j = "positionList"; break;
             case EsRequestKind::POSITION_DEFAULT: j = "positionDefault"; break;
             case EsRequestKind::POSITION_DELETE: j = "positionDelete"; break;
-            case EsRequestKind::POSITION_LIST: j = "positionList"; break;
-            case EsRequestKind::POSITION_LOAD: j = "positionLoad"; break;
-            case EsRequestKind::POSITION_SAVE: j = "positionSave"; break;
-            case EsRequestKind::RELEASE: j = "release"; break;
+            case EsRequestKind::LABEL: j = "label"; break;
             case EsRequestKind::RESET: j = "reset"; break;
             case EsRequestKind::STATUS: j = "status"; break;
-            case EsRequestKind::TRACK: j = "track"; break;
             default: throw std::runtime_error("Unexpected value in enumeration \"EsRequestKind\": " + std::to_string(static_cast<int>(x)));
         }
     }
 
     inline void from_json(const json & j, EsLabel & x) {
-        if (j == "active") x = EsLabel::ACTIVE;
+        if (j == "off") x = EsLabel::OFF;
+        else if (j == "on") x = EsLabel::ON;
+        else if (j == "active") x = EsLabel::ACTIVE;
         else if (j == "all") x = EsLabel::ALL;
         else if (j == "auto") x = EsLabel::AUTO;
-        else if (j == "card") x = EsLabel::CARD;
         else if (j == "day") x = EsLabel::DAY;
         else if (j == "night") x = EsLabel::NIGHT;
-        else if (j == "off") x = EsLabel::OFF;
-        else if (j == "on") x = EsLabel::ON;
+        else if (j == "card") x = EsLabel::CARD;
         else if (j == "radar") x = EsLabel::RADAR;
         else { throw std::runtime_error("Cannot deserialize to enumeration \"EsLabel\""); }
     }
 
     inline void to_json(json & j, const EsLabel & x) {
         switch (x) {
+            case EsLabel::OFF: j = "off"; break;
+            case EsLabel::ON: j = "on"; break;
             case EsLabel::ACTIVE: j = "active"; break;
             case EsLabel::ALL: j = "all"; break;
             case EsLabel::AUTO: j = "auto"; break;
-            case EsLabel::CARD: j = "card"; break;
             case EsLabel::DAY: j = "day"; break;
             case EsLabel::NIGHT: j = "night"; break;
-            case EsLabel::OFF: j = "off"; break;
-            case EsLabel::ON: j = "on"; break;
+            case EsLabel::CARD: j = "card"; break;
             case EsLabel::RADAR: j = "radar"; break;
             default: throw std::runtime_error("Unexpected value in enumeration \"EsLabel\": " + std::to_string(static_cast<int>(x)));
         }
@@ -1417,15 +1491,15 @@ namespace protocol {
     }
 
     inline void from_json(const json & j, BrowserReader & x) {
-        if (j == "broken") x = BrowserReader::BROKEN;
-        else if (j == "ok") x = BrowserReader::OK;
+        if (j == "ok") x = BrowserReader::OK;
+        else if (j == "broken") x = BrowserReader::BROKEN;
         else { throw std::runtime_error("Cannot deserialize to enumeration \"BrowserReader\""); }
     }
 
     inline void to_json(json & j, const BrowserReader & x) {
         switch (x) {
-            case BrowserReader::BROKEN: j = "broken"; break;
             case BrowserReader::OK: j = "ok"; break;
+            case BrowserReader::BROKEN: j = "broken"; break;
             default: throw std::runtime_error("Unexpected value in enumeration \"BrowserReader\": " + std::to_string(static_cast<int>(x)));
         }
     }
@@ -1443,19 +1517,19 @@ namespace protocol {
     }
 
     inline void from_json(const json & j, BrowserLabel & x) {
-        if (j == "active") x = BrowserLabel::ACTIVE;
-        else if (j == "all") x = BrowserLabel::ALL;
-        else if (j == "off") x = BrowserLabel::OFF;
+        if (j == "off") x = BrowserLabel::OFF;
         else if (j == "on") x = BrowserLabel::ON;
+        else if (j == "active") x = BrowserLabel::ACTIVE;
+        else if (j == "all") x = BrowserLabel::ALL;
         else { throw std::runtime_error("Cannot deserialize to enumeration \"BrowserLabel\""); }
     }
 
     inline void to_json(json & j, const BrowserLabel & x) {
         switch (x) {
-            case BrowserLabel::ACTIVE: j = "active"; break;
-            case BrowserLabel::ALL: j = "all"; break;
             case BrowserLabel::OFF: j = "off"; break;
             case BrowserLabel::ON: j = "on"; break;
+            case BrowserLabel::ACTIVE: j = "active"; break;
+            case BrowserLabel::ALL: j = "all"; break;
             default: throw std::runtime_error("Unexpected value in enumeration \"BrowserLabel\": " + std::to_string(static_cast<int>(x)));
         }
     }
@@ -1473,16 +1547,16 @@ namespace protocol {
     }
 
     inline void from_json(const json & j, BrowserCamera & x) {
-        if (j == "asking") x = BrowserCamera::ASKING;
-        else if (j == "free") x = BrowserCamera::FREE;
+        if (j == "free") x = BrowserCamera::FREE;
+        else if (j == "asking") x = BrowserCamera::ASKING;
         else if (j == "held") x = BrowserCamera::HELD;
         else { throw std::runtime_error("Cannot deserialize to enumeration \"BrowserCamera\""); }
     }
 
     inline void to_json(json & j, const BrowserCamera & x) {
         switch (x) {
-            case BrowserCamera::ASKING: j = "asking"; break;
             case BrowserCamera::FREE: j = "free"; break;
+            case BrowserCamera::ASKING: j = "asking"; break;
             case BrowserCamera::HELD: j = "held"; break;
             default: throw std::runtime_error("Unexpected value in enumeration \"BrowserCamera\": " + std::to_string(static_cast<int>(x)));
         }
@@ -1501,3 +1575,5 @@ namespace protocol {
     }
 }
 }
+
+// Generated by https://quicktype.io
