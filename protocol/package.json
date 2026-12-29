@@ -6,6 +6,6 @@
     "generate": "./generate.sh"
   },
   "devDependencies": {
-    "quicktype": "26.0.0"
+    "quicktype": "27.0.0"
   }
 }
