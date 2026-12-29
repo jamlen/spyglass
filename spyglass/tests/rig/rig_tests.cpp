@@ -1088,3 +1088,84 @@ TEST_CASE("look keys still glide when new targets are cut to") {
     intent.nudge = {0.4, 0};
     CHECK(rig.step(intent, kT0 + 10s + kFrame).seenAt.value().rightShare < 0.1);
 }
+
+// --- The pan's speed (`cinematic <deg/s>`)
+
+namespace {
+
+Intent panningAt(double degPerSecond, const char* callsign) {
+    Intent intent = autoZoomFor(callsign);
+    intent.panDegPerSecond = degPerSecond;
+    return intent;
+}
+
+// How long the camera takes to settle on a target 90 degrees round, and the fastest it turns.
+struct Swing {
+    double seconds;
+    double fastest;
+};
+
+Swing swingAt(double degPerSecond) {
+    testing::FakeTraffic traffic;
+    traffic.place("EZY41PR", kTower, kEast);
+    traffic.place("BAW31A", kTower, kSouth);
+    Rig rig(traffic);
+    settled(rig, panningAt(degPerSecond, "EZY41PR"));
+    double last = 90, fastest = 0;
+    for (auto t = kT0 + 10s + kFrame; t <= kT0 + 60s; t += kFrame) {
+        const Shot shot = rig.step(panningAt(degPerSecond, "BAW31A"), t);
+        fastest = std::max(fastest, (shot.aim.headingDeg - last) / 0.01);
+        last = shot.aim.headingDeg;
+        if (shot.settled) return {std::chrono::duration<double>(t - kT0 - 10s).count(), fastest};
+    }
+    return {60, fastest};
+}
+
+}  // namespace
+
+TEST_CASE("the camera swings to a new target no faster than the intent's pan speed, and reaches it") {
+    for (const double speed : {10.0, 30.0, 60.0, 120.0}) {
+        CAPTURE(speed);
+        CHECK(swingAt(speed).fastest == doctest::Approx(speed));
+    }
+}
+
+TEST_CASE("a faster pan gets to a new target sooner, a slower one later") {
+    CHECK(swingAt(60).seconds < 0.7 * swingAt(30).seconds);
+    CHECK(swingAt(15).seconds > 1.4 * swingAt(30).seconds);
+}
+
+TEST_CASE("a pan speed beyond the limits is held to them") {
+    CHECK(swingAt(1000).fastest == doctest::Approx(kFastestPanDegPerSecond));
+    CHECK(swingAt(0).fastest == doctest::Approx(kSlowestPanDegPerSecond));
+}
+
+TEST_CASE("a fast pan slows down without passing the target") {
+    testing::FakeTraffic traffic;
+    traffic.place("EZY41PR", kTower, kEast);
+    traffic.place("BAW31A", kTower, kSouth);
+    Rig rig(traffic);
+    settled(rig, panningAt(120, "EZY41PR"));
+    double most = 0;
+    for (auto t = kT0 + 10s + 33ms; t <= kT0 + 20s; t += 33ms)
+        most = std::max(most, rig.step(panningAt(120, "BAW31A"), t).aim.headingDeg);
+    CHECK(most == doctest::Approx(180));
+}
+
+TEST_CASE("a slow pan still catches an aircraft that crosses the view faster, and keeps up with it") {
+    testing::FakeTraffic traffic;
+    traffic.place("EZY41PR", kTower, {-1000, 0, 0});
+    // 15 degrees a second round the camera, for 20 s.
+    const auto place = [&](double seconds) {
+        const double angle = 15 * seconds * std::numbers::pi / 180;
+        traffic.place("BAW31A", kTower, {500 * std::sin(angle), 500 * std::cos(angle), 0});
+    };
+    Rig rig(traffic);
+    settled(rig, panningAt(10, "EZY41PR"));
+    Shot shot{};
+    for (int i = 1; i <= 2000; ++i) {
+        place(i * 0.01);
+        shot = rig.step(panningAt(10, "BAW31A"), kT0 + 10s + i * kFrame);
+    }
+    CHECK(std::abs(std::remainder(shot.aim.headingDeg - 15 * 20.0, 360.0)) < 3);
+}

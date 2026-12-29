@@ -304,6 +304,18 @@ TEST_CASE("an EuroScope cinematic request carries its setting, and no other kind
           ParseError::Schema);
 }
 
+TEST_CASE("an EuroScope cinematic request may carry a speed within the limits, and no other kind does") {
+    const auto parsed =
+        link::parseEsRequest(esRequest(R"({"kind":"cinematic","cinematic":true,"panDegPerSecond":60})"));
+    CHECK(std::get<protocol::EsRequest>(parsed).request->panDegPerSecond == 60);
+    for (const char* bad : {R"({"kind":"cinematic","cinematic":true,"panDegPerSecond":9})",
+                            R"({"kind":"cinematic","cinematic":true,"panDegPerSecond":121})",
+                            R"({"kind":"status","panDegPerSecond":60})"}) {
+        CAPTURE(bad);
+        CHECK(errorOf(link::parseEsRequest(esRequest(bad))) == ParseError::Schema);
+    }
+}
+
 TEST_CASE("an EuroScope autozoom request without its setting fails the schema") {
     CHECK(errorOf(link::parseEsRequest(esRequest(R"({"kind":"autozoom"})"))) == ParseError::Schema);
 }

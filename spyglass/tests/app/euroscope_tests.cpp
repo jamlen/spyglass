@@ -227,6 +227,18 @@ TEST_CASE("cinematic from EuroScope is carried out") {
     CHECK(c.outgoing(kT0)->cutToTarget == true);
 }
 
+TEST_CASE("cinematic with a speed from EuroScope is carried out, and named as typed") {
+    Controller c = connected();
+    withPlugin(c);
+    CHECK(c.received(esRequest(kFirstId, protocol::EsCommand{.cinematic = true,
+                                                             .kind = protocol::EsRequestKind::CINEMATIC,
+                                                             .panDegPerSecond = 60}),
+                     kT0) ==
+          Lines{"EuroScope: cinematic 60",
+                "cinematic on: the camera swings to a new aircraft, at up to 60 degrees a second"});
+    CHECK(c.outgoing(kT0)->panDegPerSecond == 60);
+}
+
 TEST_CASE("status from EuroScope is answered in EuroScope") {
     Controller c = following();
     withPlugin(c);

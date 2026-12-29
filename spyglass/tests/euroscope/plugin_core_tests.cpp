@@ -132,6 +132,15 @@ TEST_CASE(".spyglass cinematic asks the app to swing the camera or not") {
     const auto request = sent(core);
     CHECK(request.kind == protocol::EsRequestKind::CINEMATIC);
     CHECK(request.cinematic == false);
+    CHECK_FALSE(request.panDegPerSecond);
+}
+
+TEST_CASE(".spyglass cinematic passes on a speed") {
+    PluginCore core = heard();
+    core.command(".spyglass cinematic 60", kT0);
+    const auto request = sent(core);
+    CHECK(request.cinematic == true);
+    CHECK(request.panDegPerSecond == 60);
 }
 
 TEST_CASE(".spyglass position asks the app to move the camera there") {

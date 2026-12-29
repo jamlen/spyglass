@@ -53,6 +53,15 @@
       ],
       "description": "Cut to a new target instead of gliding to it; absent: glide."
     },
+    "panDegPerSecond": {
+      "type": [
+        "number",
+        "null"
+      ],
+      "minimum": 10,
+      "maximum": 120,
+      "description": "The fastest the camera turns to a new target, in degrees a second; absent: the rig's usual speed."
+    },
     "target": {
       "type": [
         "string",

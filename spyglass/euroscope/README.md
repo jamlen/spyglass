@@ -16,7 +16,9 @@ in its own EuroScope message tab.
   console's command does. `.spyglass help` lists them.
 - `.spyglass cinematic off` makes the camera jump straight to a new aircraft,
   aim and zoom together, instead of swinging to it; `cinematic on` goes back.
-  Spyglass remembers the setting.
+  `.spyglass cinematic 60` swings at up to 60 degrees a second, twice as fast
+  as usual, and zooms faster too. It takes 10 to 120.
+  Spyglass remembers both.
 - In the Spyglass message tab, type the command alone, as `track BAW31A`.
 - `.spyglass labels on` shows a label on the aircraft followed, in the sim's
   picture: callsign, airline, route, type, altitude and distance (ADR 0015).

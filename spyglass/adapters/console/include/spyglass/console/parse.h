@@ -76,6 +76,9 @@ struct AutoZoom {
 /// Set how the camera goes to a new target: swinging there as an operator would, or cutting to it.
 struct Cinematic {
     bool on;
+    /// The fastest it swings, in degrees a second, from `rig::kSlowestPanDegPerSecond` to
+    /// `rig::kFastestPanDegPerSecond`; nothing keeps the speed set before.
+    std::optional<double> panDegPerSecond = std::nullopt;
 };
 /// Which aircraft have a label (ADR 0015).
 enum class LabelMode {

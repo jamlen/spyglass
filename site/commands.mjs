@@ -80,6 +80,16 @@ export const groups = [
         form: "cinematic on|off",
         what: "<code>on</code> swings the camera across to a new aircraft. <code>off</code> jumps straight to it. It starts on, and Spyglass remembers your choice.",
       },
+      {
+        id: "cinematic-speed",
+        form: "cinematic <deg/s>",
+        what: "Sets the fastest the camera swings to a new aircraft, from 10 to 120 degrees a second. It starts at 30. The zoom speeds up or slows down with it. A move to a nearby aircraft is always shorter than one to an aircraft further round.",
+        examples: [
+          ["cinematic 60", "Swing twice as fast"],
+          ["cinematic 15", "Swing slowly, such as for a video"],
+        ],
+        note: "This turns <code>cinematic</code> on. Spyglass remembers the speed, also after <code>cinematic off</code>.",
+      },
     ],
   },
   {

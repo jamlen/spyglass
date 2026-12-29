@@ -473,6 +473,15 @@ inline constexpr const char* esRequest = R"schema({
               ],
               "description": "Whether the camera swings to a new target, or cuts to it: given for cinematic, and only for cinematic."
             },
+            "panDegPerSecond": {
+              "type": [
+                "number",
+                "null"
+              ],
+              "minimum": 10,
+              "maximum": 120,
+              "description": "The fastest the camera swings to a new target, in degrees a second: may be given for cinematic, and only for cinematic; null leaves it as it is."
+            },
             "latDeg": {
               "type": [
                 "number",
@@ -612,6 +621,9 @@ inline constexpr const char* esRequest = R"schema({
               "else": {
                 "properties": {
                   "cinematic": {
+                    "type": "null"
+                  },
+                  "panDegPerSecond": {
                     "type": "null"
                   }
                 }
@@ -1042,6 +1054,15 @@ inline constexpr const char* intent = R"schema({
       ],
       "description": "Cut to a new target instead of gliding to it; absent: glide."
     },
+    "panDegPerSecond": {
+      "type": [
+        "number",
+        "null"
+      ],
+      "minimum": 10,
+      "maximum": 120,
+      "description": "The fastest the camera turns to a new target, in degrees a second; absent: the rig's usual speed."
+    },
     "target": {
       "type": [
         "string",
@@ -1105,12 +1126,18 @@ inline constexpr const char* savedViews = R"schema({
   "$schema": "http://json-schema.org/draft-07/schema#",
   "$id": "saved-views.schema.json",
   "title": "SavedViews",
-  "description": "What the app keeps between runs: named camera views by airport (issue #44), and whether cinematic is on.",
+  "description": "What the app keeps between runs: named camera views by airport (issue #44), and how the camera goes to a new target.",
   "type": "object",
   "properties": {
     "cinematic": {
       "type": ["boolean", "null"],
       "description": "Whether the camera swings to a new target; absent: it does."
+    },
+    "panDegPerSecond": {
+      "type": ["number", "null"],
+      "minimum": 10,
+      "maximum": 120,
+      "description": "The fastest it swings there, in degrees a second; absent: the usual speed."
     },
     "airports": {
       "type": "array",

@@ -79,6 +79,15 @@
               ],
               "description": "Whether the camera swings to a new target, or cuts to it: given for cinematic, and only for cinematic."
             },
+            "panDegPerSecond": {
+              "type": [
+                "number",
+                "null"
+              ],
+              "minimum": 10,
+              "maximum": 120,
+              "description": "The fastest the camera swings to a new target, in degrees a second: may be given for cinematic, and only for cinematic; null leaves it as it is."
+            },
             "latDeg": {
               "type": [
                 "number",
@@ -218,6 +227,9 @@
               "else": {
                 "properties": {
                   "cinematic": {
+                    "type": "null"
+                  },
+                  "panDegPerSecond": {
                     "type": "null"
                   }
                 }

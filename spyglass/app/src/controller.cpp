@@ -60,7 +60,7 @@ bool sameContent(const protocol::Intent& a, const protocol::Intent& b) {
     return a.hold == b.hold && a.acquireId == b.acquireId && a.autoZoom == b.autoZoom &&
            a.cutToTarget == b.cutToTarget && a.nudge.rightShare == b.nudge.rightShare &&
            a.nudge.upShare == b.nudge.upShare && a.target == b.target && a.others == b.others &&
-           sameView(a.view, b.view);
+           a.panDegPerSecond == b.panDegPerSecond && sameView(a.view, b.view);
 }
 
 std::string modeName(console::AutoZoomMode mode) {
@@ -124,8 +124,18 @@ std::string autoZoomText(console::AutoZoomMode mode) {
     return modeName(mode);
 }
 
-std::string cinematicText(bool on) {
-    return on ? "cinematic on: the camera swings to a new aircraft"
+// The shortest text that reads back as `value`, as the user would have typed it.
+std::string typed(double value) {
+    // Not std::to_chars, which needs macOS 13.3 for a double.
+    std::string text = nlohmann::json(value).dump();
+    if (text.ends_with(".0")) text.resize(text.size() - 2);
+    return text;
+}
+
+std::string speedText(double degPerSecond) { return "at up to " + typed(degPerSecond) + " degrees a second"; }
+
+std::string cinematicText(bool on, double degPerSecond) {
+    return on ? "cinematic on: the camera swings to a new aircraft, " + speedText(degPerSecond)
               : "cinematic off: the camera jumps straight to a new aircraft";
 }
 
@@ -353,14 +363,6 @@ label::Flight flightOf(const sim::Neighbour& n, const vatsim::Plan* plan) {
     return flight;
 }
 
-// The shortest text that reads back as `value`, as the user would have typed it.
-std::string typed(double value) {
-    // Not std::to_chars, which needs macOS 13.3 for a double.
-    std::string text = nlohmann::json(value).dump();
-    if (text.ends_with(".0")) text.resize(text.size() - 2);
-    return text;
-}
-
 std::string positionText(const protocol::EsCommand& r) {
     std::string text = "position";
     for (const auto& value : {r.latDeg, r.lonDeg, r.altM})
@@ -403,6 +405,7 @@ std::string requestText(const protocol::EsCommand& r) {
         case protocol::EsRequestKind::AUTOZOOM:
             return r.autoZoom ? "autozoom " + modeName(modeFor(*r.autoZoom)) : "autozoom";
         case protocol::EsRequestKind::CINEMATIC:
+            if (r.panDegPerSecond) return "cinematic " + typed(*r.panDegPerSecond);
             return r.cinematic ? std::string("cinematic ") + (*r.cinematic ? "on" : "off") : "cinematic";
         case protocol::EsRequestKind::LABEL:
             return r.label ? "labels " + std::visit([](auto s) { return modeName(s); }, settingOf(*r.label))
@@ -500,6 +503,7 @@ Controller::Controller(session::Range range, std::int64_t lastAcquireId, Sim idl
                .hold = false,
                .nudge = {},
                .others = std::nullopt,
+               .panDegPerSecond = rig::kPanDegPerSecond,
                .seq = 0,
                .target = std::nullopt,
                .type = protocol::IntentType::INTENT,
@@ -521,7 +525,7 @@ std::vector<std::string> Controller::command(const console::Command& command, Cl
             [&](const console::Track& t) { return track(t.callsign, session::Source::Console, now); },
             [&](const console::ClearTarget&) { return clearTarget(session::Source::Console, now); },
             [&](const console::AutoZoom& z) { return autoZoom(z.mode, now); },
-            [&](const console::Cinematic& c) { return cinematic(c.on, now); },
+            [&](const console::Cinematic& c) { return cinematic(c, now); },
             [&](const console::Label& l) { return showLabel(l.mode); },
             [&](const console::SetLabelLook& l) { return setLook(l.look); },
             [&](const console::SetLabelStyle& l) { return setStyle(l.style); },
@@ -724,12 +728,15 @@ std::vector<std::string> Controller::autoZoom(console::AutoZoomMode mode, Clock:
     return {};
 }
 
-std::vector<std::string> Controller::cinematic(bool on, Clock::time_point now) {
-    if (cinematic_ == on) return {std::string("cinematic already ") + (on ? "on" : "off")};
-    cinematic_ = on;
+std::vector<std::string> Controller::cinematic(const console::Cinematic& wanted, Clock::time_point now) {
+    const double speed = wanted.panDegPerSecond.value_or(panDegPerSecond_);
+    if (cinematic_ == wanted.on && panDegPerSecond_ == speed)
+        return {"cinematic already " + (cinematic_ ? "on, " + speedText(speed) : "off")};
+    cinematic_ = wanted.on;
+    panDegPerSecond_ = speed;
     viewsChanged_ = true;
     refresh();
-    if (!held(ownership_)) return {cinematicText(on)};
+    if (!held(ownership_)) return {cinematicText(cinematic_, panDegPerSecond_)};
     await(Awaiting::Cinematic, now);
     return {};
 }
@@ -748,7 +755,7 @@ std::vector<std::string> Controller::status(Clock::time_point) const {
     return {"camera: " + cameraText(ownership_, active_),
             "view: " + (session_.view() ? viewText(*session_.view()) : simName(active_) + "'s own"),
             "auto-zoom: " + modeName(autoZoom_),
-            std::string("cinematic: ") + (cinematic_ ? "on" : "off"),
+            "cinematic: " + (cinematic_ ? "on, " + speedText(panDegPerSecond_) : "off"),
             "framing: " + framingText(),
             "labels: " + labelText() + (labelsRadar() ? "; in the radar style" : "") +
                 (look_ == console::LabelLook::Auto ? "" : "; always the " + modeName(look_) + " look"),
@@ -819,7 +826,7 @@ std::vector<std::string> Controller::carryOut(const protocol::EsCommand& r, Cloc
         case protocol::EsRequestKind::CINEMATIC:
             if (!r.cinematic)
                 return {"[APP-ES-CINEMATIC] EuroScope asked for cinematic without saying on or off"};
-            return cinematic(*r.cinematic, now);
+            return cinematic({*r.cinematic, r.panDegPerSecond}, now);
         case protocol::EsRequestKind::LABEL:
             if (!r.label) return {"[APP-ES-LABEL] EuroScope asked for the label without a setting"};
             return std::visit(Overloaded{[&](console::LabelMode mode) { return showLabel(mode); },
@@ -1540,6 +1547,7 @@ std::vector<std::string> Controller::load(const protocol::SavedViews& saved) {
     }
     views_ = session::SavedViews(std::move(airports));
     cinematic_ = saved.cinematic.value_or(true);
+    panDegPerSecond_ = saved.panDegPerSecond.value_or(rig::kPanDegPerSecond);
     refresh();
     std::vector<std::string> out;
     if (unusable)
@@ -1558,6 +1566,7 @@ std::optional<protocol::SavedViews> Controller::viewsToSave() const {
     if (!viewsChanged_) return std::nullopt;
     protocol::SavedViews out;
     out.cinematic = cinematic_;
+    out.panDegPerSecond = panDegPerSecond_;
     for (const auto& a : views_.airports()) {
         protocol::AirportViews wire{.defaultView = std::nullopt, .icao = a.icao.value(), .views = {}};
         if (a.marked) wire.defaultView = a.marked->value();
@@ -1627,7 +1636,7 @@ void Controller::confirm(const sim::Report& state, std::vector<std::string>& out
             out.push_back(autoZoomText(autoZoom_));
             break;
         case Awaiting::Cinematic:
-            out.push_back(cinematicText(cinematic_));
+            out.push_back(cinematicText(cinematic_, panDegPerSecond_));
             break;
         case Awaiting::Track: {
             const auto followed = session_.followed();
@@ -1712,6 +1721,7 @@ void Controller::refresh() {
     next.acquireId = acquireId_;
     next.autoZoom = share();
     next.cutToTarget = !cinematic_;
+    next.panDegPerSecond = panDegPerSecond_;
     next.nudge = nudge();
     next.view = session_.view() ? std::optional(toWire(*session_.view())) : std::nullopt;
     const auto followed = session_.followed();

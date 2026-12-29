@@ -43,8 +43,12 @@ inline constexpr double kSpeedUpSeconds = 0.5;
 /// A gap between frames longer than this is a new hold: the zoom is set at once, not eased.
 inline constexpr Clock::duration kZoomEaseGap = std::chrono::milliseconds(500);
 
-/// The fastest the camera turns, like an operator panning a fluid head (issue #40).
+/// The fastest the camera turns, like an operator panning a fluid head (issue #40), unless the intent
+/// sets another speed.
 inline constexpr double kPanDegPerSecond = 30;
+/// The slowest and fastest pan an intent may set (`cinematic <deg/s>`).
+inline constexpr double kSlowestPanDegPerSecond = 10;
+inline constexpr double kFastestPanDegPerSecond = 120;
 /// How fast the turn speeds up and slows down.
 inline constexpr double kPanAccelDegPerSecond2 = kPanDegPerSecond / kSpeedUpSeconds;
 /// The widest a new target is found at, unless the view's own zoom is wider.
@@ -108,6 +112,9 @@ struct Intent {
     Nudge nudge{};
     /// Cut to a new target, or back to the resting aim, instead of gliding there (`cinematic off`).
     bool cutToTarget = false;
+    /// The fastest the camera turns to a new target, or back to the resting aim, within
+    /// `kSlowestPanDegPerSecond` and `kFastestPanDegPerSecond`. The zoom's speed changes in proportion.
+    double panDegPerSecond = kPanDegPerSecond;
 };
 
 /// Whether this frame's aim is on the target.
@@ -163,6 +170,10 @@ class Rig {
     /// frame over `kZoomEaseGap` after the last, or with the camera moved, cuts: aim and zoom are set
     /// at once.
     ///
+    /// Those are the speeds at `kPanDegPerSecond`, and `Intent::panDegPerSecond` scales them all; speeding
+    /// up and stopping still take `kSpeedUpSeconds` at most. A slower one is only for going to a new target:
+    /// the camera keeps up with the target it is on as usual.
+    ///
     /// With `Intent::cutToTarget`, the camera cuts to a new target too, as soon as the sim finds it, and
     /// back to the resting aim. Look keys and the zoom still glide.
     Shot step(const Intent& intent, Clock::time_point now);
@@ -188,14 +199,23 @@ class Rig {
         Clock::time_point at;
     };
 
+    // How fast the camera moves, as multiples of the constants above.
+    struct Speeds {
+        double top;
+        double accelScale;
+    };
+    // `rangeM` as in `Shot`.
+    Speeds speedsFor(const Intent& intent, std::optional<double> rangeM) const;
+
     enum class Finding { No, PullingBack, Swinging };
 
     // Where the camera wants to look this frame, at the zoom it wants, before the operator moves.
     Shot wanted(const Intent& intent, Clock::time_point now);
-    double eased(double wanted, Clock::time_point now);
-    Aim glided(Aim wanted, double topDegPerSecond, double seconds);
-    Aim stoppingAim() const;
-    double stoppingZoom() const;
+    double eased(double wanted, Speeds speeds, Clock::time_point now);
+    Aim glided(Aim wanted, double topDegPerSecond, double accelDegPerSecond2, double seconds);
+    // `accelScale` as in `Speeds`.
+    Aim stoppingAim(double accelScale) const;
+    double stoppingZoom(double accelScale) const;
 
     // The camera's last aim, and how fast it was turning, in degrees a second.
     struct Motion {

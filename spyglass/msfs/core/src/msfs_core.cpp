@@ -174,13 +174,16 @@ std::optional<Pose> Core::frame(Clock::time_point now) {
     const std::optional<double> autoZoom = intent_ ? intent_->autoZoom : std::nullopt;
     const rig::Nudge nudge =
         intent_ ? rig::Nudge{intent_->nudge.rightShare, intent_->nudge.upShare} : rig::Nudge{};
+    const double panDegPerSecond =
+        (intent_ ? intent_->panDegPerSecond : std::nullopt).value_or(rig::kPanDegPerSecond);
     const rig::Intent wanted{.camera = position(*view_),
                              .target = target,
                              .restingAim = {view_->headingDeg, view_->pitchDeg},
                              .zoom = view_->zoom,
                              .autoZoom = autoZoom,
                              .nudge = nudge,
-                             .cutToTarget = intent_ && intent_->cutToTarget.value_or(false)};
+                             .cutToTarget = intent_ && intent_->cutToTarget.value_or(false),
+                             .panDegPerSecond = panDegPerSecond};
     const rig::Shot shot = rig_.step(wanted, now);
     const rig::Shot soon = rig_.soon(wanted, kNeighbourTuning.leadSeconds);
     const double viewWidth = viewWidthPerRangeAt(soon.zoom);
