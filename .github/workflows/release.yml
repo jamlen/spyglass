@@ -8,6 +8,7 @@ on:
 
 permissions:
   contents: read
+  actions: read
 
 defaults:
   run:
@@ -31,48 +32,20 @@ jobs:
           version=$(scripts/release-version.sh "$TAG")
           echo "version=$version" | tee -a "$GITHUB_OUTPUT"
 
-  # The Mac and Linux installers, and the files the Windows one packs. On a Mac, as installer/build.sh needs.
-  build:
-    needs: check
-    runs-on: macos-15
-    timeout-minutes: 60
+  look:
+    runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - name: Install the build tools
-        run: |
-          brew install llvm lld zig xwin
-          xwin --accept-license --arch x86,x86_64 --cache-dir "$RUNNER_TEMP/xwin-cache" splat --output ~/.xwin
-      - name: Build all but the EuroScope plugin, which needs the SDK
-        run: |
-          cd spyglass
-          b() { cmake -S . -B build/$1 -G Ninja -DCMAKE_BUILD_TYPE=Release -DSPYGLASS_TESTS=OFF "${@:2}"; cmake --build build/$1; }
-          b win-x64 -DCMAKE_TOOLCHAIN_FILE=../cmake/toolchain-windows-x64.cmake
-          b linux-x64 -DCMAKE_TOOLCHAIN_FILE=../cmake/toolchain-linux-x64.cmake
-          b mac -DCMAKE_OSX_ARCHITECTURES="arm64;x86_64" -DCMAKE_OSX_DEPLOYMENT_TARGET=12.0
-          mkdir -p build/win-x86/euroscope/plugin
-          cp build/win-x64/CMakeCache.txt build/win-x86/
-          echo "not a plugin" > build/win-x86/euroscope/plugin/Spyglass.dll
-          for i in "windows build/win-x64 build/win-x86" "linux build/linux-x64" "mac build/mac"; do ../installer/build.sh $i; done
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: release-mac-linux
-          path: |
-            spyglass/build/Spyglass-*-mac.pkg
-            spyglass/build/Spyglass-*-linux.run
-          if-no-files-found: error
-          retention-days: 1
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: windows-files
-          path: spyglass/build/Spyglass-*-windows-files.zip
-          if-no-files-found: error
-          retention-days: 1
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with: {name: release-mac-linux, run-id: 52486983613, github-token: "${{ github.token }}"}
+      - run: |
+          ls -l; sha256sum ./*
+          sh ./*-linux.run --help
+          sudo apt-get install -y libarchive-tools >/dev/null
+          mkdir p; bsdtar xf ./*-mac.pkg -C p; find p -type f | head -40
 
   # Inno Setup only runs on Windows.
   windows:
-    needs: [check, build]
+    needs: check
     runs-on: windows-2025
     timeout-minutes: 15
     env:
@@ -83,6 +56,8 @@ jobs:
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: windows-files
+          run-id: 52486983613
+          github-token: ${{ github.token }}
       - name: Install Inno Setup
         env:
           MSYS_NO_PATHCONV: 1 # or Git Bash takes /VERYSILENT for a path
@@ -92,9 +67,10 @@ jobs:
           ./innosetup.exe /VERYSILENT /SUPPRESSMSGBOXES /NORESTART /CURRENTUSER
       - name: Make the installer
         run: |
-          unzip -q "Spyglass-$VERSION-windows-files.zip"
+          7z x "Spyglass-$VERSION-windows-files.zip" >/dev/null
           cd "Spyglass-$VERSION-windows-files"
           ./compile.cmd
+          ls -l
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: release-windows
@@ -133,7 +109,7 @@ jobs:
   # A draft, as a published release can't be changed: it waits for someone to try the files and publish it.
   draft:
     if: github.ref_type == 'tag'
-    needs: [check, build, windows, extension]
+    needs: [check, windows, extension]
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     permissions:
