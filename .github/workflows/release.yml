@@ -107,7 +107,8 @@ jobs:
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: release-windows
-          path: Spyglass-*-windows-files/Spyglass-*-windows-setup.exe
+          # No * in the folder: the artifact would keep the folder, and the draft needs bare files.
+          path: Spyglass-${{ env.VERSION }}-windows-files/Spyglass-*-windows-setup.exe
           if-no-files-found: error
           retention-days: 7
 
