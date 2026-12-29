@@ -66,7 +66,50 @@ const privacyPolicy = () =>
     })
     .join("\n");
 
-const parts = { commandList, commandMenu, privacyPolicy };
+const releases = "https://github.com/jamlen/spyglass/releases";
+
+/**
+ * The latest release's version, and a function that gives the address of its file that ends in `ending`.
+ * Without a network, each address is the releases page instead. SITE_NEEDS_RELEASE makes that an error.
+ */
+async function latestRelease() {
+  try {
+    const headers = process.env.GITHUB_TOKEN ? { authorization: `Bearer ${process.env.GITHUB_TOKEN}` } : {};
+    const answer = await fetch("https://api.github.com/repos/jamlen/spyglass/releases/latest", { headers });
+    if (!answer.ok) throw new Error(`GitHub answered ${answer.status}`);
+    const { tag_name, assets } = await answer.json();
+    return {
+      version: escape(tag_name.replace(/^v/, "")),
+      file(ending) {
+        const asset = assets.find((a) => a.name.endsWith(ending));
+        if (!asset) throw new Error(`release ${tag_name} has no ${ending}`);
+        return { address: escape(asset.browser_download_url), size: `${(asset.size / 1e6).toFixed(1)} MB` };
+      },
+    };
+  } catch (error) {
+    if (process.env.SITE_NEEDS_RELEASE) throw error;
+    console.warn(`no release details (${error.message}): the download buttons lead to the releases page`);
+    return { version: "", file: () => ({ address: `${releases}/latest`, size: "" }) };
+  }
+}
+
+const release = await latestRelease();
+const systems = [
+  { id: "windows", name: "Windows", ending: "-windows-setup.exe", sims: "Microsoft Flight Simulator 2024 and X-Plane 12", has: "The app, the EuroScope plugin, the X-Plane plugin, and labels" },
+  { id: "mac", name: "Mac", ending: "-mac.pkg", sims: "X-Plane 12", has: "The app and the X-Plane plugin, not yet tried in a real X-Plane" },
+  { id: "linux", name: "Linux", ending: "-linux.run", sims: "X-Plane 12", has: "The app and the X-Plane plugin, not yet tried in a real X-Plane. For 64-bit Intel and AMD" },
+];
+const downloads = () =>
+  systems
+    .map((s) => {
+      const { address: to, size } = release.file(s.ending);
+      return `<li data-system="${s.id}"><div><h2>${s.name}</h2><p>${s.sims}</p><p class="small">${s.has}</p></div>
+<div class="get"><a class="button" href="${to}">Download for ${s.name}</a><p class="small">${[release.version && `Version ${release.version}`, size].filter(Boolean).join(", ")}</p></div></li>`;
+    })
+    .join("\n");
+
+const parts = {
+  downloads, commandList, commandMenu, privacyPolicy };
 const layout = read(site, "layout.html");
 
 function page(file) {

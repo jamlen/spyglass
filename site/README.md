@@ -16,6 +16,10 @@ python3 -m http.server -d site/dist 8000 # then open http://localhost:8000
   is Overpass, under the [SIL Open Font License](static/fonts/LICENSE.txt).
 - The privacy policy comes from [`browser/PRIVACY.md`](../browser/PRIVACY.md).
 
+The download page's version and links come from the latest GitHub release when the
+site is built, so publishing a release publishes the site again. Without a network,
+its buttons lead to the releases page.
+
 The build also stops if a link between pages leads nowhere. It needs Node 20.12 or
 later and nothing else.
 

@@ -9,6 +9,9 @@ on:
       - browser/PRIVACY.md
       - spyglass/adapters/console/src/parse.cpp
       - .github/workflows/site.yml
+  # The download page has the latest release's version and links.
+  release:
+    types: [published]
   workflow_dispatch:
 
 permissions:
@@ -19,13 +22,28 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  # A release's run is for its tag, which may not publish the website, so this starts one for main.
+  released:
+    if: github.event_name == 'release'
+    runs-on: ubuntu-latest
+    permissions:
+      actions: write
+    steps:
+      - run: gh workflow run site.yml --ref main --repo "$GITHUB_REPOSITORY"
+        env:
+          GH_TOKEN: ${{ github.token }}
+
   build:
+    if: github.event_name != 'release'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
         with:
           persist-credentials: false
       - run: node site/build.mjs
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          SITE_NEEDS_RELEASE: 1
       - uses: actions/upload-pages-artifact@v5
         with:
           path: site/dist
