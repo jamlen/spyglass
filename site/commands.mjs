@@ -1,0 +1,168 @@
+// What each command does, for help/commands.html. build.mjs checks the forms against Spyglass's own `help`.
+export const groups = [
+  {
+    id: "camera",
+    title: "The camera",
+    commands: [
+      {
+        id: "acquire",
+        form: "acquire",
+        what: "Takes the sim's camera, where it is now. Spyglass can only follow an aircraft while it holds the camera.",
+        note: "If you change view in the sim, Spyglass loses the camera and says so. Type <code>acquire</code> to take it back.",
+      },
+      {
+        id: "acquire-view",
+        form: "acquire [ICAO] <view>",
+        what: "Takes the camera and moves it to one of your <a href=\"#views\">saved views</a>.",
+        examples: [["acquire EGLL tower", "Take the camera at the view called tower at Heathrow"]],
+      },
+      { id: "release", form: "release", what: "Gives the camera back to the sim. Your saved views and settings stay." },
+      {
+        id: "position",
+        form: "position <lat> <lon> [alt]",
+        what: "Moves the camera to a latitude and longitude, in decimal degrees. The altitude is in metres above sea level. Leave it out to keep the current one.",
+        examples: [["position 51.4718 -0.4654 116", "Above the middle of Heathrow, 116 m above sea level"]],
+        note: "The direction and zoom stay as they were. West and south are negative.",
+      },
+    ],
+  },
+  {
+    id: "views",
+    title: "Saved views",
+    intro:
+      "Save the places you like to watch from, under an airport and a name. A view keeps the camera's position, direction and zoom. Names have up to 32 letters, digits, <code>-</code> and <code>_</code>. You can leave out the airport once you have named one, or when the camera is near an airport with saved views.",
+    commands: [
+      {
+        id: "position-save",
+        form: "position save [ICAO] <view>",
+        what: "Saves what the camera shows now. Saving under a name you have used replaces that view.",
+        examples: [["position save EGLL tower", "Save this view as tower, at Heathrow"]],
+      },
+      {
+        id: "position-load",
+        form: "position load [ICAO] <view>",
+        what: "Moves the camera to a saved view.",
+        examples: [
+          ["position load EGLL tower", "Go to Heathrow's tower view"],
+          ["pos load spotter-27l", "The same, shorter, at the airport you last named"],
+        ],
+        note: "In EuroScope you can also Ctrl+click the view's square on the radar screen.",
+      },
+      {
+        id: "position-list",
+        form: "position list [ICAO]",
+        what: "Lists an airport's saved views, and marks the default one.",
+        examples: [["position list EGLL", "List the views at Heathrow"]],
+      },
+      {
+        id: "position-default",
+        form: "position default [ICAO] <view>",
+        what: "Marks a view as the airport's default, which <code>position list</code> shows. Until you choose, it is the first one you saved.",
+      },
+      { id: "position-delete", form: "position delete [ICAO] <view>", what: "Removes a saved view." },
+    ],
+  },
+  {
+    id: "following",
+    title: "Following an aircraft",
+    intro: "In EuroScope, Ctrl+click does this: once to follow an aircraft, and again on the same one to stop.",
+    commands: [
+      {
+        id: "track",
+        form: "track <callsign>",
+        what: "Points the camera at that aircraft and keeps it there.",
+        examples: [["track BAW31A", "Follow BAW31A"]],
+        note: "Spyglass stops following an aircraft once it is more than 5 NM from the camera and moving away.",
+      },
+      { id: "none", form: "none", what: "Stops following. The camera goes back to the view it had." },
+      {
+        id: "cinematic",
+        form: "cinematic on|off",
+        what: "<code>on</code> swings the camera across to a new aircraft. <code>off</code> jumps straight to it. It starts on, and Spyglass remembers your choice.",
+      },
+    ],
+  },
+  {
+    id: "zoom",
+    title: "Zoom and framing",
+    commands: [
+      {
+        id: "autozoom",
+        form: "autozoom off|on|spotter",
+        what: "Zooms as the aircraft's distance changes, so that it stays a good size in the picture. It is off when Spyglass starts.",
+        examples: [
+          ["autozoom on", "Keep the aircraft in view with some room around it"],
+          ["autozoom spotter", "The same, but close up"],
+          ["autozoom off", "Keep the view's own zoom"],
+        ],
+        note: "The zoom keys, Ctrl+Page Up and Ctrl+Page Down, turn auto-zoom off.",
+      },
+      {
+        id: "reset",
+        form: "reset",
+        what: "Puts the aircraft back in the centre of the picture, after you have moved it with the look keys. The offset otherwise stays when you switch aircraft.",
+      },
+    ],
+  },
+  {
+    id: "labels",
+    title: "Labels",
+    intro:
+      "Labels are drawn in the sim's picture, on Windows only. <a href=\"{{root}}help/getting-started.html#labels\">How to set them up</a>.",
+    commands: [
+      {
+        id: "labels-mode",
+        form: "labels off|on|active|all",
+        what: "Chooses which aircraft have a label. They are off when Spyglass starts.",
+        examples: [
+          ["labels on", "Only the aircraft you follow"],
+          ["labels all", "Also every aircraft in view within 3 NM of the camera, or 10 NM if it is in the air"],
+          ["labels active", "The same, without the parked ones"],
+          ["labels off", "None"],
+        ],
+      },
+      {
+        id: "labels-style",
+        form: "labels card|radar",
+        what: "Chooses what a label shows. Spyglass remembers your choice.",
+        examples: [
+          ["labels card", "Callsign, airline, route, type, altitude and distance"],
+          ["labels radar", "A controller's label: wake category, altitude in hundreds of feet, type and distance, with an arrow for a climb or descent"],
+        ],
+      },
+      {
+        id: "labels-look",
+        form: "labels auto|day|night",
+        what: "Chooses light or dark labels.",
+        examples: [
+          ["labels auto", "Dark when it is night in the sim"],
+          ["labels day", "Always light"],
+          ["labels night", "Always dark"],
+        ],
+      },
+    ],
+  },
+  {
+    id: "other",
+    title: "Everything else",
+    commands: [
+      {
+        id: "status",
+        form: "status",
+        what: "Shows what Spyglass is doing: the camera, the view, auto-zoom, framing, labels, the aircraft it follows and the sim it is connected to. Start here when something looks wrong.",
+      },
+      {
+        id: "radar",
+        form: "radar on|off",
+        what: "Shows or hides the camera and your saved views on EuroScope's radar screen. Your choice is remembered. Ctrl+click on aircraft works either way.",
+        note: "Only in EuroScope.",
+      },
+      {
+        id: "quit",
+        form: "quit",
+        what: "Gives the camera back and closes Spyglass.",
+        note: "Only in Spyglass's own window.",
+      },
+    ],
+  },
+];

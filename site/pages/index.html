@@ -1,0 +1,89 @@
+<!--{"title":"Spyglass: click an aircraft in EuroScope, watch it in your sim","description":"Spyglass points the camera in Microsoft Flight Simulator 2024 or X-Plane 12 at the aircraft you pick in EuroScope. Free and open source.","class":"home"}-->
+<section class="hero">
+<div class="words">
+<h1>Click an aircraft in EuroScope. Watch it in your sim.</h1>
+<p>Put the camera in the tower or beside the runway. Spyglass keeps it on the aircraft you pick, from taxi to take-off.</p>
+<div class="buttons">
+<a class="button" href="https://github.com/jamlen/spyglass/releases/latest">Download Spyglass</a>
+<a class="button plain" href="#video">Watch the video</a>
+</div>
+<p class="small">Free, for Microsoft Flight Simulator 2024 and X-Plane 12</p>
+</div>
+<picture>
+<source media="(max-width:700px)" srcset="{{root}}img/hero-small.webp">
+<img src="{{root}}img/hero.webp" width="2560" height="1085" alt="An airliner lifting off at sunset in Microsoft Flight Simulator 2024, seen from beside the runway" fetchpriority="high">
+</picture>
+</section>
+
+<section class="band navy" id="video">
+<div class="inner">
+<h2>See it at Heathrow, in 90 seconds</h2>
+<a class="video" href="https://www.youtube.com/watch?v=33X08QbkOW0" data-video="33X08QbkOW0">
+<img src="{{root}}img/video.webp" width="1536" height="864" loading="lazy" alt="An Airbus A319 landing at Heathrow at night, with a controller's label above it">
+<span class="play"><svg viewBox="0 0 18 18" aria-hidden="true"><path d="M3 1l13 8-13 8z"/></svg>Play the video</span>
+</a>
+</div>
+</section>
+
+<section class="band">
+<div class="inner">
+<h2>Ctrl+click, and the camera turns</h2>
+<p class="lead">Your radar screen shows where the camera is, what it is looking at, and the views you have saved. Ctrl+click another aircraft and the camera swings across to it.</p>
+<div class="pair">
+<figure><img src="{{root}}img/radar.webp" width="1215" height="600" loading="lazy" alt="EuroScope's ground radar at Heathrow, with a dotted line from the camera in the tower to AAL81 on the runway"><figcaption>EuroScope: the dotted line runs from the camera to AAL81</figcaption></figure>
+<figure><img src="{{root}}img/sim.webp" width="1215" height="600" loading="lazy" alt="AAL81, a Boeing 777, on the runway in the simulator, with its label"><figcaption>Microsoft Flight Simulator 2024: AAL81 from the tower</figcaption></figure>
+</div>
+</div>
+</section>
+
+<section class="band navy">
+<div class="inner">
+<fieldset class="styles">
+<legend><h2>Know who you are looking at</h2></legend>
+<p class="lead">Label the aircraft you follow, or everything in view. Choose cards with the airline and route, or the label a controller knows.</p>
+<div class="choice">
+<span><input type="radio" name="style" id="style-card" checked><label for="style-card">labels card</label></span>
+<span><input type="radio" name="style" id="style-radar"><label for="style-radar">labels radar</label></span>
+</div>
+<div class="scene">
+<img src="{{root}}img/labels-card.webp" width="2000" height="1125" loading="lazy" alt="Heathrow from the tower, with cards that show each aircraft's callsign, type, route and altitude">
+<img class="second" src="{{root}}img/labels-radar.webp" width="2000" height="1125" loading="lazy" alt="The same view, with controller's labels that show callsign, wake category, altitude, type and distance">
+</div>
+</fieldset>
+</div>
+</section>
+
+<section class="band">
+<div class="inner split">
+<div>
+<h2>Your favourite spots, one command away</h2>
+<p>Save a view under an airport and a name, and go back to it whenever you like. Auto-zoom keeps the aircraft a good size as it comes and goes.</p>
+<p><a href="{{root}}help/commands.html">See every command</a></p>
+</div>
+<ul class="typed">
+<li><code>position save EGLL tower</code> Save this view</li>
+<li><code>position load EGLL tower</code> Go back to it</li>
+<li><code>autozoom spotter</code> Get in close</li>
+<li><code>track BAW31A</code> Follow an aircraft by callsign</li>
+</ul>
+</div>
+</section>
+
+<section class="band amber-band" id="download">
+<div class="inner">
+<h2>Get Spyglass</h2>
+<table class="stack">
+<thead><tr><th>System</th><th>Simulator</th><th>What you get</th></tr></thead>
+<tbody>
+<tr><th>Windows</th><td>Microsoft Flight Simulator 2024, X-Plane 12</td><td>The app, the EuroScope plugin, the X-Plane plugin, and labels</td></tr>
+<tr><th>Mac</th><td>X-Plane 12</td><td>The app and the X-Plane plugin</td></tr>
+<tr><th>Linux</th><td>X-Plane 12</td><td>The app and the X-Plane plugin</td></tr>
+</tbody>
+</table>
+<div class="buttons">
+<a class="button" href="https://github.com/jamlen/spyglass/releases/latest">Download the latest version</a>
+<a class="button plain" href="{{root}}help/getting-started.html">How to set it up</a>
+</div>
+<p>In Microsoft Flight Simulator, the sound can be wrong or missing while Spyglass has the camera. <a href="{{root}}help/troubleshooting.html#sound">Why, and what to do</a>. The X-Plane plugin hasn't been tried in a real X-Plane on Mac or Linux yet.</p>
+</div>
+</section>

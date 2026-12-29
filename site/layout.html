@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<title>{{title}}</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="{{description}}">
+<link rel="canonical" href="{{address}}">
+{{robots}}
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Spyglass">
+<meta property="og:title" content="{{title}}">
+<meta property="og:description" content="{{description}}">
+<meta property="og:url" content="{{address}}">
+<meta property="og:image" content="https://simspyglass.app/img/share.jpg">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="theme-color" content="#12233f">
+<link rel="icon" href="{{root}}icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="{{root}}icon.png">
+<link rel="preload" href="{{root}}fonts/overpass.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="{{root}}style.css">
+</head>
+<body class="{{class}}">
+<a class="skip" href="#content">Skip to the content</a>
+<header class="top">
+<a class="brand" href="{{root}}index.html"><img src="{{root}}icon.svg" alt="" width="36" height="36">Spyglass</a>
+<nav aria-label="Main">
+<a href="{{root}}help/getting-started.html">Get started</a>
+<a href="{{root}}help/commands.html">Commands</a>
+<a href="{{root}}help/index.html">Help</a>
+<a class="wide" href="https://github.com/jamlen/spyglass">GitHub</a>
+</nav>
+</header>
+<main id="content">
+{{helpMenu}}
+{{content}}
+</main>
+<footer>
+<div>
+<p><strong>Spyglass</strong> is free and <a href="https://github.com/jamlen/spyglass">open source</a>.</p>
+<nav aria-label="Footer">
+<a href="{{root}}help/index.html">Help</a>
+<a href="https://github.com/jamlen/spyglass/discussions">Questions and ideas</a>
+<a href="https://github.com/jamlen/spyglass/issues">Report a bug</a>
+<a href="https://www.youtube.com/watch?v=33X08QbkOW0">Video</a>
+<a href="https://flightsim.to/addon/123684/spyglass-tower-and-spotter-camera-for-euroscope-and-vatsim">flightsim.to</a>
+</nav>
+<p class="small">Spyglass isn't affiliated with EuroScope, VATSIM, Microsoft, Asobo, Laminar Research or FSLTL. Their names and the airlines' liveries belong to their owners.</p>
+</div>
+</footer>
+<script src="{{root}}site.js" defer></script>
+</body>
+</html>
