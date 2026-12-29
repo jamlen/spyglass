@@ -68,6 +68,9 @@ sh ~/.local/lib/spyglass/uninstall.sh # to uninstall
 
 ## Build on the Mac
 
+A release's installers are built by GitHub Actions ([how](../docs/releasing.md)).
+To build them yourself:
+
 ```bash
 brew install zig
 installer/build.sh

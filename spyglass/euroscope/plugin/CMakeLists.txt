@@ -10,5 +10,9 @@ target_include_directories(spyglass_euroscope SYSTEM PRIVATE ${_sdk})
 target_compile_definitions(spyglass_euroscope PRIVATE WIN32_LEAN_AND_MEAN NOMINMAX _CRT_SECURE_NO_WARNINGS
   SPYGLASS_VERSION="${PROJECT_VERSION}" SPYGLASS_AUTHOR="${SPYGLASS_AUTHOR}"
   SPYGLASS_COPYRIGHT_ANSI="${_copyright_ansi}")
+if(DEFINED ENV{GITHUB_ACTIONS})
+  # Errors there are public, and mustn't quote the SDK's header (ADR 0019).
+  target_compile_options(spyglass_euroscope PRIVATE /clang:-fno-caret-diagnostics)
+endif()
 target_link_libraries(spyglass_euroscope PRIVATE spyglass_euroscope_core spyglass_link spyglass_warnings
   ${_sdk}/EuroScopePlugInDll.lib ws2_32 user32 gdi32 advapi32)

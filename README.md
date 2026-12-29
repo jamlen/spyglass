@@ -59,7 +59,8 @@ The Mac and Linux builds, and the tests, don't need them.
 
 ## Checking changes
 
-There is no CI. Every pull request is checked locally ([ADR 0004](docs/adr/0004-local-checks.md)).
+Every pull request is checked locally ([ADR 0004](docs/adr/0004-local-checks.md)).
+GitHub Actions only publishes: [how to make a release](docs/releasing.md).
 
 Once per clone, install the pre-push hook:
 

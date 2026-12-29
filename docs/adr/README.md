@@ -15,7 +15,7 @@ that shapes the toolchain, the wire contract, or the codebase's structure does.
 | [0001](0001-camera-strategy.md) | Drive the MSFS 2024 camera with computed rotation | Accepted; rule 5 superseded by [0008](0008-cpp-core-and-rig.md), rule 6's `CAMERA_API` clause by [0010](0010-camera-rejection-interrupts.md); the spike staying in the repository by [0017](0017-public-repository.md) (proposed) |
 | [0002](0002-plugin-companion-link.md) | Link the plugin and companion with versioned JSON over loopback UDP | Accepted; rule 3's CI clause superseded by [0004](0004-local-checks.md), its C# output by [0008](0008-cpp-core-and-rig.md); the message table and rule 7, for the EuroScope plugin, by [0013](0013-euroscope-request-link.md) (proposed) |
 | [0003](0003-structure-and-toolchain.md) | Structure the companion as ports and adapters, built from the Mac with Windows CI | Accepted; rule 12 superseded by [0004](0004-local-checks.md); rule 8 by [0017](0017-public-repository.md) (proposed); rules 1–5, 9's C# output, 10, 11 and the layout by [0008](0008-cpp-core-and-rig.md) |
-| [0004](0004-local-checks.md) | Check every pull request locally, not with GitHub Actions | Accepted; rule 2's .NET steps for Spyglass superseded by [0008](0008-cpp-core-and-rig.md) |
+| [0004](0004-local-checks.md) | Check every pull request locally, not with GitHub Actions | Accepted; rule 2's .NET steps for Spyglass superseded by [0008](0008-cpp-core-and-rig.md); rule 1 by [0019](0019-actions-publish.md) (proposed) |
 | [0005](0005-target-sources.md) | Take the target's callsign from any source and follow it in the sim | Accepted; rule 5 superseded by [0009](0009-source-gone-clears-own-target.md); rule 6's reader for each site, rule 8's pairing token and port, rule 9's message names, and rule 10, by [0014](0014-browser-link.md) (proposed) |
 | [0006](0006-name-spyglass.md) | Name the companion app Spyglass | Accepted; rule 2's project names superseded by [0008](0008-cpp-core-and-rig.md); the repository's name by [0017](0017-public-repository.md) (proposed) |
 | [0007](0007-console-front-end.md) | Give Spyglass a console front end before the tray | Accepted |
@@ -30,3 +30,4 @@ that shapes the toolchain, the wire contract, or the codebase's structure does.
 | [0016](0016-installer.md) | A native installer for each of Windows, Mac and Linux, that asks which parts to install | Proposed |
 | [0017](0017-public-repository.md) | Publish Spyglass from a new repository, without the EuroScope and MSFS SDK files | Proposed |
 | [0018](0018-own-msfs-client.md) | Talk to MSFS with our own client, under the LGPL, in place of SimConnect.dll | Proposed |
+| [0019](0019-actions-publish.md) | GitHub Actions publishes; pull requests are still checked locally | Proposed |
