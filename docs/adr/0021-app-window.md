@@ -10,8 +10,9 @@
 
 The user wants a window in place of the terminal, and has settled its design
 on a clickable mock-up: the website's look, a north-up map that can be hidden,
-the aircraft nearby, the saved views at the airport, and the settings in one
-line. It has no command line. They also asked whether it could be an iPad or
+the aircraft nearby, the saved views at the airport, a log of what happened, and
+the settings in one line, or as pop-up menus in a narrow window. It has no
+command line. They also asked whether it could be an iPad or
 Android app.
 
 What it has to fit:
@@ -56,7 +57,8 @@ What each system offers for showing a web page in a program's own window:
    change and at most ten times a second. `uiRequest` carries one choice, which
    does what the same typed command does. Both are in `protocol/schema/`. The
    page keeps no copy of a setting. An answer names the request it is for, so
-   the window can show it beside what it is about.
+   the window can show it beside what it is about. The log is the lines the
+   terminal would have shown, with their times.
 5. **The page doesn't know what is showing it.** It never uses a file path or
    anything only one host has: a zip to import is sent as its contents, and an
    export comes back the same way. That is what lets a tablet show the same
@@ -127,7 +129,7 @@ default until the last.
 2. **The messages.** `uiState` and `uiRequest`, answered by the controller and
    tested on the host.
 3. **The page, without the map:** the camera, the aircraft nearby, the saved
-   views and the settings, by day and by night.
+   views, the settings and the log, by day and by night.
 4. **The map**, with Hide map and Show map.
 5. **Linux in the browser**, and importing and exporting views (ADR 0020).
 6. **The window becomes the default**, with the installers, the help and the
