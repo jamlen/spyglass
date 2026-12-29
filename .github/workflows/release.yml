@@ -9,9 +9,6 @@ on:
 permissions:
   contents: read
 
-concurrency:
-  group: release-${{ github.ref }}
-
 defaults:
   run:
     shell: bash
@@ -37,7 +34,7 @@ jobs:
   # The Mac and Linux installers, and the files the Windows one packs. On a Mac, as installer/build.sh needs.
   build:
     needs: check
-    runs-on: macos-26
+    runs-on: macos-15
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
