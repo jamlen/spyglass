@@ -27,7 +27,8 @@ the first of these:
   time the browser starts, and the camera must be held to follow anything.
 - **Camera**: take the sim's camera (**Acquire**) or give it back (**Release**).
 - **Position**: move the camera to a saved position, or save the current one under
-  an airport and a name. **Replace** says that the name is taken, and saves over it.
+  an airport and a name. The airport the camera is at comes first in the list, then
+  the others, nearest first. **Replace** says that the name is taken, and saves over it.
 - **Auto-zoom** and **Labels**: as `autozoom` and `labels` in Spyglass's console.
 
 The menu shows what Spyglass is doing now, also when you change it in EuroScope or
