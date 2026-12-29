@@ -13,6 +13,21 @@ for (const link of document.querySelectorAll("a[data-video]"))
     frame.focus();
   });
 
+// Puts the visitor's own system first on the download page.
+const list = document.querySelector(".downloads");
+if (list) {
+  const agent = navigator.userAgent;
+  // A phone or tablet says Linux or Mac too, but can't run Spyglass. An iPad says it's a Mac, with a touch screen.
+  const mobile = /Android|iPhone|iPad|Mobile/.test(agent) || (/Macintosh/.test(agent) && navigator.maxTouchPoints > 1);
+  const system = mobile ? "" : /Windows/.test(agent) ? "windows" : /Macintosh/.test(agent) ? "mac" : /Linux/.test(agent) ? "linux" : "";
+  const own = system && list.querySelector(`[data-system="${system}"]`);
+  if (own) {
+    own.classList.add("own");
+    list.prepend(own);
+  }
+  if (mobile) document.querySelector(".on-phone").hidden = false;
+}
+
 for (const pre of document.querySelectorAll("pre")) {
   const button = document.createElement("button");
   button.type = "button";

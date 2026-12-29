@@ -146,6 +146,18 @@ pre code{background:none;padding:0;overflow-wrap:normal}
 .command dd{margin:0 0 10px;color:var(--soft)}
 .command .note{font-size:16px;padding:10px 14px}
 
+.downloads{list-style:none;margin:36px 0 0;padding:0;display:grid}
+.downloads li{display:flex;flex-wrap:wrap;gap:16px 32px;align-items:center;justify-content:space-between;padding:24px 0;border-top:1px solid var(--line)}
+.downloads li>div:first-child{flex:1 1 320px;display:grid;gap:4px}
+.downloads h2{font-size:26px}
+.downloads .small{color:var(--soft)}
+.downloads .get{flex:none;display:grid;gap:8px;width:min(100%,250px);text-align:center}
+.downloads li:not(.own) .button{background:none;color:inherit;box-shadow:inset 0 0 0 2px currentColor}
+.downloads .own{background:var(--amber);color:var(--night);border:0;border-radius:14px;padding:clamp(20px,4vw,36px);margin-bottom:12px}
+.downloads .own .small{color:inherit}
+.downloads .own h2{font-size:clamp(28px,4vw,40px)}
+.downloads .own+li{border-top:0}
+
 footer{background:var(--night);color:#c3cddd;padding:44px var(--gutter)}
 footer>div{max-width:1240px;margin:auto;display:grid;gap:18px}
 footer a,footer strong{color:#fff}
