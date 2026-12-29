@@ -1,8 +1,8 @@
 // The toolbar button's menu (ADR 0014 rule 11). It shows what Spyglass says, and sends it what the user chooses.
-import type { BrowserStatus } from '../../protocol/generated/browser/messages';
+import type { BrowserSavedView, BrowserStatus } from '../../protocol/generated/browser/messages';
 import type { Choice } from './connection';
 import { MENU, type FromMenu, type MenuState } from './messages';
-import { keyOf, toSave, viewOf } from './views';
+import { keyOf, listViews, toSave, viewOf } from './views';
 
 function get<T extends Element>(selector: string): T {
   const element = document.querySelector<T>(selector);
@@ -73,13 +73,27 @@ function check(name: string, value: string): void {
 
 function showPositions(now: BrowserStatus): void {
   // Rebuilt only when it changed, as that closes the list if the user has it open.
-  const wanted = JSON.stringify([now.views, now.at]);
+  const { airport, here, others } = listViews(now);
+  const wanted = JSON.stringify([airport, here, others, now.at]);
   if (wanted === listed) return;
   listed = wanted;
   const prompt = new Option(now.views.length ? 'Choose a saved position' : 'No saved positions yet', '');
   prompt.disabled = true;
-  position.replaceChildren(prompt, ...now.views.map((view) => new Option(keyOf(view))));
+  position.replaceChildren(
+    prompt,
+    ...(airport ? [group(`Current airport: ${airport}`, here)] : []),
+    ...(airport && others.length ? [group('Other airports, nearest first', others)] : others.map(option)),
+  );
   position.value = now.at ? keyOf(now.at) : '';
+}
+
+const option = (view: BrowserSavedView): HTMLOptionElement => new Option(keyOf(view));
+
+function group(label: string, views: BrowserSavedView[]): HTMLOptGroupElement {
+  const element = document.createElement('optgroup');
+  element.label = label;
+  element.append(...views.map(option));
+  return element;
 }
 
 function showSaveButton(): void {
