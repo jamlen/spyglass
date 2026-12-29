@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Spyglass",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "description": "Points the sim's camera at the aircraft you select on VATSIM Radar, or on another website you add.",
   "author": "James Allen",
   "minimum_chrome_version": "120",

@@ -50,9 +50,9 @@ worker is stopped after 30 s idle.
    alarms.
 2. **Spyglass accepts only its own extension's origin.** The handshake must
    carry `Origin: chrome-extension://<id>`, where `<id>` is the extension's
-   fixed id. The manifest's `key` fixes the id for an unpacked load, the
-   same on every PC, and Spyglass has it built in. Any other origin, or
-   none, is refused with `403` and logged. There is no pairing token.
+   fixed id. It has two, both built into Spyglass. The manifest's `key` fixes
+   the one for an unpacked load, the same on every PC. The Chrome Web Store
+   gives the published extension the other. Any other origin, or none, is refused with `403` and logged. There is no pairing token.
 3. **Two snapshots, as ADR 0011 rule 1.** The extension sends
    `browserSelection`: the selected callsign or none, the site, and the
    reader's state. While following is switched off, connected only for its
@@ -171,9 +171,8 @@ worker is stopped after 30 s idle.
 - A site that never shows the callsign as text, such as one drawn wholly on a
   canvas, can't be added.
 - An added site's terms of use are for the user to check.
-- The extension's id is tied to the key in its manifest. The Chrome Web Store
-  gives a published extension its own id, so Spyglass will accept both once
-  it is published.
+- A browser with both copies of the extension, unpacked and from the store, has
+  two that take the one connection from each other. The user removes one.
 - Chrome's Local Network Access restrictions are still changing. The manifest
   asks for `ws://127.0.0.1:52701/*` as a host permission, and the first run
   on the PC checks that the connection needs no prompt.

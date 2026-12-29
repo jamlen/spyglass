@@ -74,9 +74,10 @@ puts it back.
 `npm run typecheck` and `npm test` check it; `scripts/check.sh` runs both. The
 message types come from `protocol/generate.sh`.
 
-The `key` in `static/manifest.json` fixes the extension's id, which Spyglass
-accepts connections from (`app/src/browser_server.h`). Changing one means
-changing the other.
+Spyglass accepts connections only from the ids in `app/src/browser_server.h`. The
+`key` in `static/manifest.json` fixes the one for a copy loaded by hand, so changing
+one means changing the other. The Chrome Web Store gives its copy the other id, and
+is sent the extension without the `key`.
 
 The icons are the app's, "Through the lens": `static/icons/16.png` is drawn from its
 small version, with heavier lines, and the rest from the full one.

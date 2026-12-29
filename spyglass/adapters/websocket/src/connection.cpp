@@ -115,7 +115,7 @@ bool Connection::shakeHands() {
     }
     // Checked first: any web page can connect here, and learns nothing but that it is refused.
     const std::string_view origin = valueOf(*headers, "origin");
-    if (origin != origin_) {
+    if (std::ranges::find(origins_, origin) == origins_.end()) {
         refuse("403 Forbidden", "[WS-ORIGIN] refused a connection from " +
                                     (origin.empty() ? "a program without an origin" : quoted(origin)));
         return false;
