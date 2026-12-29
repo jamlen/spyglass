@@ -13,7 +13,7 @@ using app::Controller;
 namespace {
 
 // A report from the held camera with `count` presses of `key` counted since the plugin started.
-void pressed(Controller& c, std::int64_t protocol::Keys::*key, std::int64_t count = 1) {
+void pressed(Controller& c, std::int64_t protocol::Keys::* key, std::int64_t count = 1) {
     protocol::Keys keys{};
     keys.*key = count;
     c.received(report(protocol::CameraHold::HELD, 1, std::nullopt, std::nullopt, keys), kT0);
@@ -533,7 +533,7 @@ console::ViewRef ref(const char* icao, const char* name) {
 }
 
 protocol::SavedViews saved(std::vector<protocol::AirportViews> airports) {
-    return protocol::SavedViews{std::move(airports), std::nullopt};
+    return protocol::SavedViews{std::move(airports), std::nullopt, std::nullopt};
 }
 
 protocol::AirportViews at(const char* icao, std::vector<protocol::NamedView> views,
@@ -1294,7 +1294,7 @@ TEST_CASE("look keys while following leave the held view alone") {
 }
 
 // A report from the held camera following EZY41PR, shown at `zoom`, with `count` presses of `key`.
-Lines pressedAtZoom(Controller& c, std::int64_t protocol::Keys::*key, double zoom, std::int64_t count = 1) {
+Lines pressedAtZoom(Controller& c, std::int64_t protocol::Keys::* key, double zoom, std::int64_t count = 1) {
     protocol::Keys keys{};
     keys.*key = count;
     return c.received(
