@@ -24,6 +24,8 @@ class BrowserServer {
     static constexpr std::array kExtensionOrigins{
         // Loaded by hand: from the `key` in browser/static/manifest.json.
         "chrome-extension://cdbnhacfnafagddikckpjkmlnffnifff",
+        // From the Chrome Web Store.
+        "chrome-extension://lkjkfkbedllbpllgagpcmlhphldemonm",
     };
 
     /// Starts listening. A failure is logged and left in `failure()`: Spyglass works without the browser.
