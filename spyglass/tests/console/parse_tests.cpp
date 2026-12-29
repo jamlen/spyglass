@@ -119,6 +119,7 @@ TEST_CASE("help lists every command") {
           "none                            stop aiming at an aircraft\n"
           "autozoom off|on|spotter         zoom with the target's distance (spotter: close up), or stop\n"
           "cinematic on|off                swing the camera to a new aircraft, or jump straight to it\n"
+          "cinematic <deg/s>               swing no faster than this: 10 to 120, 30 to start with\n"
           "labels off|on|active|all        label the aircraft, or also those near the camera (active: not "
           "parked)\n"
           "labels auto|day|night           dark labels at night in the sim, or always light or dark\n"
@@ -186,9 +187,28 @@ TEST_CASE("cinematic parses as on or off") {
 }
 
 TEST_CASE("cinematic with anything else shows its usage") {
-    CHECK(usage(parse("cinematic")) == "usage: cinematic on|off");
-    CHECK(usage(parse("cinematic slow")) == "usage: cinematic on|off");
-    CHECK(usage(parse("cinematic off now")) == "usage: cinematic on|off");
+    const std::string expected = "usage: cinematic on|off, or cinematic <deg/s>";
+    CHECK(usage(parse("cinematic")) == expected);
+    CHECK(usage(parse("cinematic slow")) == expected);
+    CHECK(usage(parse("cinematic off now")) == expected);
+    CHECK(usage(parse("cinematic 60 fast")) == expected);
+}
+
+TEST_CASE("cinematic with a speed turns it on at that speed") {
+    const auto parsed = parse("cinematic 60");
+    REQUIRE(is<Cinematic>(parsed));
+    const auto wanted = std::get<Cinematic>(std::get<Command>(parsed));
+    CHECK(wanted.on);
+    CHECK(wanted.panDegPerSecond == 60);
+}
+
+TEST_CASE("cinematic takes speeds from 10 to 120") {
+    CHECK(is<Cinematic>(parse("cinematic 10")));
+    CHECK(is<Cinematic>(parse("cinematic 120")));
+    const std::string expected = "cinematic's speed must be from 10 to 120 degrees a second";
+    CHECK(usage(parse("cinematic 9.9")) == expected);
+    CHECK(usage(parse("cinematic 121")) == expected);
+    CHECK(usage(parse("cinematic -30")) == expected);
 }
 
 TEST_CASE("autozoom without a mode shows its usage") {

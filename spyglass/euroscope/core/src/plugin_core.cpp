@@ -91,6 +91,7 @@ protocol::EsCommand ask(protocol::EsRequestKind kind) {
             .label = std::nullopt,
             .latDeg = std::nullopt,
             .lonDeg = std::nullopt,
+            .panDegPerSecond = std::nullopt,
             .view = std::nullopt};
 }
 
@@ -141,6 +142,7 @@ protocol::EsCommand requestFor(const console::Command& command) {
     if (const auto* c = std::get_if<console::Cinematic>(&command)) {
         auto r = ask(EsRequestKind::CINEMATIC);
         r.cinematic = c->on;
+        r.panDegPerSecond = c->panDegPerSecond;
         return r;
     }
     if (const auto* l = std::get_if<console::Label>(&command)) {

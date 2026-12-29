@@ -153,7 +153,8 @@ Pose PluginCore::frame(Clock::time_point now, double viewWidthPerRange) {
                              .autoZoom = intent_->autoZoom,
                              .viewWidthPerRange = viewWidthPerRange,
                              .nudge = {intent_->nudge.rightShare, intent_->nudge.upShare},
-                             .cutToTarget = intent_->cutToTarget.value_or(false)};
+                             .cutToTarget = intent_->cutToTarget.value_or(false),
+                             .panDegPerSecond = intent_->panDegPerSecond.value_or(rig::kPanDegPerSecond)};
     rig::Shot shot = rig_.step(wanted, now);
     const rig::Shot soon = rig_.soon(wanted, kNeighbourTuning.leadSeconds);
     // For the label, as for the others'.

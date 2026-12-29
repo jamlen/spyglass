@@ -153,11 +153,11 @@ class Controller {
     /// The intent to send now, if it changed or `kIntentResend` passed since it was last sent.
     std::optional<protocol::Intent> outgoing(Clock::time_point now);
 
-    /// The named views saved by earlier runs (issue #44), and their `cinematic` setting. Returns what to
+    /// The named views saved by earlier runs (issue #44), and the `cinematic` settings. Returns what to
     /// show.
     std::vector<std::string> load(const protocol::SavedViews& saved);
 
-    /// Every named view and the `cinematic` setting, if they changed since `viewsSaved`.
+    /// Every named view and the `cinematic` settings, if they changed since `viewsSaved`.
     std::optional<protocol::SavedViews> viewsToSave() const;
 
     /// What `viewsToSave` returned was written: it isn't offered again until one changes. A failed
@@ -281,7 +281,7 @@ class Controller {
     // Queues `lines` for every EuroScope plugin heard.
     void tellEuroScope(const std::vector<std::string>& lines);
     std::vector<std::string> autoZoom(console::AutoZoomMode mode, Clock::time_point now);
-    std::vector<std::string> cinematic(bool on, Clock::time_point now);
+    std::vector<std::string> cinematic(const console::Cinematic& wanted, Clock::time_point now);
     std::vector<std::string> showLabel(console::LabelMode mode);
     std::vector<std::string> setLook(console::LabelLook look);
     std::vector<std::string> setStyle(console::LabelStyle style);
@@ -350,6 +350,8 @@ class Controller {
     console::AutoZoomMode autoZoom_ = console::AutoZoomMode::Off;
     // The camera swings to a new target, instead of cutting to it.
     bool cinematic_ = true;
+    // The fastest it swings there.
+    double panDegPerSecond_ = rig::kPanDegPerSecond;
     // Off until asked for: xPilot already tags aircraft in X-Plane.
     console::LabelMode label_ = console::LabelMode::Off;
     console::LabelLook look_ = console::LabelLook::Auto;

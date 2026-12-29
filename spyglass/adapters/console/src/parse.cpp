@@ -9,6 +9,8 @@
 #include <utility>
 #include <vector>
 
+#include "spyglass/rig/rig.h"
+
 namespace spyglass::console {
 
 namespace {
@@ -132,11 +134,18 @@ Parsed autoZoom(const std::vector<std::string>& w) {
     return Usage{"usage: autozoom off|on|spotter"};
 }
 
+std::string whole(double value) { return std::to_string(std::lround(value)); }
+
 Parsed cinematic(const std::vector<std::string>& w) {
     const std::string setting = w.size() == 2 ? lower(w[1]) : "";
     if (setting == "on") return Command{Cinematic{true}};
     if (setting == "off") return Command{Cinematic{false}};
-    return Usage{"usage: cinematic on|off"};
+    const auto speed = number(setting);
+    if (!speed) return Usage{"usage: cinematic on|off, or cinematic <deg/s>"};
+    if (*speed < rig::kSlowestPanDegPerSecond || *speed > rig::kFastestPanDegPerSecond)
+        return Usage{"cinematic's speed must be from " + whole(rig::kSlowestPanDegPerSecond) + " to " +
+                     whole(rig::kFastestPanDegPerSecond) + " degrees a second"};
+    return Command{Cinematic{true, speed}};
 }
 
 Parsed label(const std::vector<std::string>& w) {
@@ -203,6 +212,9 @@ std::string helpText(Front front) {
         {"none", "stop aiming at an aircraft"},
         {"autozoom off|on|spotter", "zoom with the target's distance (spotter: close up), or stop"},
         {"cinematic on|off", "swing the camera to a new aircraft, or jump straight to it"},
+        {"cinematic <deg/s>", "swing no faster than this: " + whole(rig::kSlowestPanDegPerSecond) + " to " +
+                                  whole(rig::kFastestPanDegPerSecond) + ", " + whole(rig::kPanDegPerSecond) +
+                                  " to start with"},
         {"labels off|on|active|all",
          "label the aircraft, or also those near the camera (active: not parked)"},
         {"labels auto|day|night", "dark labels at night in the sim, or always light or dark"},

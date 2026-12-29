@@ -164,6 +164,11 @@ namespace protocol {
          * all; absent: none (ADR 0015).
          */
         std::optional<Others> others;
+        /**
+         * The fastest the camera turns to a new target, in degrees a second; absent: the rig's
+         * usual speed.
+         */
+        std::optional<double> panDegPerSecond;
         int64_t seq;
         /**
          * The callsign to aim at; absent: none.
@@ -349,8 +354,8 @@ namespace protocol {
     };
 
     /**
-     * What the app keeps between runs: named camera views by airport (issue #44), and whether
-     * cinematic is on.
+     * What the app keeps between runs: named camera views by airport (issue #44), and how the
+     * camera goes to a new target.
      */
     struct SavedViews {
         std::vector<AirportViews> airports;
@@ -358,6 +363,10 @@ namespace protocol {
          * Whether the camera swings to a new target; absent: it does.
          */
         std::optional<bool> cinematic;
+        /**
+         * The fastest it swings there, in degrees a second; absent: the usual speed.
+         */
+        std::optional<double> panDegPerSecond;
     };
 
     struct EsFlight {
@@ -431,6 +440,11 @@ namespace protocol {
          * Degrees east to move the camera to: given for position, and only for position.
          */
         std::optional<double> lonDeg;
+        /**
+         * The fastest the camera swings to a new target, in degrees a second: may be given for
+         * cinematic, and only for cinematic; null leaves it as it is.
+         */
+        std::optional<double> panDegPerSecond;
         /**
          * A saved view's name: given for positionSave, positionLoad, positionDefault and
          * positionDelete, may be for acquire, and is null for any other kind.
@@ -847,6 +861,7 @@ namespace protocol {
         x.hold = j.at("hold").get<bool>();
         x.nudge = j.at("nudge").get<Nudge>();
         x.others = get_stack_optional<Others>(j, "others");
+        x.panDegPerSecond = get_stack_optional<double>(j, "panDegPerSecond");
         if (j.find("seq") != j.end() && !j.at("seq").is_number_integer()) throw std::runtime_error("Expected integer");
         x.seq = j.at("seq").get<int64_t>();
         x.target = get_stack_optional<std::string>(j, "target");
@@ -864,6 +879,7 @@ namespace protocol {
         j["hold"] = x.hold;
         j["nudge"] = x.nudge;
         j["others"] = x.others;
+        j["panDegPerSecond"] = x.panDegPerSecond;
         j["seq"] = x.seq;
         j["target"] = x.target;
         j["type"] = x.type;
@@ -1022,12 +1038,14 @@ namespace protocol {
         if (j.at("airports").size() > 500) throw std::runtime_error("Too many items");
         x.airports = j.at("airports").get<std::vector<AirportViews>>();
         x.cinematic = get_stack_optional<bool>(j, "cinematic");
+        x.panDegPerSecond = get_stack_optional<double>(j, "panDegPerSecond");
     }
 
     inline void to_json(json & j, const SavedViews & x) {
         j = json::object();
         j["airports"] = x.airports;
         j["cinematic"] = x.cinematic;
+        j["panDegPerSecond"] = x.panDegPerSecond;
     }
 
     inline void from_json(const json & j, EsFlight& x) {
@@ -1059,6 +1077,7 @@ namespace protocol {
         x.label = get_stack_optional<EsLabel>(j, "label");
         x.latDeg = get_stack_optional<double>(j, "latDeg");
         x.lonDeg = get_stack_optional<double>(j, "lonDeg");
+        x.panDegPerSecond = get_stack_optional<double>(j, "panDegPerSecond");
         x.view = get_stack_optional<std::string>(j, "view");
     }
 
@@ -1073,6 +1092,7 @@ namespace protocol {
         j["label"] = x.label;
         j["latDeg"] = x.latDeg;
         j["lonDeg"] = x.lonDeg;
+        j["panDegPerSecond"] = x.panDegPerSecond;
         j["view"] = x.view;
     }
 

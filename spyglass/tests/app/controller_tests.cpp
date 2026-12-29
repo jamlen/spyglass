@@ -501,16 +501,17 @@ TEST_CASE("status shows the camera, view, target and link") {
     Controller c = following();
     CHECK(c.command(console::Status{}, kT0) ==
           Lines{"camera: held", "view: 51.154355, -0.183988, 106.1 m, heading 269, pitch -5, zoom 2.0",
-                "auto-zoom: off", "cinematic: on", "framing: centred", "labels: off",
-                "target: following EZY41PR, 2.3 km away, size unknown", "sim: X-Plane, connected",
-                "airport: none: name one, as position list EGCC"});
+                "auto-zoom: off", "cinematic: on, at up to 30 degrees a second", "framing: centred",
+                "labels: off", "target: following EZY41PR, 2.3 km away, size unknown",
+                "sim: X-Plane, connected", "airport: none: name one, as position list EGCC"});
 }
 
 TEST_CASE("status before anything is known says so") {
     Controller c(session::Range::standard());
     CHECK(c.command(console::Status{}, kT0) == Lines{"camera: not held", "view: MSFS's own", "auto-zoom: off",
-                                                     "cinematic: on", "framing: centred", "labels: off",
-                                                     "target: none", "sim: MSFS, not connected",
+                                                     "cinematic: on, at up to 30 degrees a second",
+                                                     "framing: centred", "labels: off", "target: none",
+                                                     "sim: MSFS, not connected",
                                                      "airport: none: name one, as position list EGCC"});
 }
 
@@ -532,7 +533,7 @@ console::ViewRef ref(const char* icao, const char* name) {
 }
 
 protocol::SavedViews saved(std::vector<protocol::AirportViews> airports) {
-    return protocol::SavedViews{std::move(airports), std::nullopt};
+    return protocol::SavedViews{std::move(airports), std::nullopt, std::nullopt};
 }
 
 protocol::AirportViews at(const char* icao, std::vector<protocol::NamedView> views,
@@ -994,7 +995,8 @@ TEST_CASE("cinematic off asks the sim to cut to a new target, and on to swing ag
 
 TEST_CASE("cinematic that is already set says so") {
     Controller c = connected();
-    CHECK(c.command(console::Cinematic{true}, kT0) == Lines{"cinematic already on"});
+    CHECK(c.command(console::Cinematic{true}, kT0) ==
+          Lines{"cinematic already on, at up to 30 degrees a second"});
     CHECK(c.command(console::Cinematic{false}, kT0) ==
           Lines{"cinematic off: the camera jumps straight to a new aircraft"});
     CHECK(c.command(console::Cinematic{false}, kT0) == Lines{"cinematic already off"});
@@ -1011,10 +1013,32 @@ TEST_CASE("cinematic is kept for the next run") {
     CHECK(next.outgoing(kT0)->cutToTarget == true);
 }
 
-TEST_CASE("views saved before cinematic existed leave it on") {
+TEST_CASE("cinematic with a speed asks the sim to swing at it") {
+    Controller c = holding();
+    CHECK(c.outgoing(kT0)->panDegPerSecond == rig::kPanDegPerSecond);
+    CHECK(afterApplied(c, console::Cinematic{true, 60}, protocol::CameraHold::HELD) ==
+          Lines{"cinematic on: the camera swings to a new aircraft, at up to 60 degrees a second"});
+    CHECK(c.outgoing(kT0 + 2s)->panDegPerSecond == 60);
+    CHECK(c.command(console::Cinematic{true, 60}, kT0) ==
+          Lines{"cinematic already on, at up to 60 degrees a second"});
+}
+
+TEST_CASE("cinematic's speed is kept while it is off, and for the next run") {
+    Controller c = connected();
+    c.command(console::Cinematic{true, 60}, kT0);
+    c.command(console::Cinematic{false}, kT0);
+    Controller next = connected();
+    next.load(c.viewsToSave().value());
+    CHECK(next.command(console::Cinematic{true}, kT0) ==
+          Lines{"cinematic on: the camera swings to a new aircraft, at up to 60 degrees a second"});
+    CHECK(next.outgoing(kT0)->panDegPerSecond == 60);
+}
+
+TEST_CASE("views saved before cinematic existed leave it on, at the usual speed") {
     Controller c = connected();
     c.load(saved({}));
     CHECK(c.outgoing(kT0)->cutToTarget == false);
+    CHECK(c.outgoing(kT0 + 2s)->panDegPerSecond == rig::kPanDegPerSecond);
 }
 
 // --- Auto-zoom

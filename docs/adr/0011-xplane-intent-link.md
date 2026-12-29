@@ -30,7 +30,8 @@ straight back after such a loss.
    (`autoZoom`, null for off, issue #33), and how far off centre to put
    the target (`nudge`, ADR 0012). `cutToTarget` says to cut to a new
    target instead of gliding to it (`cinematic off`); it is optional, and
-   absent means glide. The app sends it when it
+   absent means glide. `panDegPerSecond` is the fastest it glides there
+   (`cinematic <deg/s>`), 30 when absent. The app sends it when it
    changes and at least once a second.
 3. **The acquire id stops a resent intent re-taking the camera.** The app
    raises `acquireId` each time the user asks for the camera. The plugin

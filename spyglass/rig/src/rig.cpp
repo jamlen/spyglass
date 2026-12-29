@@ -108,17 +108,32 @@ GeoPoint aimOn(GeoPoint position, std::optional<double> headingDeg, std::optiona
     return shifted(position, known ? *headingDeg : 0, known ? kAimForwardSpan * span : 0, upShare * span);
 }
 
-double Rig::eased(double wanted, Clock::time_point now) {
+Rig::Speeds Rig::speedsFor(const Intent& intent, std::optional<double> rangeM) const {
+    const double set = std::clamp(intent.panDegPerSecond, kSlowestPanDegPerSecond, kFastestPanDegPerSecond) /
+                       kPanDegPerSecond;
+    if (set >= 1) return {set, set};
+    if (settled_) return {1, 1};
+    // A slow pan would never catch an aircraft that crosses the view as fast.
+    double crossing = 0;
+    if (rangeM && *rangeM > 0 && lastSeen_) {
+        const Enu& v = lastSeen_->velocity;
+        constexpr double kDegPerRad = 180 / std::numbers::pi;
+        crossing = std::hypot(v.eastM, v.northM, v.upM) / *rangeM * kDegPerRad / kPanDegPerSecond;
+    }
+    return {std::min(set + crossing, 1.0), 1};
+}
+
+double Rig::eased(double wanted, Speeds speeds, Clock::time_point now) {
     if (!lastZoom_ || now - lastZoom_->at > kZoomEaseGap) {
         lastZoom_ = LastZoom{wanted, 0, now};
         return wanted;
     }
     // The zoom moves in its logarithm, so doubling it takes as long at any zoom.
     const double seconds = std::chrono::duration<double>(now - lastZoom_->at).count();
-    const double top = std::log(kZoomRatePerSecond);
+    const double usual = std::log(kZoomRatePerSecond);
     Rate rate{lastZoom_->rate, 0};
-    const auto step =
-        glide(rate, {std::log(wanted / lastZoom_->zoom), 0}, top, top / kSpeedUpSeconds, seconds);
+    const auto step = glide(rate, {std::log(wanted / lastZoom_->zoom), 0}, speeds.top * usual,
+                            speeds.accelScale * usual / kSpeedUpSeconds, seconds);
     const double zoom = step ? lastZoom_->zoom * std::exp(step->a) : wanted;
     lastZoom_ = LastZoom{zoom, rate.a, now};
     return zoom;
@@ -154,7 +169,10 @@ Shot Rig::step(const Intent& intent, Clock::time_point now) {
     } else {
         // Where it stops is set when the hold starts: worked out afresh each frame, it would stay a
         // braking distance ahead and the camera would never slow.
-        if (!hold_) hold_ = Hold{stoppingAim(), stoppingZoom()};
+        if (!hold_) {
+            const double accelScale = speedsFor(intent, std::nullopt).accelScale;
+            hold_ = Hold{stoppingAim(accelScale), stoppingZoom(accelScale)};
+        }
         shot.aim = hold_->aim;
         shot.zoom = hold_->zoom;
     }
@@ -176,19 +194,20 @@ Shot Rig::step(const Intent& intent, Clock::time_point now) {
     }
 
     const Aim want = shot.aim;
+    const Speeds speeds = speedsFor(intent, shot.rangeM);
     const double seconds = restart ? 0 : std::chrono::duration<double>(now - motion_->at).count();
     if (seconds > 0) frameSeconds_ = std::clamp(seconds, kLeastFrameSeconds, kMostFrameSeconds);
     if (restart || cutsToTarget) {
         motion_ = Motion{want, 0, 0, now, intent.camera};
     } else {
         const double top = finding_ == Finding::PullingBack ? kDriftDegPerSecond : kPanDegPerSecond;
-        shot.aim = glided(want, top, seconds);
+        shot.aim = glided(want, speeds.top * top, speeds.accelScale * kPanAccelDegPerSecond2, seconds);
     }
     motion_->at = now;
 
     const double framedZoom = shot.zoom;
     const double zoomGoal = finding_ == Finding::No ? framedZoom : std::min(framedZoom, findZoom_);
-    shot.zoom = eased(zoomGoal, now);
+    shot.zoom = eased(zoomGoal, speeds, now);
     if (finding_ == Finding::PullingBack && shot.zoom == zoomGoal) finding_ = Finding::Swinging;
     if (finding_ == Finding::Swinging && turnBetween(shot.aim, want).degrees < kPushInDeg)
         finding_ = Finding::No;
@@ -248,27 +267,27 @@ bool Rig::settling(const Intent& intent, std::optional<Nudge> off, double framed
 }
 
 // Where the camera comes to rest if it brakes now, at the pan's acceleration.
-Aim Rig::stoppingAim() const {
+Aim Rig::stoppingAim(double accelScale) const {
     const Motion& m = *motion_;
     const double speed = std::hypot(m.headingRate, m.pitchRate);
-    const double brakeSeconds = speed / kPanAccelDegPerSecond2 / 2;
+    const double brakeSeconds = speed / (accelScale * kPanAccelDegPerSecond2) / 2;
     return {std::fmod(m.aim.headingDeg + m.headingRate * brakeSeconds + 360.0, 360.0),
             std::clamp(m.aim.pitchDeg + m.pitchRate * brakeSeconds, -90.0, 90.0)};
 }
 
 // The zoom the camera comes to rest at if it brakes now.
-double Rig::stoppingZoom() const {
-    const double accel = std::log(kZoomRatePerSecond) / kSpeedUpSeconds;
+double Rig::stoppingZoom(double accelScale) const {
+    const double accel = accelScale * std::log(kZoomRatePerSecond) / kSpeedUpSeconds;
     const double rate = lastZoom_->rate;
     return lastZoom_->zoom * std::exp(rate * std::abs(rate) / accel / 2);
 }
 
-Aim Rig::glided(Aim want, double topDegPerSecond, double seconds) {
+Aim Rig::glided(Aim want, double topDegPerSecond, double accelDegPerSecond2, double seconds) {
     Motion& m = *motion_;
     const Turn turn = turnBetween(m.aim, want);
     Rate rate{m.headingRate, m.pitchRate};
     const auto step =
-        glide(rate, {turn.headingDeg, turn.pitchDeg}, topDegPerSecond, kPanAccelDegPerSecond2, seconds);
+        glide(rate, {turn.headingDeg, turn.pitchDeg}, topDegPerSecond, accelDegPerSecond2, seconds);
     m.headingRate = rate.a;
     m.pitchRate = rate.b;
     m.aim = step ? Aim{std::fmod(m.aim.headingDeg + step->a + 360.0, 360.0),
