@@ -44,7 +44,8 @@ X-Plane 12 also runs on Mac and Linux.
    `tar` the Linux one. Inno Setup makes the Windows one, and only runs on
    Windows or under Wine. So the Mac builds every file that goes in it and
    zips them with the script, and Inno Setup compiles that zip's folder on a
-   PC, or wherever Wine runs. The Linux binaries are cross-compiled with Zig, for glibc 2.31 and
+   PC, or wherever Wine runs. A release's are built the same way on GitHub's
+   Mac and Windows runners (ADR 0019). The Linux binaries are cross-compiled with Zig, for glibc 2.31 and
    newer with libc++ inside. The Mac ones run on Apple silicon and Intel,
    from macOS 12.
 5. **They install for one user and need no administrator rights.** The app

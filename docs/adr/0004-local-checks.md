@@ -1,7 +1,7 @@
 # 0004: Check every pull request locally, not with GitHub Actions
 
 - Status: Accepted
-- Superseded-by: ADR 0008 (rule 2's .NET steps for Spyglass)
+- Superseded-by: ADR 0008 (rule 2's .NET steps for Spyglass); ADR 0019 (rule 1)
 - Date: 2026-12-13
 - Supersedes: ADR 0003 rule 12 and its CI mentions; the CI clause of ADR 0002 rule 3
 
