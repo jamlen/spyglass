@@ -1,0 +1,28 @@
+# Security fixes come as they are needed, one pull request per package system. Routine updates are only
+# for the actions, once a month: nothing here ships an npm package, and each pull request is checked by hand.
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly
+    commit-message:
+      prefix: ci
+    groups:
+      actions:
+        patterns: ['*']
+
+  - package-ecosystem: npm
+    directories:
+      - /browser
+      - /protocol
+      - /spyglass/label/tools/logos
+    schedule:
+      interval: monthly
+    open-pull-requests-limit: 0 # no routine updates; security fixes still come
+    commit-message:
+      prefix: build
+    groups:
+      npm-security:
+        applies-to: security-updates
+        patterns: ['*']
