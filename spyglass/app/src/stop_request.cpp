@@ -33,7 +33,7 @@ bool watchForStop() {
 #ifdef _WIN32
     return SetConsoleCtrlHandler(onControl, TRUE) != 0;
 #else
-    struct sigaction action {};
+    struct sigaction action = {};
     action.sa_handler = onSignal;
     // A second one ends the app at once, in case it can't stop by itself.
     action.sa_flags = static_cast<int>(SA_RESETHAND | SA_RESTART);
