@@ -63,6 +63,9 @@ struct Report {
     /// The other aircraft near the camera and in front of it, nearest first; none unless asked for, or
     /// while the camera moves to a new target.
     std::vector<Neighbour> neighbours;
+    /// How wide the sim's view is at zoom 1, as a multiple of the distance
+    /// (`rig::Intent::viewWidthPerRange`).
+    double viewWidthPerRange = rig::kViewWidthPerRange;
     /// Look and zoom key presses counted while the camera was held (ADR 0012).
     protocol::Keys keys{};
     /// The time in the sim, UTC, if it says (MSFS).

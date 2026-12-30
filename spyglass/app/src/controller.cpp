@@ -333,21 +333,21 @@ std::string modeName(console::LabelMode mode) {
     throw std::invalid_argument("[APP-LABEL] unknown label mode");
 }
 
-// How much of the view's width an aircraft `rangeM` away fills at `zoom`.
-double spanShare(std::optional<double> spanM, double rangeM, double zoom) {
-    return spanM.value_or(rig::kDefaultSpanM) * zoom / (rig::kViewWidthPerRange * rangeM);
+// How much of the view's width an aircraft `rangeM` away fills at `zoom`, in a view `viewWidthPerRange` wide.
+double spanShare(std::optional<double> spanM, double rangeM, double zoom, double viewWidthPerRange) {
+    return spanM.value_or(rig::kDefaultSpanM) * zoom / (viewWidthPerRange * rangeM);
 }
 
-label::Spot spotOf(const protocol::TargetReport& t) {
+label::Spot spotOf(const protocol::TargetReport& t, double viewWidthPerRange) {
     return {.rightShare = t.rightShare.value_or(0),
             .upShare = t.upShare.value_or(0),
-            .spanShare = spanShare(t.spanM, t.rangeM.value_or(0), t.zoom.value_or(1))};
+            .spanShare = spanShare(t.spanM, t.rangeM.value_or(0), t.zoom.value_or(1), viewWidthPerRange)};
 }
 
-label::Spot spotOf(const sim::Neighbour& n) {
+label::Spot spotOf(const sim::Neighbour& n, double viewWidthPerRange) {
     return {.rightShare = n.seenAt.rightShare,
             .upShare = n.seenAt.upShare,
-            .spanShare = spanShare(n.airframe.spanM, n.rangeM, n.zoom)};
+            .spanShare = spanShare(n.airframe.spanM, n.rangeM, n.zoom, viewWidthPerRange)};
 }
 
 // What is known of `n`'s flight; it refers to `n` and `plan`, which may be null.
@@ -891,6 +891,7 @@ std::vector<std::string> Controller::heardFrom(Sim from, const sim::Report& repo
         press(presses, shown, out);
     }
     neighbours_ = report.neighbours;
+    viewWidthPerRange_ = report.viewWidthPerRange;
     if (report.target && report.target->altM)
         trends_.heard(report.target->callsign, *report.target->altM, now);
     for (const sim::Neighbour& n : neighbours_)
@@ -1083,7 +1084,8 @@ label::Flight Controller::flightOf(const protocol::TargetReport& t) const {
 std::optional<label::Label> Controller::label() const {
     const auto* t = labelled();
     if (!t || labelsRadar()) return std::nullopt;
-    return label::Label{.card = label::cardFor(flightOf(*t), *t->rangeM, t->altM), .spot = spotOf(*t)};
+    return label::Label{.card = label::cardFor(flightOf(*t), *t->rangeM, t->altM),
+                        .spot = spotOf(*t, viewWidthPerRange_)};
 }
 
 bool Controller::labelsWanted() const {
@@ -1108,7 +1110,8 @@ std::vector<label::Tag> Controller::tags(const PlanOf& plan) const {
     std::vector<label::Tag> tags;
     if (labelsRadar()) return tags;
     for (const sim::Neighbour* n : othersLabelled())
-        tags.push_back(label::tagFor(::spyglass::app::flightOf(*n, plan(n->callsign)), n->altM, spotOf(*n)));
+        tags.push_back(label::tagFor(::spyglass::app::flightOf(*n, plan(n->callsign)), n->altM,
+                                     spotOf(*n, viewWidthPerRange_)));
     return tags;
 }
 
@@ -1116,11 +1119,12 @@ std::vector<label::RadarTag> Controller::radarTags(const PlanOf& plan) const {
     std::vector<label::RadarTag> tags;
     if (!labelsRadar()) return tags;
     if (const auto* t = labelled())
-        tags.push_back(
-            label::radarTagFor(flightOf(*t), *t->rangeM, t->altM, trends_.of(t->callsign), spotOf(*t), true));
+        tags.push_back(label::radarTagFor(flightOf(*t), *t->rangeM, t->altM, trends_.of(t->callsign),
+                                          spotOf(*t, viewWidthPerRange_), true));
     for (const sim::Neighbour* n : othersLabelled())
         tags.push_back(label::radarTagFor(::spyglass::app::flightOf(*n, plan(n->callsign)), n->rangeM,
-                                          n->altM, trends_.of(n->callsign), spotOf(*n), false));
+                                          n->altM, trends_.of(n->callsign), spotOf(*n, viewWidthPerRange_),
+                                          false));
     return tags;
 }
 
@@ -1698,6 +1702,7 @@ sim::Report fromXplane(const protocol::XplaneState& state) {
     r.view = state.view;
     r.target = state.target;
     r.keys = state.keys;
+    r.viewWidthPerRange = state.viewWidthPerRange.value_or(rig::kViewWidthPerRange);
     if (state.others)
         for (const protocol::OtherAircraft& a : state.others->aircraft)
             r.neighbours.push_back({.callsign = a.callsign,

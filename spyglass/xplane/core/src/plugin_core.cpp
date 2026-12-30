@@ -162,6 +162,7 @@ Pose PluginCore::frame(Clock::time_point now, double viewWidthPerRange) {
     if (!othersWanted()) neighbours_.want(false);
     neighbours_.framed(position(v), soon, viewWidthPerRange);
     shownZoom_ = shot.zoom;
+    viewWidthPerRange_ = viewWidthPerRange;
     if (target)
         lastShot_ = Shot{*intent_->target, shot};
     else
@@ -223,6 +224,7 @@ protocol::XplaneState PluginCore::report(const protocol::View& xplaneView) {
     r.seq = ++seq_;
     r.view = holding_ && view_ ? *view_ : xplaneView;
     r.keys = keys_.counts();
+    r.viewWidthPerRange = viewWidthPerRange_;
     if (intent_) r.appliedSeq = intent_->seq;
     if (othersWanted()) r.others = others();
 

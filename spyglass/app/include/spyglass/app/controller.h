@@ -362,6 +362,8 @@ class Controller {
     std::optional<label::Utc> simTime_;
     // The other aircraft near the camera, from the sim's last report.
     std::vector<sim::Neighbour> neighbours_;
+    // How wide the sim's view is, for the size of the aircraft in it.
+    double viewWidthPerRange_ = rig::kViewWidthPerRange;
     // The look and zoom keys' framing, kept across targets until `reset`. The nudge is counted in
     // `kNudgeStep`s.
     int nudgeRightSteps_ = 0;

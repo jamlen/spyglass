@@ -159,7 +159,8 @@ class PluginCore {
     /// How often to send a report now.
     Clock::duration reportEvery() const { return othersWanted() ? kOthersReportEvery : kReportEvery; }
 
-    /// This frame's pose, while the camera is held. `viewWidthPerRange` is X-Plane's, for auto-zoom.
+    /// This frame's pose, while the camera is held. `viewWidthPerRange` is X-Plane's, for auto-zoom
+    /// and the labels.
     Pose frame(Clock::time_point now, double viewWidthPerRange);
 
     /// Time passed. Returns `Release` if the app went quiet while the camera was held.
@@ -196,6 +197,8 @@ class PluginCore {
     sim::Neighbours neighbours_{kNeighbourTuning};
     // The zoom of the last frame.
     double shownZoom_ = 1;
+    // How wide X-Plane's view was in the last frame.
+    std::optional<double> viewWidthPerRange_;
     std::optional<protocol::Intent> intent_;
     std::optional<Clock::time_point> heardAt_;
     // The view to hold: the intent's, or X-Plane's when taken without one.

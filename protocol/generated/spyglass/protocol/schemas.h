@@ -1374,6 +1374,14 @@ inline constexpr const char* xplaneState = R"schema({
       ],
       "additionalProperties": false
     },
+    "viewWidthPerRange": {
+      "type": [
+        "number",
+        "null"
+      ],
+      "exclusiveMinimum": 0,
+      "description": "How wide X-Plane's view is at zoom 1, as a multiple of the distance: its field of view, which the user sets. Absent before the first frame with the camera held, and from an older plugin."
+    },
     "others": {
       "description": "The other aircraft near the camera and in its view, when the intent asks for them and the camera is held; empty while the camera moves to a new target (ADR 0015).",
       "anyOf": [

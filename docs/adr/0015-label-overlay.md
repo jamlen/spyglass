@@ -107,6 +107,10 @@ elsewhere while the camera glides to it.
    ignores `others`: the followed aircraft alone then has a label, and the
    console and the browser extension's menu say to update the plugin.
    There are no tags while the camera goes to a new aircraft (rule 7).
+   `xplaneState` also carries how wide X-Plane's view is (`viewWidthPerRange`),
+   which the user's field of view sets: a label's distance below its aircraft
+   goes by the aircraft's size in the picture. Taking MSFS's width instead put
+   the labels far too low, by more the closer the zoom (2026-12-30).
 9. **`labels active` is `labels all` without the parked aircraft.** An aircraft
    is active once it has moved 15 m, as in a push back, and for 5 minutes
    after it last did, so one holding short keeps its tag. Movement is worked

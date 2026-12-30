@@ -646,6 +646,15 @@ TEST_CASE("another aircraft is reported with its type, size, height and place in
     CHECK(a.rightShare == doctest::Approx(0.1 * kTower.zoom / kXplaneWidth).epsilon(0.02));
 }
 
+TEST_CASE(
+    "X-Plane's view width is reported once a frame has been shown, for the size of the labelled aircraft") {
+    Fixture f;
+    f.hold("EZY41PR");
+    CHECK_FALSE(f.core.report(kXplaneView).viewWidthPerRange);
+    f.core.frame(kT0, kXplaneWidth);
+    CHECK(f.core.report(kXplaneView).viewWidthPerRange == kXplaneWidth);
+}
+
 TEST_CASE("the other aircraft are reported only when asked for") {
     Others o(std::nullopt);
     o.place("BAW613", 1000);

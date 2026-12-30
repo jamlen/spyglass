@@ -872,6 +872,7 @@ TEST_CASE("label all tags the other aircraft X-Plane's plugin reports") {
                                                         .spanM = 34,
                                                         .upShare = -0.1}},
                                           .zoom = 2};
+    state.viewWidthPerRange = 2;
     c.received(state, kT0);
     const auto tags = c.tags(planOf);
     REQUIRE(tags.size() == 1);
@@ -879,7 +880,7 @@ TEST_CASE("label all tags the other aircraft X-Plane's plugin reports") {
     CHECK(tags[0].altitude == "2,900 ft");
     CHECK(tags[0].spot.rightShare == 0.25);
     CHECK(tags[0].spot.upShare == -0.1);
-    CHECK(tags[0].spot.spanShare == doctest::Approx(34 * 2 / (rig::kViewWidthPerRange * 1000)));
+    CHECK(tags[0].spot.spanShare == doctest::Approx(34 * 2 / (2.0 * 1000)));
 }
 TEST_CASE("the X-Plane plugin is asked for the aircraft the labels are for") {
     Controller c = following();

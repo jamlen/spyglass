@@ -1472,6 +1472,23 @@ TEST_CASE("the label is where the sim shows the aircraft, and as big as the zoom
     CHECK(spot.spanShare == doctest::Approx(0.45));
 }
 
+TEST_CASE("the labelled aircraft is as big as X-Plane's own field of view shows it") {
+    Controller c = following();
+    c.command(console::Label{console::LabelMode::On}, kT0);
+    auto shown = target("EZY41PR", protocol::TargetState::TRACKING, 2000, 36, "A20N", 32);
+    shown.rightShare = 0;
+    shown.upShare = 0;
+    auto state = report(protocol::CameraHold::HELD, 1, 2, shown);
+    // 90 degrees: twice the distance.
+    state.viewWidthPerRange = 2;
+    c.received(state, kT0);
+    CHECK(c.label().value().spot.spanShare == doctest::Approx(0.288));
+    // An older plugin doesn't say.
+    state.viewWidthPerRange.reset();
+    c.received(state, kT0);
+    CHECK(c.label().value().spot.spanShare == doctest::Approx(0.45));
+}
+
 TEST_CASE("no label for an aircraft behind the camera") {
     Controller c = following();
     c.command(console::Label{console::LabelMode::On}, kT0);

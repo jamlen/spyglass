@@ -334,6 +334,12 @@ namespace protocol {
          * Where X-Plane's camera is now, held or not.
          */
         View view;
+        /**
+         * How wide X-Plane's view is at zoom 1, as a multiple of the distance: its field of view,
+         * which the user sets. Absent before the first frame with the camera held, and from an
+         * older plugin.
+         */
+        std::optional<double> viewWidthPerRange;
     };
 
     struct NamedView {
@@ -989,6 +995,7 @@ namespace protocol {
         if (j.find("v") != j.end() && !j.at("v").is_number_integer()) throw std::runtime_error("Expected integer");
         x.v = j.at("v").get<int64_t>();
         x.view = j.at("view").get<View>();
+        x.viewWidthPerRange = get_stack_optional<double>(j, "viewWidthPerRange");
     }
 
     inline void to_json(json & j, const XplaneState & x) {
@@ -1003,6 +1010,7 @@ namespace protocol {
         j["type"] = x.type;
         j["v"] = x.v;
         j["view"] = x.view;
+        j["viewWidthPerRange"] = x.viewWidthPerRange;
     }
 
     inline void from_json(const json & j, NamedView& x) {
