@@ -115,7 +115,8 @@ class Controller {
     explicit Controller(session::Range range, std::int64_t lastAcquireId = 0,
                         sim::Sim idleSim = sim::Sim::Msfs);
 
-    /// Carries out `command`, and returns what to show for it now.
+    /// Carries out `command`, and returns what to show for it now. `position import` and `position export`
+    /// need files, so `carryOut` (share_views.h) does those.
     std::vector<std::string> command(const console::Command& command, Clock::time_point now);
 
     /// Takes in the X-Plane plugin's report, and returns the notices it causes.
@@ -177,11 +178,17 @@ class Controller {
     /// The intent to send now, if it changed or `kIntentResend` passed since it was last sent.
     std::optional<protocol::Intent> outgoing(Clock::time_point now);
 
-    /// The named views saved by earlier runs (issue #44), and the `cinematic` settings. Returns what to
-    /// show.
+    /// The named views saved by earlier runs (issue #44), and the `cinematic` and `range` settings. Returns
+    /// what to show.
     std::vector<std::string> load(const protocol::SavedViews& saved);
 
-    /// Every named view and the `cinematic` settings, if they changed since `viewsSaved`.
+    /// Adds the views someone shared (ADR 0020), changing none of the user's own. Returns what to show.
+    std::vector<std::string> importViews(const protocol::SavedViews& shared);
+
+    /// The views `wanted` names, to share, without the user's settings; or why there are none.
+    std::variant<protocol::SavedViews, std::string> viewsToShare(const console::ExportViews& wanted) const;
+
+    /// Every named view and the `cinematic` and `range` settings, if they changed since `viewsSaved`.
     std::optional<protocol::SavedViews> viewsToSave() const;
 
     /// What `viewsToSave` returned was written: it isn't offered again until one changes. A failed
@@ -226,13 +233,23 @@ class Controller {
     /// Whether the labels are a controller's, given by `radarTags`, and not `label` and `tags`.
     bool labelsRadar() const { return style_ == console::LabelStyle::Radar; }
 
-    /// The labels' style by name, to keep between runs, and the one kept: a name that isn't one is ignored.
-    std::string labelStyle() const;
-    void restoreLabelStyle(const std::string& name);
+    /// The labels' style, which aircraft have one, and their look, as in "radar all night", to keep between
+    /// runs, and the ones kept: a word that is none of them is ignored. The style is first, as 0.2.1 and
+    /// earlier read only that.
+    std::string labelSettings() const;
+    void restoreLabels(const std::string& settings);
 
     /// The boxes to show in the radar style, on the same aircraft as `label` and `tags`: the one followed
     /// first, then the nearest.
     std::vector<label::RadarTag> radarTags(const PlanOf& plan) const;
+
+    /// Whether X-Plane is the sim in use and its plugin draws the labels in X-Plane's picture (ADR 0015 rule
+    /// 15): then there is nothing to draw here.
+    bool xplaneDrawsLabels() const { return active_ == sim::Sim::XPlane && pluginDrawsLabels_; }
+
+    /// The labels for X-Plane's plugin to draw now, if it does and they changed or `kIntentResend` passed
+    /// since they were last sent. Dark for `night`.
+    std::optional<protocol::XplaneLabels> xplaneLabels(const PlanOf& plan, bool night, Clock::time_point now);
 
     /// The aircraft whose route the label needs and EuroScope doesn't give, to look up in VATSIM's data.
     /// Nothing while the label is off, so nothing is downloaded for it.
@@ -312,6 +329,7 @@ class Controller {
     // Queues `lines` for every EuroScope plugin heard.
     void tellEuroScope(const std::vector<std::string>& lines);
     std::vector<std::string> autoZoom(console::AutoZoomMode mode, Clock::time_point now);
+    std::vector<std::string> setRange(session::Range range);
     std::vector<std::string> cinematic(const console::Cinematic& wanted, Clock::time_point now);
     std::vector<std::string> showLabel(console::LabelMode mode);
     std::vector<std::string> setLook(console::LabelLook look);
@@ -433,6 +451,11 @@ class Controller {
     std::optional<std::string> labelNote_;
     // The X-Plane plugin reports the other aircraft when asked: false once it is seen not to.
     bool pluginListsOthers_ = true;
+    // It draws the labels itself, as its last report says.
+    bool pluginDrawsLabels_ = false;
+    // The labels it was last sent, and when.
+    std::optional<protocol::XplaneLabels> labelsSent_;
+    Clock::time_point labelsSentAt_{};
     std::optional<std::string> browserAnswer_;
     Clock::time_point browserAnsweredAt_{};
     Clock::time_point browserCheckedAt_{};

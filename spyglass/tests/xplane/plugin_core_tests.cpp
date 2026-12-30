@@ -740,3 +740,165 @@ TEST_CASE("a report with as many aircraft as there can be fits a datagram") {
     CHECK(datagram.size() < link::kMaxDatagram * 9 / 10);
     CHECK(std::holds_alternative<protocol::XplaneState>(link::parseXplaneState(datagram)));
 }
+
+// --- Drawing the labels in X-Plane's picture (ADR 0015 rule 15)
+
+namespace {
+
+constexpr label::Pixels kPicture{1920, 1080};
+
+// X-Plane's local frame, with its reference point at the camera.
+const xplane::ToLocal kToLocal = localFrameAt({kTower.latDeg, kTower.lonDeg, kTower.altM});
+
+// The matrices of a camera there with `kTower`'s aim and zoom, in a view `widthPerRange` wide at zoom 1.
+xplane::Screen screenFor(double widthPerRange = kXplaneWidth) {
+    const double h = kTower.headingDeg * std::numbers::pi / 180, p = kTower.pitchDeg * std::numbers::pi / 180;
+    const double right[] = {std::cos(h), 0, std::sin(h)};
+    const double ahead[] = {std::cos(p) * std::sin(h), std::sin(p), -std::cos(p) * std::cos(h)};
+    const double up[] = {right[1] * ahead[2] - right[2] * ahead[1], right[2] * ahead[0] - right[0] * ahead[2],
+                         right[0] * ahead[1] - right[1] * ahead[0]};
+    xplane::Screen s{.world = {}, .projection = {}, .picture = kPicture};
+    for (std::size_t i = 0; i < 3; ++i) {
+        s.world[4 * i] = static_cast<float>(right[i]);
+        s.world[4 * i + 1] = static_cast<float>(up[i]);
+        s.world[4 * i + 2] = static_cast<float>(-ahead[i]);
+    }
+    s.world[15] = 1;
+    s.projection[0] = static_cast<float>(2 * kTower.zoom / widthPerRange);
+    s.projection[5] = s.projection[0] * static_cast<float>(kPicture.x) / static_cast<float>(kPicture.y);
+    s.projection[10] = -1;
+    s.projection[11] = -1;
+    return s;
+}
+
+protocol::XplaneLabels labelsFor(std::optional<protocol::LabelStyle> style,
+                                 std::vector<protocol::LabelFlight> flights = {}) {
+    return {.flights = std::move(flights),
+            .night = false,
+            .seq = 1,
+            .style = style,
+            .type = protocol::XplaneLabelsType::XPLANE_LABELS,
+            .v = 2};
+}
+
+const protocol::LabelFlight kFlight{.aircraftType = "A20N",
+                                    .callsign = "BAW613",
+                                    .destination = "EGLL",
+                                    .operatorCode = "",
+                                    .origin = "KJFK",
+                                    .radioCallsign = "",
+                                    .wake = "M"};
+
+// `Others`, whose plugin draws the labels.
+struct Drawn : Others {
+    explicit Drawn(std::optional<protocol::LabelStyle> style = protocol::LabelStyle::CARD,
+                   std::optional<protocol::Others> wanted = protocol::Others::ALL,
+                   std::optional<std::string> target = std::nullopt)
+        : Others(wanted, std::move(target)) {
+        core.drawsLabels(true);
+        core.received(labelsFor(style, {kFlight}));
+    }
+    std::vector<label::Shown> labels() { return core.labels(screenFor(), kToLocal, now); }
+};
+
+}  // namespace
+
+TEST_CASE("an aircraft is found in X-Plane's picture with its matrices") {
+    const auto spot = xplane::spotIn(screenFor(), kToLocal(Others::at(1000, 100)), 40).value();
+    // The view points 5 degrees down, so the aircraft is a little nearer along it, and above the middle.
+    const double along = 1000 * std::cos(5 * std::numbers::pi / 180);
+    CHECK(spot.rightShare == doctest::Approx(100 * kTower.zoom / kXplaneWidth / along).epsilon(0.002));
+    CHECK(spot.upShare ==
+          doctest::Approx(std::tan(5 * std::numbers::pi / 180) * kTower.zoom / kXplaneWidth).epsilon(0.01));
+    CHECK(spot.spanShare == doctest::Approx(40 * kTower.zoom / kXplaneWidth / along).epsilon(0.002));
+}
+
+TEST_CASE("an aircraft behind the camera has no place in the picture") {
+    CHECK_FALSE(xplane::spotIn(screenFor(), kToLocal(Others::at(-1000, 0)), 40).has_value());
+}
+
+TEST_CASE("a wider field of view makes the labelled aircraft smaller") {
+    const auto at = kToLocal(Others::at(1000, 0));
+    CHECK(xplane::spotIn(screenFor(2 * kXplaneWidth), at, 40)->spanShare ==
+          doctest::Approx(xplane::spotIn(screenFor(), at, 40)->spanShare / 2));
+}
+
+TEST_CASE("a tag says what the app knows of the flight, and goes under its aircraft") {
+    Drawn d;
+    d.place("BAW613", 1000);
+    d.step();
+    const auto labels = d.labels();
+    REQUIRE(labels.size() == 1);
+    const auto& tag = std::get<label::Tag>(labels[0].look.what);
+    CHECK(tag.callsign == "BAW613");
+    CHECK(tag.route == "JFK - LHR");
+    CHECK(tag.aircraft == "A20N");
+    CHECK(tag.altitude == "350 ft");
+    CHECK(labels[0].look.below);
+    const auto spot = xplane::spotIn(screenFor(), kToLocal(d.aircraft[0].position), 36).value();
+    const double y = kPicture.y / 2.0 - spot.upShare * kPicture.x;
+    CHECK(labels[0].at.x + labels[0].look.size.x / 2 == doctest::Approx(kPicture.x / 2).epsilon(0.002));
+    CHECK(labels[0].at.y > y);
+    CHECK(labels[0].at.y < y + 40);
+}
+
+TEST_CASE("an aircraft the app hasn't described has a tag with what X-Plane knows") {
+    Drawn d;
+    d.place("DLH1", 1000);
+    d.step();
+    const auto tag = std::get<label::Tag>(d.labels().at(0).look.what);
+    CHECK(tag.aircraft == "A320");
+    CHECK(tag.route.empty());
+}
+
+TEST_CASE("the followed aircraft has the card, once the camera has settled on it") {
+    Drawn d(protocol::LabelStyle::CARD, std::nullopt);
+    d.traffic.aircraft["BAW613"] = Others::at(1000, 250);
+    d.step();
+    d.core.received(intent(2, true, 1, kTower, "BAW613"), kXplaneView, d.now);
+    d.step();
+    CHECK(d.core.labelsShown());
+    CHECK(d.labels().empty());
+    for (int i = 0; i < 600; ++i) d.step();
+    const auto labels = d.labels();
+    REQUIRE(labels.size() == 1);
+    const auto& card = std::get<label::Card>(labels[0].look.what);
+    CHECK(card.airline == "British Airways");
+    CHECK(card.destination.value().code == "LHR");
+}
+
+TEST_CASE("the radar style has a box for each, the followed aircraft's first") {
+    Drawn d(protocol::LabelStyle::RADAR, protocol::Others::ALL, "BAW613");
+    d.traffic.aircraft["BAW613"] = Others::at(1500, 0);
+    d.place("BAW613", 1500);
+    d.place("DLH1", 1000, 100);
+    for (int i = 0; i < 600; ++i) d.step();
+    const auto labels = d.labels();
+    REQUIRE(labels.size() == 2);
+    const auto& first = std::get<label::RadarTag>(labels[0].look.what);
+    CHECK(first.followed);
+    CHECK(first.callsign == "BAW613");
+    CHECK(first.wake == "M");
+    CHECK_FALSE(std::get<label::RadarTag>(labels[1].look.what).followed);
+}
+
+TEST_CASE("no labels are drawn while they are off, or without the camera") {
+    Drawn d;
+    d.place("BAW613", 1000);
+    d.step();
+    CHECK(d.core.labelsShown());
+    SUBCASE("off") { d.core.received(labelsFor(std::nullopt)); }
+    SUBCASE("the view changed") { d.core.lost(); }
+    SUBCASE("the plugin can't") { d.core.drawsLabels(false); }
+    CHECK_FALSE(d.core.labelsShown());
+    CHECK(d.labels().empty());
+}
+
+TEST_CASE("the app is told whether the plugin draws the labels, and then less often where the others are") {
+    Drawn d;
+    CHECK(d.core.report(kXplaneView).drawsLabels == true);
+    CHECK(d.core.reportEvery() == xplane::kReportEvery);
+    d.core.drawsLabels(false);
+    CHECK(d.core.report(kXplaneView).drawsLabels == false);
+    CHECK(d.core.reportEvery() == xplane::kOthersReportEvery);
+}

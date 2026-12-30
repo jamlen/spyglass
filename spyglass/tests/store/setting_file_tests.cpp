@@ -16,8 +16,8 @@ TEST_CASE("a setting saved loads back, in a folder made for it, and none is noth
     CHECK_FALSE(file.load().has_value());
     CHECK_FALSE(file.save("radar").has_value());
     CHECK(file.load() == "radar");
-    CHECK_FALSE(file.save("card").has_value());
-    CHECK(file.load() == "card");
+    CHECK_FALSE(file.save("card all night").has_value());
+    CHECK(file.load() == "card all night");
     // A folder where the file should be can't be written.
     CHECK(store::SettingFile(dir).save("radar")->detail.starts_with("[STORE-WRITE]"));
     fs::remove_all(dir);

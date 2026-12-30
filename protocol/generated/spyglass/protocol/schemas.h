@@ -801,6 +801,7 @@ inline constexpr const char* esRequest = R"schema({
                 "release",
                 "none",
                 "track",
+                "range",
                 "autozoom",
                 "cinematic",
                 "position",
@@ -853,6 +854,15 @@ inline constexpr const char* esRequest = R"schema({
               "minimum": 10,
               "maximum": 120,
               "description": "The fastest the camera swings to a new target, in degrees a second: may be given for cinematic, and only for cinematic; null leaves it as it is."
+            },
+            "rangeNm": {
+              "type": [
+                "number",
+                "null"
+              ],
+              "minimum": 1,
+              "maximum": 20,
+              "description": "How far away an aircraft can be and still be followed, in nautical miles: given for range, and only for range."
             },
             "latDeg": {
               "type": [
@@ -967,6 +977,32 @@ inline constexpr const char* esRequest = R"schema({
               "else": {
                 "properties": {
                   "autoZoom": {
+                    "type": "null"
+                  }
+                }
+              }
+            },
+            {
+              "if": {
+                "properties": {
+                  "kind": {
+                    "const": "range"
+                  }
+                }
+              },
+              "then": {
+                "required": [
+                  "rangeNm"
+                ],
+                "properties": {
+                  "rangeNm": {
+                    "type": "number"
+                  }
+                }
+              },
+              "else": {
+                "properties": {
+                  "rangeNm": {
                     "type": "null"
                   }
                 }
@@ -1500,12 +1536,69 @@ inline constexpr const char* intent = R"schema({
 }
 )schema";
 
+/// `label-flight.schema.json`, for validating messages against it.
+inline constexpr const char* labelFlight = R"schema({
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "label-flight.schema.json",
+  "title": "LabelFlight",
+  "description": "What a label says of an aircraft's flight, beyond what X-Plane knows. Empty where not known.",
+  "type": "object",
+  "properties": {
+    "callsign": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 16
+    },
+    "origin": {
+      "type": "string",
+      "maxLength": 8,
+      "description": "The ICAO code of the airport it left."
+    },
+    "destination": {
+      "type": "string",
+      "maxLength": 8,
+      "description": "The ICAO code of the airport it flies to."
+    },
+    "aircraftType": {
+      "type": "string",
+      "maxLength": 8,
+      "description": "The ICAO type designator in its flight plan."
+    },
+    "radioCallsign": {
+      "type": "string",
+      "maxLength": 64,
+      "description": "What the pilot says on the radio, for an airline that isn't known."
+    },
+    "operatorCode": {
+      "type": "string",
+      "maxLength": 8,
+      "description": "The ICAO designator of the airline operating the flight, for when neither is known."
+    },
+    "wake": {
+      "type": "string",
+      "maxLength": 1,
+      "description": "The wake turbulence category."
+    }
+  },
+  "required": [
+    "callsign",
+    "origin",
+    "destination",
+    "aircraftType",
+    "radioCallsign",
+    "operatorCode",
+    "wake"
+  ],
+  "additionalProperties": false
+}
+)schema";
+
 /// `saved-views.schema.json`, for validating messages against it.
 inline constexpr const char* savedViews = R"schema({
   "$schema": "http://json-schema.org/draft-07/schema#",
   "$id": "saved-views.schema.json",
   "title": "SavedViews",
-  "description": "What the app keeps between runs: named camera views by airport (issue #44), and how the camera goes to a new target.",
+  "description": "What the app keeps between runs: named camera views by airport (issue #44), how the camera goes to a new target, and how far away it follows one.",
   "type": "object",
   "properties": {
     "cinematic": {
@@ -1517,6 +1610,12 @@ inline constexpr const char* savedViews = R"schema({
       "minimum": 10,
       "maximum": 120,
       "description": "The fastest it swings there, in degrees a second; absent: the usual speed."
+    },
+    "rangeNm": {
+      "type": ["number", "null"],
+      "minimum": 1,
+      "maximum": 20,
+      "description": "How far away a target can be and still be followed, in nautical miles; absent: the usual 5."
     },
     "airports": {
       "type": "array",
@@ -1573,6 +1672,62 @@ inline constexpr const char* view = R"schema({
     "zoom": { "type": "number", "exclusiveMinimum": 0, "description": "1 is normal; 2 magnifies twice." }
   },
   "required": ["latDeg", "lonDeg", "altM", "headingDeg", "pitchDeg", "zoom"]
+}
+)schema";
+
+/// `xplane-labels.schema.json`, for validating messages against it.
+inline constexpr const char* xplaneLabels = R"schema({
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "xplane-labels.schema.json",
+  "title": "XplaneLabels",
+  "description": "App to X-Plane plugin: the labels to draw while the camera is held (ADR 0015 rule 15). Only for a plugin whose xplaneState says it drawsLabels.",
+  "type": "object",
+  "properties": {
+    "v": {
+      "type": "integer",
+      "const": 2
+    },
+    "type": {
+      "type": "string",
+      "const": "xplaneLabels"
+    },
+    "seq": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "style": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "enum": [
+        "card",
+        "radar",
+        null
+      ],
+      "title": "XplaneLabelStyle",
+      "description": "How they look; absent: no labels. Which aircraft have one is up to the intent's target and others."
+    },
+    "night": {
+      "type": "boolean",
+      "description": "Whether they are dark."
+    },
+    "flights": {
+      "type": "array",
+      "maxItems": 41,
+      "items": {
+        "$ref": "label-flight.schema.json"
+      },
+      "description": "The flights of the aircraft with a label. One that isn't here has a label with what X-Plane knows."
+    }
+  },
+  "required": [
+    "v",
+    "type",
+    "seq",
+    "night",
+    "flights"
+  ]
 }
 )schema";
 
@@ -1771,6 +1926,13 @@ inline constexpr const char* xplaneState = R"schema({
         "zoomOut"
       ],
       "additionalProperties": false
+    },
+    "drawsLabels": {
+      "type": [
+        "boolean",
+        "null"
+      ],
+      "description": "Whether the plugin can draw the labels in X-Plane's picture, and so takes xplaneLabels; absent, from an older plugin: it can't (ADR 0015 rule 15)."
     },
     "others": {
       "description": "The other aircraft near the camera and in its view, when the intent asks for them and the camera is held; empty while the camera moves to a new target (ADR 0015).",

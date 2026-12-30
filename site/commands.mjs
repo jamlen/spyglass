@@ -60,6 +60,25 @@ export const groups = [
         what: "Marks a view as the airport's default, which <code>position list</code> shows. Until you choose, it is the first one you saved.",
       },
       { id: "position-delete", form: "position delete [ICAO] <view>", what: "Removes a saved view." },
+      {
+        id: "position-import",
+        form: "position import <zip>",
+        what: "Adds the views in a zip file someone shared. The easy way is to drop the file on Spyglass's window and press Enter, with no command. Leave it zipped.",
+        examples: [["position import C:\\Users\\me\\Downloads\\spyglass-views-EGLL.zip", "Add the views in that file"]],
+        note: "Your own views are never changed. If you have another view with the same name, the new one gets a number, such as <code>tower-2</code>. This works in Spyglass's own window, not in EuroScope.",
+      },
+      {
+        id: "position-export",
+        form: "position export [ICAO]",
+        what: "Puts an airport's saved views in a zip file in your Downloads folder, ready to share, such as on flightsim.to.",
+        examples: [["position export EGLL", "Makes spyglass-views-EGLL.zip"]],
+        note: "The file holds the views' airports, names and camera positions, and a short README on how to add them. This works in Spyglass's own window, not in EuroScope.",
+      },
+      {
+        id: "position-export-all",
+        form: "position export all",
+        what: "Puts the saved views of every airport in one zip file.",
+      },
     ],
   },
   {
@@ -72,9 +91,16 @@ export const groups = [
         form: "track <callsign>",
         what: "Points the camera at that aircraft and keeps it there.",
         examples: [["track BAW31A", "Follow BAW31A"]],
-        note: "Spyglass stops following an aircraft once it is more than 5 NM from the camera and moving away.",
+        note: "Spyglass stops following an aircraft once it is more than 5 NM from the camera and moving away. <code>range</code> changes that distance.",
       },
       { id: "none", form: "none", what: "Stops following. The camera goes back to the view it had." },
+      {
+        id: "range",
+        form: "range <NM>",
+        what: "Sets how far an aircraft can fly from the camera before Spyglass stops following it, from 1 to 20 NM. It starts at 5, and Spyglass remembers your choice.",
+        examples: [["range 10", "Follow aircraft out to 10 NM"]],
+        note: "An aircraft beyond the range is still followed while it is coming towards the camera.",
+      },
       {
         id: "cinematic",
         form: "cinematic on|off",
@@ -123,7 +149,7 @@ export const groups = [
       {
         id: "labels-mode",
         form: "labels off|on|active|all",
-        what: "Chooses which aircraft have a label. They are off when Spyglass starts.",
+        what: "Chooses which aircraft have a label. They start off, and Spyglass remembers your choice.",
         examples: [
           ["labels on", "Only the aircraft you follow"],
           ["labels all", "Also every aircraft in view within 3 NM of the camera, or 10 NM if it is in the air"],
@@ -143,7 +169,7 @@ export const groups = [
       {
         id: "labels-look",
         form: "labels auto|day|night",
-        what: "Chooses light or dark labels.",
+        what: "Chooses light or dark labels. Spyglass remembers your choice.",
         examples: [
           ["labels auto", "Dark when it is night in the sim"],
           ["labels day", "Always light"],

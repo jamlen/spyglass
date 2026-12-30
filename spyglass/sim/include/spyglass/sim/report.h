@@ -37,6 +37,8 @@ struct Neighbour {
     /// Its type and size, as far as the sim knows them.
     rig::Airframe airframe;
     double altM = 0;
+    /// The middle of its fuselage; X-Plane's plugin doesn't report it.
+    rig::GeoPoint middle{};
     /// It is fast enough to be in the air (`kFlyingMps`); X-Plane's plugin doesn't report it.
     bool flying = false;
     /// It has moved lately, so it isn't parked.

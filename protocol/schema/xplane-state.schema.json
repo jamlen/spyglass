@@ -193,6 +193,13 @@
       ],
       "additionalProperties": false
     },
+    "drawsLabels": {
+      "type": [
+        "boolean",
+        "null"
+      ],
+      "description": "Whether the plugin can draw the labels in X-Plane's picture, and so takes xplaneLabels; absent, from an older plugin: it can't (ADR 0015 rule 15)."
+    },
     "others": {
       "description": "The other aircraft near the camera and in its view, when the intent asks for them and the camera is held; empty while the camera moves to a new target (ADR 0015).",
       "anyOf": [

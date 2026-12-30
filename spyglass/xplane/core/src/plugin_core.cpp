@@ -115,6 +115,17 @@ void PluginCore::traffic(const std::vector<TcasAircraft>& aircraft, Clock::time_
                            a.headingDeg.value_or(std::numeric_limits<double>::quiet_NaN()), a.aboveGroundM);
 }
 
+std::vector<sim::Neighbour> PluginCore::othersSeen() const {
+    std::optional<std::string> target;
+    if (intent_->target)
+        if (const auto callsign = rig::Callsign::parse(*intent_->target))
+            target = callsign->value().substr(0, kFlightIdChars);
+    std::vector<sim::Neighbour> seen = neighbours_.seen(target);
+    if (intent_->others == protocol::Others::ACTIVE)
+        std::erase_if(seen, [](const sim::Neighbour& n) { return !n.active; });
+    return seen;
+}
+
 protocol::OthersReport PluginCore::others() const {
     // Rounded to well under a pixel or a foot, as each digit is a byte in the datagram.
     const auto rounded = [](double v, double perUnit) { return std::round(v * perUnit) / perUnit; };
@@ -122,15 +133,10 @@ protocol::OthersReport PluginCore::others() const {
     const auto inView = [](const rig::Nudge& at) {
         return std::abs(at.rightShare) <= 0.5 && std::abs(at.upShare) <= 0.5;
     };
-    std::optional<std::string> target;
-    if (intent_->target)
-        if (const auto callsign = rig::Callsign::parse(*intent_->target))
-            target = callsign->value().substr(0, kFlightIdChars);
-
     protocol::OthersReport out{.aircraft = {}, .zoom = shownZoom_};
-    for (const sim::Neighbour& n : neighbours_.seen(target)) {
+    for (const sim::Neighbour& n : othersSeen()) {
         if (out.aircraft.size() == kMostOthers) break;
-        if (!inView(n.seenAt) || (intent_->others == protocol::Others::ACTIVE && !n.active)) continue;
+        if (!inView(n.seenAt)) continue;
         out.aircraft.push_back({.aircraftType = n.airframe.type,
                                 .altM = rounded(n.altM, 10),
                                 .callsign = n.callsign,
@@ -153,6 +159,87 @@ std::vector<protocol::NearbyAircraft> PluginCore::nearby() const {
                        .rangeM = std::round(n.rangeM)});
     }
     return out;
+}
+
+std::optional<label::Spot> spotIn(const Screen& screen, Local at, double spanM) {
+    using Vector = std::array<double, 4>;
+    const auto times = [](const std::array<float, 16>& m, const Vector& v) {
+        Vector out{};
+        for (std::size_t row = 0; row < 4; ++row)
+            for (std::size_t column = 0; column < 4; ++column)
+                out[row] += static_cast<double>(m[4 * column + row]) * v[column];
+        return out;
+    };
+    const Vector clip = times(screen.projection, times(screen.world, {at.x, at.y, at.z, 1}));
+    // Metres in front of the camera. Also false for a number that isn't finite.
+    const double ahead = clip[3];
+    if (!(ahead >= 1) || screen.picture.x <= 0) return std::nullopt;
+    // From -1 to 1 across the picture, and from the bottom to the top.
+    const double shape = static_cast<double>(screen.picture.y) / screen.picture.x;
+    return label::Spot{.rightShare = clip[0] / ahead / 2,
+                       .upShare = clip[1] / ahead / 2 * shape,
+                       .spanShare = spanM * static_cast<double>(screen.projection[0]) / ahead / 2};
+}
+
+label::Flight PluginCore::flightOf(const std::string& callsign,
+                                   const std::optional<std::string>& type) const {
+    label::Flight flight{.callsign = callsign, .origin = {}, .destination = {}, .aircraftType = {}};
+    if (type) flight.aircraftType = *type;
+    const auto known = std::ranges::find(labels_->flights, callsign, &protocol::LabelFlight::callsign);
+    if (known == labels_->flights.end()) return flight;
+    flight.origin = known->origin;
+    flight.destination = known->destination;
+    // A flight plan's type wins over the sim's, which may show another model in its place.
+    if (!known->aircraftType.empty()) flight.aircraftType = known->aircraftType;
+    flight.radioCallsign = known->radioCallsign;
+    flight.operatorCode = known->operatorCode;
+    flight.wake = known->wake;
+    return flight;
+}
+
+std::vector<label::Shown> PluginCore::labels(const Screen& screen, const ToLocal& toLocal,
+                                             Clock::time_point now) {
+    if (!labelsShown()) return {};
+    const bool radar = labels_->style == protocol::LabelStyle::RADAR;
+    std::optional<label::Label> card;
+    std::vector<label::Tag> tags;
+    std::vector<label::RadarTag> boxes;
+    const auto spotOf = [&](rig::GeoPoint middle, const rig::Airframe& airframe) {
+        return spotIn(screen, toLocal(middle), airframe.spanM.value_or(rig::kDefaultSpanM));
+    };
+    const auto trendOf = [&](const std::string& callsign, std::optional<double> altM) {
+        if (altM) trends_.heard(callsign, *altM, now);
+        return trends_.of(callsign);
+    };
+
+    const auto target = intent_->target ? rig::Callsign::parse(*intent_->target) : std::nullopt;
+    // `seenAt` is empty until the camera has settled on the target.
+    if (target && lastShot_ && lastShot_->callsign == *intent_->target && lastShot_->shot.seenAt &&
+        lastShot_->shot.state == rig::TargetState::Tracking && lastShot_->shot.rangeM) {
+        const rig::Shot& shot = lastShot_->shot;
+        const auto middle = traffic_.position(*target);
+        const auto spot = middle ? spotOf(*middle, shot.airframe) : std::nullopt;
+        const label::Flight flight = flightOf(lastShot_->callsign, shot.airframe.type);
+        if (spot && radar)
+            boxes.push_back(label::radarTagFor(flight, *shot.rangeM, shot.altM,
+                                               trendOf(lastShot_->callsign, shot.altM), *spot, true));
+        else if (spot)
+            card = label::Label{.card = label::cardFor(flight, *shot.rangeM, shot.altM), .spot = *spot};
+    }
+    if (othersWanted()) {
+        for (const sim::Neighbour& n : othersSeen()) {
+            const auto spot = spotOf(n.middle, n.airframe);
+            if (!spot) continue;
+            const label::Flight flight = flightOf(n.callsign, n.airframe.type);
+            if (radar)
+                boxes.push_back(
+                    label::radarTagFor(flight, n.rangeM, n.altM, trendOf(n.callsign, n.altM), *spot, false));
+            else
+                tags.push_back(label::tagFor(flight, n.altM, *spot));
+        }
+    }
+    return radar ? arranger_.arrange(boxes, labels_->night, screen.picture, screen.picture.x)
+                 : arranger_.arrange(card, tags, labels_->night, screen.picture, screen.picture.x);
 }
 
 Pose PluginCore::frame(Clock::time_point now, double viewWidthPerRange) {
@@ -236,6 +323,7 @@ protocol::XplaneState PluginCore::report(const protocol::View& xplaneView) {
     r.seq = ++seq_;
     r.view = holding_ && view_ ? *view_ : xplaneView;
     r.keys = keys_.counts();
+    r.drawsLabels = drawsLabels_;
     if (intent_) r.appliedSeq = intent_->seq;
     if (othersWanted()) r.others = others();
     if (nearbyWanted()) r.nearby = nearby();

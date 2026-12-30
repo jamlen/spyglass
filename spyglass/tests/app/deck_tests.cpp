@@ -170,6 +170,7 @@ TEST_CASE("the Stream Deck is given no airport while the camera is far from ever
     Controller c = holding();
     c.load({{{std::nullopt, "EGCC", {{"tower", {124.9, 240, 53.361379, -2.271891, -3, 4}}}}},
             std::nullopt,
+            std::nullopt,
             std::nullopt});
     c.received(types("acquire EGCC tower"), kT0);
     CHECK(statusNow(c).airport == "EGCC");
@@ -183,6 +184,7 @@ TEST_CASE("the Stream Deck's airport is the one with views near the camera, whic
     Controller c = holding();
     c.load({{{std::nullopt, "EGCC", {{"tower", {124.9, 240, 53.361379, -2.271891, -3, 4}}}},
              {std::nullopt, "EGKK", {{"park", {80, 90, 51.16, -0.17, 0, 1.5}}}}},
+            std::nullopt,
             std::nullopt,
             std::nullopt});
     c.received(types("position list EGCC"), kT0);

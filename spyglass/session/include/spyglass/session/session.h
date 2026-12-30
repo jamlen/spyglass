@@ -43,22 +43,33 @@ class View {
     double zoom_;
 };
 
-/// How far away a target can be and still be followed (issue #11): over 0 and at most 5 NM.
+/// The limits of `Range`, in nautical miles. MSFS finds aircraft only within 40 km (21.6 NM) of the
+/// user's own, so a longer range would promise what it can't follow.
+inline constexpr double kShortestRangeNm = 1;
+inline constexpr double kLongestRangeNm = 20;
+/// The range until the user sets one: from a tower, nearer than that cut off aircraft still worth
+/// watching.
+inline constexpr double kStandardRangeNm = 5;
+
+/// How far away a target can be and still be followed (issue #11), from `kShortestRangeNm` to
+/// `kLongestRangeNm`.
 class Range {
   public:
-    /// 5 NM, the most allowed: from a tower, nearer than that cut off aircraft still worth watching.
+    /// `kStandardRangeNm`.
     static Range standard();
 
     /// `nm` nautical miles, or nothing if that is outside the limits.
     static std::optional<Range> nauticalMiles(double nm);
 
     /// The limit in metres.
-    double metres() const { return metres_; }
+    double metres() const;
+    /// The limit in nautical miles.
+    double nm() const { return nm_; }
 
   private:
-    explicit Range(double metres) : metres_(metres) {}
+    explicit Range(double nm) : nm_(nm) {}
 
-    double metres_;
+    double nm_;
 };
 
 /// How long a target is watched between range readings that are compared to see if it is moving away.
@@ -128,6 +139,10 @@ class Session {
     /// with the `Intent::target` the rig stepped with; a report that arrives later, as X-Plane's will
     /// (ADR 0008 rule 5), needs the link to say which selection it belongs to.
     void targetRange(const rig::Callsign& callsign, double rangeM, ownership::Clock::time_point now);
+
+    /// Follow targets out to `range` from now on. If it is longer than before and the selected target
+    /// was dropped for range, the target is followed again and measured afresh. Returns whether it is.
+    bool setRange(Range range);
 
     /// The latest selection, or nothing before the first one and after its source went away.
     const std::optional<Selection>& selection() const { return selection_; }

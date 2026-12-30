@@ -14,7 +14,10 @@ namespace {
 
 const protocol::View kTowerView{106.1, 269, 51.154355, -0.183988, -5, 2};
 protocol::SavedViews savedAt(const protocol::View& view) {
-    return {{protocol::AirportViews{std::nullopt, "EGKK", {{"tower", view}}}}, std::nullopt, std::nullopt};
+    return {{protocol::AirportViews{std::nullopt, "EGKK", {{"tower", view}}}},
+            std::nullopt,
+            std::nullopt,
+            std::nullopt};
 }
 const protocol::SavedViews kSaved = savedAt(kTowerView);
 
@@ -50,12 +53,13 @@ TEST_CASE("saved views load back") {
     CHECK(firstLatDeg(file.load()) == doctest::Approx(51.154355));
 }
 
-TEST_CASE("the cinematic setting loads back, with no views too") {
+TEST_CASE("the cinematic and range settings load back, with no views too") {
     TempDir dir;
     const store::ViewFile file(dir.path / "view.json");
-    REQUIRE_FALSE(file.save({{}, false, 60}).has_value());
+    REQUIRE_FALSE(file.save({{}, false, 60, 10}).has_value());
     CHECK(std::get<protocol::SavedViews>(file.load()).cinematic == false);
     CHECK(std::get<protocol::SavedViews>(file.load()).panDegPerSecond == 60);
+    CHECK(std::get<protocol::SavedViews>(file.load()).rangeNm == 10);
 }
 
 TEST_CASE("saving replaces the views saved before") {
@@ -102,4 +106,19 @@ TEST_CASE("a leftover from an interrupted save is overwritten") {
     const store::ViewFile file(dir.path / "view.json");
     file.save(kSaved);
     CHECK(std::holds_alternative<protocol::SavedViews>(file.load()));
+}
+
+TEST_CASE("the most views the app keeps load back") {
+    TempDir dir;
+    protocol::SavedViews most;
+    for (int a = 0; a < 500; ++a) {
+        const auto letter = [a](int by) { return static_cast<char>('A' + a / by % 26); };
+        protocol::AirportViews airport{std::nullopt, {'E', letter(676), letter(26), letter(1)}, {}};
+        for (int v = 0; v < 100; ++v)
+            airport.views.push_back({"a-name-of-thirty-two-characters" + std::to_string(v % 10), kTowerView});
+        most.airports.push_back(std::move(airport));
+    }
+    const store::ViewFile file(dir.path / "view.json");
+    REQUIRE_FALSE(file.save(most).has_value());
+    CHECK(std::get<protocol::SavedViews>(file.load()).airports.size() == 500);
 }
