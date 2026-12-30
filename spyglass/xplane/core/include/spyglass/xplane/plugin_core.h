@@ -131,7 +131,7 @@ inline constexpr sim::NeighbourTuning kNeighbourTuning{
 inline constexpr std::size_t kMostOthers = 40;
 
 /// The most aircraft in any direction in a report: with `kMostOthers`, as many as a datagram holds.
-inline constexpr std::size_t kMostNearby = 18;
+inline constexpr std::size_t kMostNearby = 17;
 
 /// How often to report (ADR 0011 rule 5), and how often while the other aircraft are wanted: their labels
 /// cross the picture, and the app redraws them this often.
