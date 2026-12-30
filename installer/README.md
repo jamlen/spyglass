@@ -27,8 +27,9 @@ Close Spyglass, EuroScope and your sim first. The installer isn't signed, so
 Windows may say it protected your PC: choose **More info**, then **Run anyway**.
 Uninstall from Windows' Settings.
 
-The Stream Deck software keeps its plugins itself, so uninstall Spyglass's there
-too. A silent install doesn't open it: double-click `Spyglass.streamDeckPlugin`
+To replace or remove the Stream Deck plugin, the installer and uninstaller close
+the Stream Deck software and open it again. They leave the profile, as you may
+have changed it: delete it in that software. A silent install doesn't open it: double-click `Spyglass.streamDeckPlugin`
 in the Spyglass folder. A SOOMFON or Mirabox controller has
 [steps of its own](../streamdeck/README.md#soomfon-and-mirabox).
 

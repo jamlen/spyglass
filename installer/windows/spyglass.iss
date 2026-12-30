@@ -16,6 +16,7 @@
 #define PANEL_SUBDIR "spyglass-label"
 #define PANEL_HTML "html_ui\InGamePanels\SpyglassLabel"
 #define DECK_FILE "Spyglass.streamDeckPlugin"
+#define DECK_SUBDIR "Elgato\StreamDeck\Plugins\app.simspyglass.spyglass.sdPlugin"
 
 [Setup]
 AppId=Spyglass
@@ -62,7 +63,7 @@ WelcomeLabel2=This installs [name/ver], which points the Microsoft Flight Simula
 WizardSelectComponents=Choose parts
 SelectComponentsDesc=Which parts of Spyglass do you want?
 SelectComponentsLabel2=Tick the parts you want. Unticking one that is installed removes it.
-ConfirmUninstall=Remove %1 and all its parts? Your saved views and logs are kept. If you use a Stream Deck, uninstall the plugin in its own software.
+ConfirmUninstall=Remove %1 and all its parts? Your saved views and logs are kept. A Stream Deck profile is kept too: delete it in the Stream Deck software.
 
 [Types]
 Name: custom; Description: "Choose parts"; Flags: iscustom
@@ -190,7 +191,7 @@ begin
                                  'Close ' + ProgramName + ', then choose Retry.', mbError, MB_RETRYCANCEL, IDCANCEL) = IDRETRY;
 end;
 
-function IsMsfsRunning: Boolean;
+function IsRunning(const ExeName: String): Boolean;
 var
   Snapshot: THandle;
   Entry: TProcessEntry;
@@ -211,7 +212,7 @@ begin
       Name := Name + Entry.ExeFile[I];
       I := I + 1;
     end;
-    Result := CompareText(Name, 'FlightSimulator2024.exe') = 0;
+    Result := CompareText(Name, ExeName) = 0;
     Found := Process32Next(Snapshot, Entry);
   end;
   CloseHandle(Snapshot);
@@ -221,7 +222,7 @@ end;
 function WaitUntilMsfsCloses: Boolean;
 begin
   Result := True;
-  while Result and IsMsfsRunning do
+  while Result and IsRunning('FlightSimulator2024.exe') do
     Result := SuppressibleMsgBox('Microsoft Flight Simulator 2024 is running, so its label panel can''t be changed.' + #13#10#13#10 +
                                  'Close it, then choose Retry.', mbError, MB_RETRYCANCEL, IDCANCEL) = IDRETRY;
 end;
@@ -287,6 +288,62 @@ begin
   RemoveDir(Folder + '\{#XP_SUBDIR}');
 end;
 
+// Where Stream Deck's installer says it put the software.
+function DeckExe: String;
+var
+  Folder: String;
+begin
+  if not RegQueryStringValue(HKLM64, 'SOFTWARE\Elgato\StreamDeck\Setup', 'InstallLocation', Folder) and
+     not RegQueryStringValue(HKCU, 'SOFTWARE\Elgato Systems GmbH\StreamDeck (Setup)', 'installDir', Folder) then
+    Folder := ExpandConstant('{commonpf64}\Elgato\StreamDeck');
+  Result := AddBackslash(Folder) + 'StreamDeck.exe';
+end;
+
+// Asks Stream Deck to quit, as its tray menu does, and waits for it. False if it is still running.
+function CloseDeck: Boolean;
+var
+  Code, Tries: Integer;
+begin
+  if IsRunning('StreamDeck.exe') then
+  begin
+    Exec(DeckExe, '--quit', '', SW_SHOWNORMAL, ewNoWait, Code);
+    Tries := 0;
+    while (Tries < 30) and IsRunning('StreamDeck.exe') do
+    begin
+      Sleep(500);
+      Tries := Tries + 1;
+    end;
+  end;
+  Result := not IsRunning('StreamDeck.exe');
+end;
+
+// Stream Deck only lets go of a plugin's files once it is closed. The profile stays: the user may have changed it.
+procedure RemoveDeckPlugin(const Reopen: Boolean);
+var
+  Plugin: String;
+  WasRunning: Boolean;
+  Code, Tries: Integer;
+begin
+  Plugin := ExpandConstant('{userappdata}\{#DECK_SUBDIR}');
+  if not DirExists(Plugin) then
+    exit;
+  WasRunning := IsRunning('StreamDeck.exe');
+  if CloseDeck then
+  begin
+    // The plugin's own process can outlive Stream Deck by a moment.
+    Tries := 0;
+    while (Tries < 10) and not DelTree(Plugin, True, True, True) do
+    begin
+      Sleep(500);
+      Tries := Tries + 1;
+    end;
+  end;
+  if DirExists(Plugin) then
+    SuppressibleMsgBox('The Spyglass plugin couldn''t be removed from Stream Deck. Uninstall it in the Stream Deck software.', mbError, MB_OK, IDOK);
+  if Reopen and WasRunning and not IsRunning('StreamDeck.exe') then
+    Exec(DeckExe, '', '', SW_SHOWNORMAL, ewNoWait, Code);
+end;
+
 // A part unticked or moved since the last install is taken out: an old plugin can't talk to a new app.
 procedure RemoveOldParts;
 begin
@@ -306,6 +363,15 @@ begin
     RemovePanel(OldMsDir);
     RegDeleteValue(HKCU, AppKey, 'MsfsCommunityDir');
   end;
+  // Stream Deck won't replace a plugin with one of the same version, as a test build's is. A silent install
+  // doesn't add the new one, so it leaves the old.
+  if WizardIsComponentSelected('streamdeck') then
+  begin
+    if not WizardSilent then
+      RemoveDeckPlugin(False);
+  end
+  else if OldDeck = '1' then
+    RemoveDeckPlugin(True);
 end;
 
 // Removes a Spyglass put there by the NSIS installer used before this one. Returns what went wrong, if anything did.
@@ -609,7 +675,7 @@ begin
   if WizardIsComponentSelected('streamdeck') then
     Text := Text + #13#10#13#10 + 'When you choose Finish, Stream Deck opens to add the plugin and its profile.'
   else if OldDeck = '1' then
-    Text := Text + #13#10#13#10 + 'Uninstall the Spyglass plugin in the Stream Deck software too.';
+    Text := Text + #13#10#13#10 + 'The Spyglass profile is still in the Stream Deck software. Delete it there if you don''t want it.';
   WizardForm.FinishedLabel.Caption := Text;
   WizardForm.FinishedLabel.Height := WizardForm.FinishedPage.ClientHeight - WizardForm.FinishedLabel.Top;
 end;
@@ -651,7 +717,7 @@ begin
   if WizardIsComponentSelected('panel') then
     Result := Result + NewLine + NewLine + 'MSFS 2024 label panel:' + NewLine + Space + MsDir + '\{#PANEL_SUBDIR}';
   if WizardIsComponentSelected('streamdeck') then
-    Result := Result + NewLine + NewLine + 'Stream Deck plugin:' + NewLine + Space + 'Added by the Stream Deck software, which opens at the end';
+    Result := Result + NewLine + NewLine + 'Stream Deck plugin:' + NewLine + Space + 'Added by the Stream Deck software, which closes now and opens at the end';
 end;
 
 // Nothing is changed before all of it can be.
@@ -698,12 +764,17 @@ begin
   OldEsDir := Recorded('EuroScopeDir');
   OldXpDir := Recorded('XPlaneDir');
   OldMsDir := Recorded('MsfsCommunityDir');
+  OldDeck := Recorded('StreamDeck');
   Result := OldPartsAreFree;
 end;
 
 // The rest is in the uninstaller's own list.
 procedure CurUninstallStepChanged(CurUninstallStep: TUninstallStep);
 begin
-  if (CurUninstallStep = usUninstall) and (OldMsDir <> '') then
+  if CurUninstallStep <> usUninstall then
+    exit;
+  if OldMsDir <> '' then
     RemoveLogos(OldMsDir);
+  if OldDeck = '1' then
+    RemoveDeckPlugin(True);
 end;

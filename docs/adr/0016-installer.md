@@ -77,8 +77,10 @@ X-Plane 12 also runs on Mac and Linux.
    in the same folders.
 13. **Stream Deck's own software adds its plugin.** The Windows installer opens
    the plugin's file when the user chooses Finish. Copying the plugin into Stream
-   Deck's folder would skip its profiles. So removing the plugin is also done
-   there, and the installer says so.
+   Deck's folder may skip its profiles. To replace or remove the plugin, it asks
+   Stream Deck to quit (`StreamDeck.exe --quit`) and deletes the plugin's
+   folder, as PilotsDeck's installer does. It leaves the profile, which the user
+   may have changed.
 
 ## Alternatives rejected
 
