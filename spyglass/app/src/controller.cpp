@@ -5,6 +5,7 @@
 #include <cstdio>
 #include <nlohmann/json.hpp>
 #include <stdexcept>
+#include <tuple>
 #include <type_traits>
 
 #include "spyglass/label/names.h"
@@ -61,6 +62,18 @@ bool sameContent(const protocol::Intent& a, const protocol::Intent& b) {
            a.cutToTarget == b.cutToTarget && a.nudge.rightShare == b.nudge.rightShare &&
            a.nudge.upShare == b.nudge.upShare && a.target == b.target && a.others == b.others &&
            a.panDegPerSecond == b.panDegPerSecond && sameView(a.view, b.view);
+}
+
+bool sameFlight(const protocol::LabelFlight& a, const protocol::LabelFlight& b) {
+    const auto all = [](const protocol::LabelFlight& f) {
+        return std::tie(f.aircraftType, f.callsign, f.destination, f.operatorCode, f.origin, f.radioCallsign,
+                        f.wake);
+    };
+    return all(a) == all(b);
+}
+
+bool sameContent(const protocol::XplaneLabels& a, const protocol::XplaneLabels& b) {
+    return a.style == b.style && a.night == b.night && std::ranges::equal(a.flights, b.flights, sameFlight);
 }
 
 std::string modeName(console::AutoZoomMode mode) {
@@ -361,6 +374,21 @@ label::Flight flightOf(const sim::Neighbour& n, const vatsim::Plan* plan) {
         if (!plan->aircraftType.empty()) flight.aircraftType = plan->aircraftType;
     }
     return flight;
+}
+
+// `flight` for X-Plane's plugin. A plan is what a pilot typed: anything longer than its kind can be, as the
+// schema has it, is left out.
+protocol::LabelFlight toWire(const label::Flight& flight) {
+    const auto upTo = [](std::size_t most, std::string_view text) {
+        return std::string(text.size() <= most ? text : std::string_view{});
+    };
+    return {.aircraftType = upTo(8, flight.aircraftType),
+            .callsign = std::string(flight.callsign),
+            .destination = upTo(8, flight.destination),
+            .operatorCode = upTo(8, flight.operatorCode),
+            .origin = upTo(8, flight.origin),
+            .radioCallsign = upTo(64, flight.radioCallsign),
+            .wake = upTo(1, flight.wake)};
 }
 
 std::string positionText(const protocol::EsCommand& r) {
@@ -768,6 +796,7 @@ std::vector<std::string> Controller::received(const protocol::XplaneState& state
     // Only a report on the latest intent says whether the plugin knows of `others`.
     if (state.appliedSeq == intent_.seq)
         pluginListsOthers_ = state.others || !intent_.others || state.camera != protocol::CameraHold::HELD;
+    pluginDrawsLabels_ = state.drawsLabels.value_or(false);
     return received(Sim::XPlane, fromXplane(state), now);
 }
 
@@ -1122,6 +1151,33 @@ std::vector<label::RadarTag> Controller::radarTags(const PlanOf& plan) const {
         tags.push_back(label::radarTagFor(::spyglass::app::flightOf(*n, plan(n->callsign)), n->rangeM,
                                           n->altM, trends_.of(n->callsign), spotOf(*n), false));
     return tags;
+}
+
+std::optional<protocol::XplaneLabels> Controller::xplaneLabels(const PlanOf& plan, bool night,
+                                                               Clock::time_point now) {
+    if (!xplaneDrawsLabels()) {
+        labelsSent_.reset();
+        return std::nullopt;
+    }
+    protocol::XplaneLabels next{.flights = {},
+                                .night = night,
+                                .seq = labelsSent_ ? labelsSent_->seq + 1 : 0,
+                                .style = std::nullopt,
+                                .type = protocol::XplaneLabelsType::XPLANE_LABELS,
+                                .v = protocol::schema::kLinkVersion};
+    if (labelsWanted()) {
+        next.style = labelsRadar() ? protocol::XplaneLabelStyle::RADAR : protocol::XplaneLabelStyle::CARD;
+        if (const auto* t = labelled()) next.flights.push_back(toWire(flightOf(*t)));
+        for (const sim::Neighbour* n : othersLabelled())
+            next.flights.push_back(toWire(::spyglass::app::flightOf(*n, plan(n->callsign))));
+        // They come nearest first, which changes all the time.
+        std::ranges::sort(next.flights, {}, &protocol::LabelFlight::callsign);
+    }
+    if (labelsSent_ && sameContent(next, *labelsSent_) && now - labelsSentAt_ < kIntentResend)
+        return std::nullopt;
+    labelsSent_ = next;
+    labelsSentAt_ = now;
+    return next;
 }
 
 std::vector<std::string> Controller::reset() {

@@ -4,6 +4,8 @@
 //   std::string text = nlohmann::json(intent).dump();
 //   XplaneState xplaneState = nlohmann::json::parse(text);
 //   std::string text = nlohmann::json(xplaneState).dump();
+//   XplaneLabels xplaneLabels = nlohmann::json::parse(text);
+//   std::string text = nlohmann::json(xplaneLabels).dump();
 //   SavedViews savedViews = nlohmann::json::parse(text);
 //   std::string text = nlohmann::json(savedViews).dump();
 //   EsRequest esRequest = nlohmann::json::parse(text);
@@ -314,6 +316,11 @@ namespace protocol {
          */
         CameraHold camera;
         /**
+         * Whether the plugin can draw the labels in X-Plane's picture, and so takes xplaneLabels;
+         * absent, from an older plugin: it can't (ADR 0015 rule 15).
+         */
+        std::optional<bool> drawsLabels;
+        /**
          * Look and zoom key presses since the plugin started, while the camera was held; counts
          * only rise (ADR 0012).
          */
@@ -334,6 +341,66 @@ namespace protocol {
          * Where X-Plane's camera is now, held or not.
          */
         View view;
+    };
+
+    /**
+     * What a label says of an aircraft's flight, beyond what X-Plane knows. Empty where not
+     * known.
+     */
+    struct LabelFlight {
+        /**
+         * The ICAO type designator in its flight plan.
+         */
+        std::string aircraftType;
+        std::string callsign;
+        /**
+         * The ICAO code of the airport it flies to.
+         */
+        std::string destination;
+        /**
+         * The ICAO designator of the airline operating the flight, for when neither is known.
+         */
+        std::string operatorCode;
+        /**
+         * The ICAO code of the airport it left.
+         */
+        std::string origin;
+        /**
+         * What the pilot says on the radio, for an airline that isn't known.
+         */
+        std::string radioCallsign;
+        /**
+         * The wake turbulence category.
+         */
+        std::string wake;
+    };
+
+    enum class XplaneLabelStyle : int { CARD, RADAR };
+
+    enum class XplaneLabelsType : int { XPLANE_LABELS };
+
+    /**
+     * App to X-Plane plugin: the labels to draw while the camera is held (ADR 0015 rule 15).
+     * Only for a plugin whose xplaneState says it drawsLabels.
+     */
+    struct XplaneLabels {
+        /**
+         * The flights of the aircraft with a label. One that isn't here has a label with what
+         * X-Plane knows.
+         */
+        std::vector<LabelFlight> flights;
+        /**
+         * Whether they are dark.
+         */
+        bool night;
+        int64_t seq;
+        /**
+         * How they look; absent: no labels. Which aircraft have one is up to the intent's target
+         * and others.
+         */
+        std::optional<XplaneLabelStyle> style;
+        XplaneLabelsType type;
+        int64_t v;
     };
 
     struct NamedView {
@@ -726,6 +793,12 @@ namespace protocol {
     void from_json(const json & j, XplaneState & x);
     void to_json(json & j, const XplaneState & x);
 
+    void from_json(const json & j, LabelFlight & x);
+    void to_json(json & j, const LabelFlight & x);
+
+    void from_json(const json & j, XplaneLabels & x);
+    void to_json(json & j, const XplaneLabels & x);
+
     void from_json(const json & j, NamedView & x);
     void to_json(json & j, const NamedView & x);
 
@@ -785,6 +858,12 @@ namespace protocol {
 
     void from_json(const json & j, XplaneStateType & x);
     void to_json(json & j, const XplaneStateType & x);
+
+    void from_json(const json & j, XplaneLabelStyle & x);
+    void to_json(json & j, const XplaneLabelStyle & x);
+
+    void from_json(const json & j, XplaneLabelsType & x);
+    void to_json(json & j, const XplaneLabelsType & x);
 
     void from_json(const json & j, EsAutoZoom & x);
     void to_json(json & j, const EsAutoZoom & x);
@@ -980,6 +1059,7 @@ namespace protocol {
         x.acquireId = j.at("acquireId").get<int64_t>();
         x.appliedSeq = get_stack_optional<int64_t>(j, "appliedSeq");
         x.camera = j.at("camera").get<CameraHold>();
+        x.drawsLabels = get_stack_optional<bool>(j, "drawsLabels");
         x.keys = j.at("keys").get<Keys>();
         x.others = get_stack_optional<OthersReport>(j, "others");
         if (j.find("seq") != j.end() && !j.at("seq").is_number_integer()) throw std::runtime_error("Expected integer");
@@ -996,6 +1076,7 @@ namespace protocol {
         j["acquireId"] = x.acquireId;
         j["appliedSeq"] = x.appliedSeq;
         j["camera"] = x.camera;
+        j["drawsLabels"] = x.drawsLabels;
         j["keys"] = x.keys;
         j["others"] = x.others;
         j["seq"] = x.seq;
@@ -1003,6 +1084,51 @@ namespace protocol {
         j["type"] = x.type;
         j["v"] = x.v;
         j["view"] = x.view;
+    }
+
+    inline void from_json(const json & j, LabelFlight& x) {
+        if (!j.is_object()) throw std::runtime_error("Expected object");
+        x.aircraftType = j.at("aircraftType").get<std::string>();
+        x.callsign = j.at("callsign").get<std::string>();
+        x.destination = j.at("destination").get<std::string>();
+        x.operatorCode = j.at("operatorCode").get<std::string>();
+        x.origin = j.at("origin").get<std::string>();
+        x.radioCallsign = j.at("radioCallsign").get<std::string>();
+        x.wake = j.at("wake").get<std::string>();
+    }
+
+    inline void to_json(json & j, const LabelFlight & x) {
+        j = json::object();
+        j["aircraftType"] = x.aircraftType;
+        j["callsign"] = x.callsign;
+        j["destination"] = x.destination;
+        j["operatorCode"] = x.operatorCode;
+        j["origin"] = x.origin;
+        j["radioCallsign"] = x.radioCallsign;
+        j["wake"] = x.wake;
+    }
+
+    inline void from_json(const json & j, XplaneLabels& x) {
+        if (!j.is_object()) throw std::runtime_error("Expected object");
+        if (j.at("flights").size() > 41) throw std::runtime_error("Too many items");
+        x.flights = j.at("flights").get<std::vector<LabelFlight>>();
+        x.night = j.at("night").get<bool>();
+        if (j.find("seq") != j.end() && !j.at("seq").is_number_integer()) throw std::runtime_error("Expected integer");
+        x.seq = j.at("seq").get<int64_t>();
+        x.style = get_stack_optional<XplaneLabelStyle>(j, "style");
+        x.type = j.at("type").get<XplaneLabelsType>();
+        if (j.find("v") != j.end() && !j.at("v").is_number_integer()) throw std::runtime_error("Expected integer");
+        x.v = j.at("v").get<int64_t>();
+    }
+
+    inline void to_json(json & j, const XplaneLabels & x) {
+        j = json::object();
+        j["flights"] = x.flights;
+        j["night"] = x.night;
+        j["seq"] = x.seq;
+        j["style"] = x.style;
+        j["type"] = x.type;
+        j["v"] = x.v;
     }
 
     inline void from_json(const json & j, NamedView& x) {
@@ -1399,6 +1525,32 @@ namespace protocol {
         switch (x) {
             case XplaneStateType::XPLANE_STATE: j = "xplaneState"; break;
             default: throw std::runtime_error("Unexpected value in enumeration \"XplaneStateType\": " + std::to_string(static_cast<int>(x)));
+        }
+    }
+
+    inline void from_json(const json & j, XplaneLabelStyle & x) {
+        if (j == "card") x = XplaneLabelStyle::CARD;
+        else if (j == "radar") x = XplaneLabelStyle::RADAR;
+        else { throw std::runtime_error("Cannot deserialize to enumeration \"XplaneLabelStyle\""); }
+    }
+
+    inline void to_json(json & j, const XplaneLabelStyle & x) {
+        switch (x) {
+            case XplaneLabelStyle::CARD: j = "card"; break;
+            case XplaneLabelStyle::RADAR: j = "radar"; break;
+            default: throw std::runtime_error("Unexpected value in enumeration \"XplaneLabelStyle\": " + std::to_string(static_cast<int>(x)));
+        }
+    }
+
+    inline void from_json(const json & j, XplaneLabelsType & x) {
+        if (j == "xplaneLabels") x = XplaneLabelsType::XPLANE_LABELS;
+        else { throw std::runtime_error("Cannot deserialize to enumeration \"XplaneLabelsType\""); }
+    }
+
+    inline void to_json(json & j, const XplaneLabelsType & x) {
+        switch (x) {
+            case XplaneLabelsType::XPLANE_LABELS: j = "xplaneLabels"; break;
+            default: throw std::runtime_error("Unexpected value in enumeration \"XplaneLabelsType\": " + std::to_string(static_cast<int>(x)));
         }
     }
 
