@@ -290,12 +290,12 @@ int run() {
         for (const auto plugin : controller.euroScopes())
             if (const auto status = controller.esStatus(now, plugin))
                 euroScope.send(link::encode(*status), udp::Peer{plugin});
-        if (auto body = download.finished()) {
-            if (const auto* failure = std::get_if<vatsim::Failure>(&*body))
+        if (auto got = download.finished()) {
+            if (const auto* failure = std::get_if<vatsim::Failure>(&*got))
                 log->error("[VATSIM-GET] {}", failure->detail);
             else
-                log->info("[VATSIM-GOT] {} bytes", std::get<std::string>(*body).size());
-            plans.downloaded(std::move(*body), now);
+                log->info("[VATSIM-GOT] {} flight plans", std::get<vatsim::Plans>(*got).size());
+            plans.downloaded(std::move(*got), now);
         }
         if (const auto callsign = controller.planWanted()) {
             controller.planAnswered(*callsign, plans.answer(*callsign, now));
