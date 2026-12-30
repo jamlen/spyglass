@@ -260,7 +260,7 @@
         "null"
       ],
       "maxItems": 20,
-      "description": "The aircraft near the camera in any direction, when the intent asks for them and the camera is held: those that moved lately first, then the nearest (ADR 0022).",
+      "description": "The aircraft near the camera in any direction, when the intent asks for them and the camera is held, the nearest first (ADR 0022).",
       "items": {
         "type": "object",
         "title": "NearbyAircraft",

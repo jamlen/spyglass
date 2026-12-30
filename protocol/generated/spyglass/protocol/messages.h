@@ -352,7 +352,7 @@ namespace protocol {
         Keys keys;
         /**
          * The aircraft near the camera in any direction, when the intent asks for them and the
-         * camera is held: those that moved lately first, then the nearest (ADR 0022).
+         * camera is held, the nearest first (ADR 0022).
          */
         std::optional<std::vector<NearbyAircraft>> nearby;
         /**
@@ -855,8 +855,8 @@ namespace protocol {
          */
         bool moved;
         /**
-         * The aircraft near the held camera, in any direction: those that moved lately first, then
-         * the nearest. Empty unless asked for.
+         * The aircraft near the held camera, in any direction, the nearest first. Empty unless
+         * asked for.
          */
         std::vector<DeckAircraft> nearby;
         int64_t seq;

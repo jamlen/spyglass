@@ -53,7 +53,7 @@ TEST_CASE("aircraft behind the camera are near it too, the nearest first") {
     CHECK(a.names() == Names{"BAW2", "BAW1"});
 }
 
-TEST_CASE("an aircraft that moved lately comes before one parked nearer") {
+TEST_CASE("an aircraft that moves comes after one parked nearer") {
     Around a;
     a.list(1, "PARKED", north(200));
     a.list(2, "TAXIES", north(2000));
@@ -61,7 +61,7 @@ TEST_CASE("an aircraft that moved lately comes before one parked nearer") {
     a.n.at(a.now);
     a.list(1, "PARKED", north(200));
     a.list(2, "TAXIES", north(2020));
-    CHECK(a.names() == Names{"TAXIES", "PARKED"});
+    CHECK(a.names() == Names{"PARKED", "TAXIES"});
 }
 
 TEST_CASE("the user's own aircraft and those far away aren't near") {

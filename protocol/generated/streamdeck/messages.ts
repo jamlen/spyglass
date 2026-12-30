@@ -78,8 +78,8 @@ export interface DeckStatus {
      */
     moved: boolean;
     /**
-     * The aircraft near the held camera, in any direction: those that moved lately first, then
-     * the nearest. Empty unless asked for.
+     * The aircraft near the held camera, in any direction, the nearest first. Empty unless
+     * asked for.
      */
     nearby: DeckAircraft[];
     seq:    number;

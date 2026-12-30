@@ -46,8 +46,9 @@ model of Stream Deck.
    airport is the one whose saved views the camera is near, not the one last
    named in a command, which can be elsewhere.
 7. **Nearby aircraft are asked of the sim only while a key or dial shows
-   them**: within 10 NM in any direction, those that move or fly first, then the
-   nearest. An aircraft keeps its key while it is among the nearest, so that it
+   them**: within 10 NM in any direction, the nearest to the camera first
+   (jamlen, 30-Dec), parked or not. The user's own keys follow that order as it
+   changes. The page of them all keeps the order it opened in, so that a key
    can't move under a finger.
    Each says if it is on the ground, on approach or flying otherwise. In X-Plane
    its height comes from a probe of the terrain, as XPMP2, the library most

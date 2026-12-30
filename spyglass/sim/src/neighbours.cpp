@@ -176,15 +176,15 @@ std::vector<Neighbour> Neighbours::seen(const std::optional<std::string>& target
 }
 
 std::vector<Nearby> Neighbours::around() const {
-    std::vector<std::tuple<bool, double, const Aircraft*>> near;
+    std::vector<std::pair<double, const Aircraft*>> near;
     if (!wantAround_ || !camera_) return {};
     for (const auto& [id, a] : aircraft_)
-        if (!own(a) && a.rangeM <= kNearFlyingM) near.emplace_back(!active(a) && !a.flying, a.rangeM, &a);
+        if (!own(a) && a.rangeM <= kNearFlyingM) near.emplace_back(a.rangeM, &a);
     std::ranges::sort(near);
     std::vector<Nearby> out;
-    // Of two aircraft with the same callsign, the first has it, as in `seen`.
+    // Of two aircraft with the same callsign, the nearer has it, as in `seen`.
     std::set<std::string> named;
-    for (const auto& [parked, range, a] : near) {
+    for (const auto& [range, a] : near) {
         if (!named.insert(a->callsign).second) continue;
         out.push_back(
             {.callsign = a->callsign,

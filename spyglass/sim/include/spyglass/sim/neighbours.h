@@ -106,8 +106,8 @@ class Neighbours {
     /// while the camera moves to a new target.
     std::vector<sim::Neighbour> seen(const std::optional<std::string>& target) const;
 
-    /// Those within `kNearFlyingM` of the camera in any direction, `target` too but not the user's own: those
-    /// active or flying first, as a busy airport has many parked, and of these the nearest.
+    /// Those within `kNearFlyingM` of the camera in any direction, `target` too but not the user's own, the
+    /// nearest first.
     std::vector<sim::Nearby> around() const;
 
     /// Forget them, but keep looking: object ids belong to one MSFS connection.

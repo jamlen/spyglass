@@ -659,7 +659,7 @@ inline constexpr const char* deckStatus = R"schema({
     "nearby": {
       "type": "array",
       "maxItems": 60,
-      "description": "The aircraft near the held camera, in any direction: those that moved lately first, then the nearest. Empty unless asked for.",
+      "description": "The aircraft near the held camera, in any direction, the nearest first. Empty unless asked for.",
       "items": {
         "type": "object",
         "title": "DeckAircraft",
@@ -1818,7 +1818,7 @@ inline constexpr const char* xplaneState = R"schema({
         "null"
       ],
       "maxItems": 20,
-      "description": "The aircraft near the camera in any direction, when the intent asks for them and the camera is held: those that moved lately first, then the nearest (ADR 0022).",
+      "description": "The aircraft near the camera in any direction, when the intent asks for them and the camera is held, the nearest first (ADR 0022).",
       "items": {
         "type": "object",
         "title": "NearbyAircraft",

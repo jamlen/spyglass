@@ -181,7 +181,7 @@
     "nearby": {
       "type": "array",
       "maxItems": 60,
-      "description": "The aircraft near the held camera, in any direction: those that moved lately first, then the nearest. Empty unless asked for.",
+      "description": "The aircraft near the held camera, in any direction, the nearest first. Empty unless asked for.",
       "items": {
         "type": "object",
         "title": "DeckAircraft",

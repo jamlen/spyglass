@@ -51,6 +51,8 @@ The knobs and the screen beside the keys aren't used.
 - **Save view** saves under the next free name, such as `view-7`. To
   remove one, type `position delete EGLL view-7` in Spyglass.
 - **Look** and **Zoom** keep going while you hold them.
+- **Nearby aircraft** go by distance from the camera, the nearest first. The order
+  changes as they move, but not while **All nearby** is open.
 - **Saved view** and **Nearby aircraft** can be added several times: each shows the
   next one, and the last opens the rest.
 

@@ -4,7 +4,7 @@ import type { DeckAircraft, DeckStatus, DeckView } from '../../protocol/generate
 import type { DialId, KeyId } from './actions';
 import * as art from './art';
 import type { Ask } from './connection';
-import { keep } from './slots';
+import { byDistance, keep } from './slots';
 
 const { AMBER, GREEN, MIST, SKY, WHITE } = art;
 
@@ -41,8 +41,6 @@ export interface Outcome {
 
 /** The fewest keys that can show a page: Back, one more, an item and More. */
 const LEAST_KEYS = 4;
-/** An aircraft keeps its key until this many others are nearer than the last one shown. */
-const SLACK = 3;
 
 const cycle = <T>(values: readonly T[], now: T): T => values[(values.indexOf(now) + 1) % values.length]!;
 const step = (n: number, by: number, count: number): number => (((n + by) % count) + count) % count;
@@ -97,8 +95,8 @@ export class Deck {
   private page: Page = 'main';
   private airport: string | undefined;
   private part = 0;
-  // The callsigns on the main page's aircraft keys, and on the page of them, in the keys' order.
-  private near: (string | null)[] = [];
+  // Those near the camera, the nearest first, and those on the page of them, in the keys' order.
+  private near: string[] = [];
   private listed: (string | null)[] = [];
   private pickedAircraft: string | null = null;
   private pickedView: { icao: string; name: string } | null = null;
@@ -183,8 +181,8 @@ export class Deck {
   private nearFaces(status: DeckStatus | null, room: number): Face[] {
     const all = status?.nearby ?? [];
     const shown = all.length > room ? room - 1 : room;
-    this.near = keep(this.near, all.map((a) => a.callsign), Math.max(shown, 0), SLACK);
-    const faces = this.near.map((callsign) => aircraftFace(all, callsign, status));
+    this.near = byDistance(this.near, all);
+    const faces = this.near.slice(0, Math.max(shown, 0)).map((callsign) => aircraftFace(all, callsign, status));
     while (faces.length < room) faces.push(empty());
     if (all.length > room && room > 0) faces[room - 1] = countFace('All nearby', `${all.length} aircraft`, 'nearby');
     return faces;
@@ -206,7 +204,7 @@ export class Deck {
       if (items.length === 0) items = [noteFace('No views', 'saved yet')];
     } else {
       second = this.keyFace('stop', status);
-      this.listed = keep(this.listed, status.nearby.map((a) => a.callsign));
+      this.listed = keep(this.listed, byDistance([], status.nearby));
       items = this.listed.map((callsign) => aircraftFace(status.nearby, callsign, status));
       if (status.nearby.length === 0) items = [status.camera === 'held' ? noteFace('No aircraft', 'nearby') : noteFace('Take the', 'camera first')];
     }

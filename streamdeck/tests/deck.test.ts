@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { Deck, freeName, spoken } from '../src/deck';
 import { layouts } from '../src/layouts';
-import { keep } from '../src/slots';
+import { byDistance, keep } from '../src/slots';
 import { keysOf, status } from './status';
 
 const layout = (file: string) => keysOf(layouts.find((l) => l.file === file)!.keys);
@@ -138,12 +138,24 @@ test("the Views key opens this airport's folder, and Next view stays there", () 
   assert.deepEqual(deck.once('next-view', { ...s, airport: null }), { refused: true });
 });
 
-test('an aircraft keeps its key as others come nearer', () => {
+test('the aircraft keys go by distance from the camera, and follow it as it changes', () => {
   const deck = new Deck();
   deck.draw(XL, status());
   const s = status();
-  s.nearby.unshift(s.nearby.splice(5, 1)[0]!);
-  assert.deepEqual(deck.draw(XL, s).get('4,2')!.act, { command: 'track BAW31A' });
+  const last = s.nearby.at(-1)!;
+  last.distanceNm = 0;
+  assert.deepEqual(deck.draw(XL, s).get('4,2')!.act, { command: `track ${last.callsign}` });
+});
+
+test('on the page of all aircraft, each keeps its key while it is open', () => {
+  const deck = new Deck();
+  const s = status();
+  deck.draw(XL, s);
+  const id = XL.find((k) => (deck.face(k.id)?.act as { page?: string } | null)?.page === 'nearby')!.id;
+  deck.press(id, false, 32);
+  const first = deck.draw(XL, s).get('2,0')!.act;
+  s.nearby.at(-1)!.distanceNm = 0;
+  assert.deepEqual(deck.draw(XL, s).get('2,0')!.act, first);
 });
 
 test("an aircraft's key and Following say if it is on the ground or on approach", () => {
@@ -202,9 +214,14 @@ test('Save view takes the first free name at that airport', () => {
   assert.equal(freeName(status().views, 'EGKK'), 'view-1');
 });
 
-test('keys keep who they had, and the nearest take those left over', () => {
-  assert.deepEqual(keep(['A', 'B'], ['C', 'B', 'A'], 2, 1), ['A', 'B']);
-  assert.deepEqual(keep(['A', 'B'], ['C', 'D', 'B', 'A'], 2, 1), ['C', 'B']);
+test('those as far away as each other keep their order', () => {
+  const all = [{ callsign: 'A', distanceNm: 1 }, { callsign: 'B', distanceNm: 1 }, { callsign: 'C', distanceNm: 0.9 }];
+  assert.deepEqual(byDistance([], all), ['C', 'A', 'B']);
+  assert.deepEqual(byDistance(['B', 'A'], all), ['C', 'B', 'A']);
+});
+
+test('keys keep who they had, and others take those left over', () => {
+  assert.deepEqual(keep(['A', 'B'], ['C', 'B', 'A']), ['A', 'B', 'C']);
   assert.deepEqual(keep([], ['A', 'B', 'C']), ['A', 'B', 'C']);
   assert.deepEqual(keep(['A', 'B'], ['B']), [null, 'B']);
 });
