@@ -3,6 +3,7 @@
 ;   app\           the app                       licences\       the licences of the libraries in it
 ;   euroscope\     the EuroScope plugin          xplane\         the X-Plane plugin
 ;   panel\         the MSFS label panel's package
+;   streamdeck\    the Stream Deck plugin, with its profiles
 ;   spyglass.ico, wizard.png, wizard-side.png    from ../../icon
 ;
 ; Per user, so it never asks for administrator rights. HKCU\Software\Spyglass records the folder of
@@ -14,6 +15,7 @@
 #define XP_SUBDIR "Resources\plugins\Spyglass"
 #define PANEL_SUBDIR "spyglass-label"
 #define PANEL_HTML "html_ui\InGamePanels\SpyglassLabel"
+#define DECK_FILE "Spyglass.streamDeckPlugin"
 
 [Setup]
 AppId=Spyglass
@@ -60,7 +62,7 @@ WelcomeLabel2=This installs [name/ver], which points the Microsoft Flight Simula
 WizardSelectComponents=Choose parts
 SelectComponentsDesc=Which parts of Spyglass do you want?
 SelectComponentsLabel2=Tick the parts you want. Unticking one that is installed removes it.
-ConfirmUninstall=Remove %1 and all its parts? Your saved views and logs are kept.
+ConfirmUninstall=Remove %1 and all its parts? Your saved views and logs are kept. If you use a Stream Deck, uninstall the plugin in its own software.
 
 [Types]
 Name: custom; Description: "Choose parts"; Flags: iscustom
@@ -71,6 +73,7 @@ Name: startup; Description: "Start with Windows, minimised"
 Name: euroscope; Description: "EuroScope plugin: Ctrl+click an aircraft to follow it"
 Name: xplane; Description: "X-Plane 12 plugin: lets Spyglass move its camera"
 Name: panel; Description: "MSFS 2024 label panel: draws labels in the sim's picture"
+Name: streamdeck; Description: "Stream Deck plugin and profile: control Spyglass from its keys"
 
 ; ignoreversion: a test build has the same version as the last one, and must still replace it.
 [Files]
@@ -79,9 +82,11 @@ Source: "licences\*"; DestDir: "{app}\licences"; Flags: ignoreversion
 Source: "euroscope\{#ES_FILE}"; DestDir: "{code:EuroScopeDir}"; Components: euroscope; Flags: ignoreversion
 Source: "xplane\Spyglass.xpl"; DestDir: "{code:XPlaneDir}\{#XP_SUBDIR}\win_x64"; Components: xplane; Flags: ignoreversion
 Source: "panel\*"; DestDir: "{code:CommunityDir}\{#PANEL_SUBDIR}"; Components: panel; Flags: ignoreversion recursesubdirs
+Source: "streamdeck\{#DECK_FILE}"; DestDir: "{app}"; Components: streamdeck; Flags: ignoreversion
 
 [InstallDelete]
 Type: files; Name: "{userstartup}\Spyglass.lnk"
+Type: files; Name: "{app}\{#DECK_FILE}"
 
 [Icons]
 Name: "{userprograms}\Spyglass"; Filename: "{app}\spyglass.exe"
@@ -92,6 +97,7 @@ Root: HKCU; Subkey: "{#APP_KEY}"; ValueType: string; ValueName: "AppDir"; ValueD
 Root: HKCU; Subkey: "{#APP_KEY}"; ValueType: string; ValueName: "EuroScopeDir"; ValueData: "{code:EuroScopeDir}"; Components: euroscope
 Root: HKCU; Subkey: "{#APP_KEY}"; ValueType: string; ValueName: "XPlaneDir"; ValueData: "{code:XPlaneDir}"; Components: xplane
 Root: HKCU; Subkey: "{#APP_KEY}"; ValueType: string; ValueName: "MsfsCommunityDir"; ValueData: "{code:CommunityDir}"; Components: panel
+Root: HKCU; Subkey: "{#APP_KEY}"; ValueType: string; ValueName: "StreamDeck"; ValueData: "{code:DeckChoice}"
 
 [Code]
 const
@@ -121,6 +127,7 @@ function CloseHandle(Handle: THandle): BOOL;
 var
   EsDir, XpDir, MsDir: String;          // where the plugins and the label panel go
   OldEsDir, OldXpDir, OldMsDir: String; // where the last install put them, or empty
+  OldDeck: String;                      // '1' if the last install had the Stream Deck plugin, '0' if it was left out, or empty
   FoldersPage: TWizardPage;
   EsLabel, XpLabel, MsLabel: TNewStaticText;
   EsEdit, MsEdit: TNewEdit;
@@ -140,6 +147,14 @@ end;
 function CommunityDir(Param: String): String;
 begin
   Result := MsDir;
+end;
+
+function DeckChoice(Param: String): String;
+begin
+  if WizardIsComponentSelected('streamdeck') then
+    Result := '1'
+  else
+    Result := '0';
 end;
 
 function Recorded(const Name: String): String;
@@ -372,6 +387,8 @@ begin
   OldXpDir := Recorded('XPlaneDir');
   OldMsDir := Recorded('MsfsCommunityDir');
 
+  OldDeck := Recorded('StreamDeck');
+
   EsDir := OldEsDir;
   if EsDir = '' then
     EsDir := ExpandConstant('{userappdata}\EuroScope\PlugIn');
@@ -412,6 +429,8 @@ begin
   Tick('euroscope', (OldEsDir <> '') or (First and DirExists(ExpandConstant('{userappdata}\EuroScope'))));
   Tick('xplane', (XpDir <> '') and (First or (OldXpDir <> '')));
   Tick('panel', (MsDir <> '') and (First or (OldMsDir <> '')));
+  // Also on an update from a Spyglass that had no such part to choose.
+  Tick('streamdeck', (OldDeck <> '0') and RegKeyExists(HKCR, '.streamDeckPlugin'));
 end;
 
 // The page that asks for the folders.
@@ -587,6 +606,10 @@ begin
   if WizardIsComponentSelected('panel') then
     Text := Text + #13#10#13#10 + 'In MSFS, the label panel opens by itself once you type "labels on" in Spyglass. If it doesn''t, open ' +
             '"Spyglass label" from the toolbar.';
+  if WizardIsComponentSelected('streamdeck') then
+    Text := Text + #13#10#13#10 + 'When you choose Finish, Stream Deck opens to add the plugin and its profile.'
+  else if OldDeck = '1' then
+    Text := Text + #13#10#13#10 + 'Uninstall the Spyglass plugin in the Stream Deck software too.';
   WizardForm.FinishedLabel.Caption := Text;
   WizardForm.FinishedLabel.Height := WizardForm.FinishedPage.ClientHeight - WizardForm.FinishedLabel.Top;
 end;
@@ -627,6 +650,8 @@ begin
     Result := Result + NewLine + NewLine + 'X-Plane 12 plugin:' + NewLine + Space + XpDir + '\{#XP_SUBDIR}';
   if WizardIsComponentSelected('panel') then
     Result := Result + NewLine + NewLine + 'MSFS 2024 label panel:' + NewLine + Space + MsDir + '\{#PANEL_SUBDIR}';
+  if WizardIsComponentSelected('streamdeck') then
+    Result := Result + NewLine + NewLine + 'Stream Deck plugin:' + NewLine + Space + 'Added by the Stream Deck software, which opens at the end';
 end;
 
 // Nothing is changed before all of it can be.
@@ -648,12 +673,24 @@ begin
               'then run this again.';
 end;
 
+// Stream Deck's own software has to add a plugin: it asks the user, then adds the profile for their model.
+procedure OpenDeckPlugin;
+var
+  Code: Integer;
+begin
+  if not ShellExec('open', ExpandConstant('{app}\{#DECK_FILE}'), '', '', SW_SHOWNORMAL, ewNoWait, Code) then
+    SuppressibleMsgBox('Stream Deck''s software didn''t open. Install Stream Deck 7.1 or later, then double-click this file:' + #13#10 +
+                       ExpandConstant('{app}\{#DECK_FILE}'), mbError, MB_OK, IDOK);
+end;
+
 procedure CurStepChanged(CurStep: TSetupStep);
 begin
   if CurStep = ssInstall then
     RemoveOldParts
   else if (CurStep = ssPostInstall) and WizardIsComponentSelected('panel') then
-    AddLogos;
+    AddLogos
+  else if (CurStep = ssDone) and WizardIsComponentSelected('streamdeck') and not WizardSilent then
+    OpenDeckPlugin;
 end;
 
 function InitializeUninstall: Boolean;

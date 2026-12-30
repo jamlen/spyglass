@@ -74,6 +74,7 @@ panel() {
 # folder is made, to compile on a PC.
 windows() {
   local x64 x86 version date name files
+  need npm "the Stream Deck plugin is built with Node"
   x64=$(folder "$1")
   x86=$(folder "$2")
   version=$(version_of "$x64")
@@ -84,10 +85,12 @@ windows() {
   name=Spyglass-$version-windows
   files=$work/$name-files
   date=$(filetime)
-  mkdir -p "$files"/{app,euroscope,xplane}
+  mkdir -p "$files"/{app,euroscope,xplane,streamdeck}
   cp "$x64/app/spyglass.exe" "$x64/app/spyglass-msfs.dll" "$files/app/"
   cp "$x86/euroscope/plugin/Spyglass.dll" "$files/euroscope/"
   cp "$x64/xplane/plugin/Spyglass.xpl" "$files/xplane/"
+  (cd "$repo/streamdeck" && npm ci --no-audit --no-fund >/dev/null && npm run --silent build)
+  cp "$repo/streamdeck/dist/Spyglass-$version.streamDeckPlugin" "$files/streamdeck/Spyglass.streamDeckPlugin"
   licences "$files/licences"
   cp "$spyglass/msfs/client/README.md" "$files/licences/spyglass-msfs.txt"
   cp "$spyglass/msfs/client/LICENSE.LGPL-3.0.txt" "$files/licences/spyglass-msfs-LGPL-3.0.txt"
