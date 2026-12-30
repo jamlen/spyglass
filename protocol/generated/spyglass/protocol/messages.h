@@ -4,6 +4,8 @@
 //   std::string text = nlohmann::json(intent).dump();
 //   XplaneState xplaneState = nlohmann::json::parse(text);
 //   std::string text = nlohmann::json(xplaneState).dump();
+//   XplaneLabels xplaneLabels = nlohmann::json::parse(text);
+//   std::string text = nlohmann::json(xplaneLabels).dump();
 //   SavedViews savedViews = nlohmann::json::parse(text);
 //   std::string text = nlohmann::json(savedViews).dump();
 //   EsRequest esRequest = nlohmann::json::parse(text);
@@ -31,6 +33,8 @@
 
 #include <optional>
 #include <nlohmann/json.hpp>
+
+#include <unordered_map>
 
 #ifndef NLOHMANN_OPT_HELPER
 #define NLOHMANN_OPT_HELPER
@@ -312,6 +316,10 @@ namespace protocol {
         std::optional<double> altM;
         std::string callsign;
         /**
+         * Where it is in its flight, as in `nearby`, at any distance. Absent or null if not known.
+         */
+        std::optional<AircraftPhase> phase;
+        /**
          * To the aircraft, or where it was last found; absent if never found.
          */
         std::optional<double> rangeM;
@@ -354,6 +362,11 @@ namespace protocol {
          */
         CameraHold camera;
         /**
+         * Whether the plugin can draw the labels in X-Plane's picture, and so takes xplaneLabels;
+         * absent, from an older plugin: it can't (ADR 0015 rule 15).
+         */
+        std::optional<bool> drawsLabels;
+        /**
          * Look and zoom key presses since the plugin started, while the camera was held; counts
          * only rise (ADR 0012).
          */
@@ -381,6 +394,66 @@ namespace protocol {
         View view;
     };
 
+    /**
+     * What a label says of an aircraft's flight, beyond what X-Plane knows. Empty where not
+     * known.
+     */
+    struct LabelFlight {
+        /**
+         * The ICAO type designator in its flight plan.
+         */
+        std::string aircraftType;
+        std::string callsign;
+        /**
+         * The ICAO code of the airport it flies to.
+         */
+        std::string destination;
+        /**
+         * The ICAO designator of the airline operating the flight, for when neither is known.
+         */
+        std::string operatorCode;
+        /**
+         * The ICAO code of the airport it left.
+         */
+        std::string origin;
+        /**
+         * What the pilot says on the radio, for an airline that isn't known.
+         */
+        std::string radioCallsign;
+        /**
+         * The wake turbulence category.
+         */
+        std::string wake;
+    };
+
+    enum class LabelStyle : int { CARD, RADAR };
+
+    enum class XplaneLabelsType : int { XPLANE_LABELS };
+
+    /**
+     * App to X-Plane plugin: the labels to draw while the camera is held (ADR 0015 rule 15).
+     * Only for a plugin whose xplaneState says it drawsLabels.
+     */
+    struct XplaneLabels {
+        /**
+         * The flights of the aircraft with a label. One that isn't here has a label with what
+         * X-Plane knows.
+         */
+        std::vector<LabelFlight> flights;
+        /**
+         * Whether they are dark.
+         */
+        bool night;
+        int64_t seq;
+        /**
+         * How they look; absent: no labels. Which aircraft have one is up to the intent's target
+         * and others.
+         */
+        std::optional<LabelStyle> style;
+        XplaneLabelsType type;
+        int64_t v;
+    };
+
     struct NamedView {
         std::string name;
         View view;
@@ -399,8 +472,8 @@ namespace protocol {
     };
 
     /**
-     * What the app keeps between runs: named camera views by airport (issue #44), and how the
-     * camera goes to a new target.
+     * What the app keeps between runs: named camera views by airport (issue #44), how the
+     * camera goes to a new target, and how far away it follows one.
      */
     struct SavedViews {
         std::vector<AirportViews> airports;
@@ -412,6 +485,11 @@ namespace protocol {
          * The fastest it swings there, in degrees a second; absent: the usual speed.
          */
         std::optional<double> panDegPerSecond;
+        /**
+         * How far away a target can be and still be followed, in nautical miles; absent: the usual
+         * 5.
+         */
+        std::optional<double> rangeNm;
     };
 
     struct EsFlight {
@@ -442,7 +520,7 @@ namespace protocol {
      */
     enum class EsAutoZoom : int { OFF, ON, SPOTTER };
 
-    enum class EsRequestKind : int { ACQUIRE, RELEASE, NONE, TRACK, AUTOZOOM, CINEMATIC, POSITION, POSITION_SAVE, POSITION_LOAD, POSITION_LIST, POSITION_DEFAULT, POSITION_DELETE, LABEL, RESET, STATUS };
+    enum class EsRequestKind : int { ACQUIRE, RELEASE, NONE, TRACK, RANGE, AUTOZOOM, CINEMATIC, POSITION, POSITION_SAVE, POSITION_LOAD, POSITION_LIST, POSITION_DEFAULT, POSITION_DELETE, LABEL, RESET, STATUS };
 
     enum class EsLabel : int { OFF, ON, ACTIVE, ALL, AUTO, DAY, NIGHT, CARD, RADAR };
 
@@ -490,6 +568,11 @@ namespace protocol {
          * cinematic, and only for cinematic; null leaves it as it is.
          */
         std::optional<double> panDegPerSecond;
+        /**
+         * How far away an aircraft can be and still be followed, in nautical miles: given for
+         * range, and only for range.
+         */
+        std::optional<double> rangeNm;
         /**
          * A saved view's name: given for positionSave, positionLoad, positionDefault and
          * positionDelete, may be for acquire, and is null for any other kind.
@@ -797,11 +880,13 @@ namespace protocol {
          * Whether the camera is on it now.
          */
         bool found;
+        /**
+         * Where it is in its flight, as in `nearby`, at any distance. Absent or null if not known.
+         */
+        std::optional<AircraftPhase> phase;
     };
 
     enum class DeckLabelLook : int { AUTO, DAY, NIGHT };
-
-    enum class DeckLabelStyle : int { CARD, RADAR };
 
     struct DeckAircraft {
         /**
@@ -859,7 +944,7 @@ namespace protocol {
         std::optional<DeckFollowing> following;
         BrowserLabel label;
         DeckLabelLook labelLook;
-        DeckLabelStyle labelStyle;
+        LabelStyle labelStyle;
         /**
          * Whether the look keys moved the aircraft off the centre.
          */
@@ -966,6 +1051,10 @@ namespace protocol {
          * Where it flies from, an ICAO code, or null if not known.
          */
         std::optional<std::string> origin;
+        /**
+         * Where it is in its flight, as in `nearby`, at any distance. Absent or null if not known.
+         */
+        std::optional<AircraftPhase> phase;
     };
 
     struct UiAircraft {
@@ -1047,7 +1136,7 @@ namespace protocol {
          * Why only the followed aircraft has a label though more were asked for, or null.
          */
         std::optional<std::string> labelNote;
-        DeckLabelStyle labelStyle;
+        LabelStyle labelStyle;
         /**
          * Whether the look keys moved the aircraft off the centre.
          */
@@ -1060,6 +1149,10 @@ namespace protocol {
          * The fastest it swings there.
          */
         double panDegPerSecond;
+        /**
+         * How far from the camera an aircraft can be followed.
+         */
+        double rangeNm;
         int64_t seq;
         /**
          * The sim connected, or null.
@@ -1130,6 +1223,12 @@ namespace protocol {
 
     void from_json(const json & j, XplaneState & x);
     void to_json(json & j, const XplaneState & x);
+
+    void from_json(const json & j, LabelFlight & x);
+    void to_json(json & j, const LabelFlight & x);
+
+    void from_json(const json & j, XplaneLabels & x);
+    void to_json(json & j, const XplaneLabels & x);
 
     void from_json(const json & j, NamedView & x);
     void to_json(json & j, const NamedView & x);
@@ -1242,6 +1341,12 @@ namespace protocol {
     void from_json(const json & j, XplaneStateType & x);
     void to_json(json & j, const XplaneStateType & x);
 
+    void from_json(const json & j, LabelStyle & x);
+    void to_json(json & j, const LabelStyle & x);
+
+    void from_json(const json & j, XplaneLabelsType & x);
+    void to_json(json & j, const XplaneLabelsType & x);
+
     void from_json(const json & j, EsAutoZoom & x);
     void to_json(json & j, const EsAutoZoom & x);
 
@@ -1280,9 +1385,6 @@ namespace protocol {
 
     void from_json(const json & j, DeckLabelLook & x);
     void to_json(json & j, const DeckLabelLook & x);
-
-    void from_json(const json & j, DeckLabelStyle & x);
-    void to_json(json & j, const DeckLabelStyle & x);
 
     void from_json(const json & j, DeckStatusType & x);
     void to_json(json & j, const DeckStatusType & x);
@@ -1453,6 +1555,7 @@ namespace protocol {
         x.aircraftType = get_stack_optional<std::string>(j, "aircraftType");
         x.altM = get_stack_optional<double>(j, "altM");
         x.callsign = j.at("callsign").get<std::string>();
+        x.phase = get_stack_optional<AircraftPhase>(j, "phase");
         x.rangeM = get_stack_optional<double>(j, "rangeM");
         x.rightShare = get_stack_optional<double>(j, "rightShare");
         x.spanM = get_stack_optional<double>(j, "spanM");
@@ -1466,6 +1569,7 @@ namespace protocol {
         j["aircraftType"] = x.aircraftType;
         j["altM"] = x.altM;
         j["callsign"] = x.callsign;
+        j["phase"] = x.phase;
         j["rangeM"] = x.rangeM;
         j["rightShare"] = x.rightShare;
         j["spanM"] = x.spanM;
@@ -1480,6 +1584,7 @@ namespace protocol {
         x.acquireId = j.at("acquireId").get<int64_t>();
         x.appliedSeq = get_stack_optional<int64_t>(j, "appliedSeq");
         x.camera = j.at("camera").get<CameraHold>();
+        x.drawsLabels = get_stack_optional<bool>(j, "drawsLabels");
         x.keys = j.at("keys").get<Keys>();
         x.nearby = get_stack_optional<std::vector<NearbyAircraft>>(j, "nearby");
         x.others = get_stack_optional<OthersReport>(j, "others");
@@ -1497,6 +1602,7 @@ namespace protocol {
         j["acquireId"] = x.acquireId;
         j["appliedSeq"] = x.appliedSeq;
         j["camera"] = x.camera;
+        j["drawsLabels"] = x.drawsLabels;
         j["keys"] = x.keys;
         j["nearby"] = x.nearby;
         j["others"] = x.others;
@@ -1505,6 +1611,51 @@ namespace protocol {
         j["type"] = x.type;
         j["v"] = x.v;
         j["view"] = x.view;
+    }
+
+    inline void from_json(const json & j, LabelFlight& x) {
+        if (!j.is_object()) throw std::runtime_error("Expected object");
+        x.aircraftType = j.at("aircraftType").get<std::string>();
+        x.callsign = j.at("callsign").get<std::string>();
+        x.destination = j.at("destination").get<std::string>();
+        x.operatorCode = j.at("operatorCode").get<std::string>();
+        x.origin = j.at("origin").get<std::string>();
+        x.radioCallsign = j.at("radioCallsign").get<std::string>();
+        x.wake = j.at("wake").get<std::string>();
+    }
+
+    inline void to_json(json & j, const LabelFlight & x) {
+        j = json::object();
+        j["aircraftType"] = x.aircraftType;
+        j["callsign"] = x.callsign;
+        j["destination"] = x.destination;
+        j["operatorCode"] = x.operatorCode;
+        j["origin"] = x.origin;
+        j["radioCallsign"] = x.radioCallsign;
+        j["wake"] = x.wake;
+    }
+
+    inline void from_json(const json & j, XplaneLabels& x) {
+        if (!j.is_object()) throw std::runtime_error("Expected object");
+        if (j.at("flights").size() > 41) throw std::runtime_error("Too many items");
+        x.flights = j.at("flights").get<std::vector<LabelFlight>>();
+        x.night = j.at("night").get<bool>();
+        if (j.find("seq") != j.end() && !j.at("seq").is_number_integer()) throw std::runtime_error("Expected integer");
+        x.seq = j.at("seq").get<int64_t>();
+        x.style = get_stack_optional<LabelStyle>(j, "style");
+        x.type = j.at("type").get<XplaneLabelsType>();
+        if (j.find("v") != j.end() && !j.at("v").is_number_integer()) throw std::runtime_error("Expected integer");
+        x.v = j.at("v").get<int64_t>();
+    }
+
+    inline void to_json(json & j, const XplaneLabels & x) {
+        j = json::object();
+        j["flights"] = x.flights;
+        j["night"] = x.night;
+        j["seq"] = x.seq;
+        j["style"] = x.style;
+        j["type"] = x.type;
+        j["v"] = x.v;
     }
 
     inline void from_json(const json & j, NamedView& x) {
@@ -1541,6 +1692,7 @@ namespace protocol {
         x.airports = j.at("airports").get<std::vector<AirportViews>>();
         x.cinematic = get_stack_optional<bool>(j, "cinematic");
         x.panDegPerSecond = get_stack_optional<double>(j, "panDegPerSecond");
+        x.rangeNm = get_stack_optional<double>(j, "rangeNm");
     }
 
     inline void to_json(json & j, const SavedViews & x) {
@@ -1548,6 +1700,7 @@ namespace protocol {
         j["airports"] = x.airports;
         j["cinematic"] = x.cinematic;
         j["panDegPerSecond"] = x.panDegPerSecond;
+        j["rangeNm"] = x.rangeNm;
     }
 
     inline void from_json(const json & j, EsFlight& x) {
@@ -1580,6 +1733,7 @@ namespace protocol {
         x.latDeg = get_stack_optional<double>(j, "latDeg");
         x.lonDeg = get_stack_optional<double>(j, "lonDeg");
         x.panDegPerSecond = get_stack_optional<double>(j, "panDegPerSecond");
+        x.rangeNm = get_stack_optional<double>(j, "rangeNm");
         x.view = get_stack_optional<std::string>(j, "view");
     }
 
@@ -1595,6 +1749,7 @@ namespace protocol {
         j["latDeg"] = x.latDeg;
         j["lonDeg"] = x.lonDeg;
         j["panDegPerSecond"] = x.panDegPerSecond;
+        j["rangeNm"] = x.rangeNm;
         j["view"] = x.view;
     }
 
@@ -1883,6 +2038,7 @@ namespace protocol {
         j.at("distanceNm");
         x.distanceNm = get_stack_optional<double>(j, "distanceNm");
         x.found = j.at("found").get<bool>();
+        x.phase = get_stack_optional<AircraftPhase>(j, "phase");
     }
 
     inline void to_json(json & j, const DeckFollowing & x) {
@@ -1891,6 +2047,7 @@ namespace protocol {
         j["callsign"] = x.callsign;
         j["distanceNm"] = x.distanceNm;
         j["found"] = x.found;
+        j["phase"] = x.phase;
     }
 
     inline void from_json(const json & j, DeckAircraft& x) {
@@ -1941,7 +2098,7 @@ namespace protocol {
         x.following = get_stack_optional<DeckFollowing>(j, "following");
         x.label = j.at("label").get<BrowserLabel>();
         x.labelLook = j.at("labelLook").get<DeckLabelLook>();
-        x.labelStyle = j.at("labelStyle").get<DeckLabelStyle>();
+        x.labelStyle = j.at("labelStyle").get<LabelStyle>();
         x.moved = j.at("moved").get<bool>();
         if (j.at("nearby").size() > 60) throw std::runtime_error("Too many items");
         x.nearby = j.at("nearby").get<std::vector<DeckAircraft>>();
@@ -2057,6 +2214,7 @@ namespace protocol {
         x.found = j.at("found").get<bool>();
         j.at("origin");
         x.origin = get_stack_optional<std::string>(j, "origin");
+        x.phase = get_stack_optional<AircraftPhase>(j, "phase");
     }
 
     inline void to_json(json & j, const UiFollowing & x) {
@@ -2067,6 +2225,7 @@ namespace protocol {
         j["distanceNm"] = x.distanceNm;
         j["found"] = x.found;
         j["origin"] = x.origin;
+        j["phase"] = x.phase;
     }
 
     inline void from_json(const json & j, UiAircraft& x) {
@@ -2130,11 +2289,12 @@ namespace protocol {
         x.labelLook = j.at("labelLook").get<DeckLabelLook>();
         j.at("labelNote");
         x.labelNote = get_stack_optional<std::string>(j, "labelNote");
-        x.labelStyle = j.at("labelStyle").get<DeckLabelStyle>();
+        x.labelStyle = j.at("labelStyle").get<LabelStyle>();
         x.moved = j.at("moved").get<bool>();
         if (j.at("nearby").size() > 60) throw std::runtime_error("Too many items");
         x.nearby = j.at("nearby").get<std::vector<UiAircraft>>();
         x.panDegPerSecond = j.at("panDegPerSecond").get<double>();
+        x.rangeNm = j.at("rangeNm").get<double>();
         if (j.find("seq") != j.end() && !j.at("seq").is_number_integer()) throw std::runtime_error("Expected integer");
         x.seq = j.at("seq").get<int64_t>();
         j.at("sim");
@@ -2166,6 +2326,7 @@ namespace protocol {
         j["moved"] = x.moved;
         j["nearby"] = x.nearby;
         j["panDegPerSecond"] = x.panDegPerSecond;
+        j["rangeNm"] = x.rangeNm;
         j["seq"] = x.seq;
         j["sim"] = x.sim;
         j["type"] = x.type;
@@ -2294,6 +2455,32 @@ namespace protocol {
         }
     }
 
+    inline void from_json(const json & j, LabelStyle & x) {
+        if (j == "card") x = LabelStyle::CARD;
+        else if (j == "radar") x = LabelStyle::RADAR;
+        else { throw std::runtime_error("Cannot deserialize to enumeration \"LabelStyle\""); }
+    }
+
+    inline void to_json(json & j, const LabelStyle & x) {
+        switch (x) {
+            case LabelStyle::CARD: j = "card"; break;
+            case LabelStyle::RADAR: j = "radar"; break;
+            default: throw std::runtime_error("Unexpected value in enumeration \"LabelStyle\": " + std::to_string(static_cast<int>(x)));
+        }
+    }
+
+    inline void from_json(const json & j, XplaneLabelsType & x) {
+        if (j == "xplaneLabels") x = XplaneLabelsType::XPLANE_LABELS;
+        else { throw std::runtime_error("Cannot deserialize to enumeration \"XplaneLabelsType\""); }
+    }
+
+    inline void to_json(json & j, const XplaneLabelsType & x) {
+        switch (x) {
+            case XplaneLabelsType::XPLANE_LABELS: j = "xplaneLabels"; break;
+            default: throw std::runtime_error("Unexpected value in enumeration \"XplaneLabelsType\": " + std::to_string(static_cast<int>(x)));
+        }
+    }
+
     inline void from_json(const json & j, EsAutoZoom & x) {
         if (j == "off") x = EsAutoZoom::OFF;
         else if (j == "on") x = EsAutoZoom::ON;
@@ -2311,21 +2498,28 @@ namespace protocol {
     }
 
     inline void from_json(const json & j, EsRequestKind & x) {
-        if (j == "acquire") x = EsRequestKind::ACQUIRE;
-        else if (j == "release") x = EsRequestKind::RELEASE;
-        else if (j == "none") x = EsRequestKind::NONE;
-        else if (j == "track") x = EsRequestKind::TRACK;
-        else if (j == "autozoom") x = EsRequestKind::AUTOZOOM;
-        else if (j == "cinematic") x = EsRequestKind::CINEMATIC;
-        else if (j == "position") x = EsRequestKind::POSITION;
-        else if (j == "positionSave") x = EsRequestKind::POSITION_SAVE;
-        else if (j == "positionLoad") x = EsRequestKind::POSITION_LOAD;
-        else if (j == "positionList") x = EsRequestKind::POSITION_LIST;
-        else if (j == "positionDefault") x = EsRequestKind::POSITION_DEFAULT;
-        else if (j == "positionDelete") x = EsRequestKind::POSITION_DELETE;
-        else if (j == "label") x = EsRequestKind::LABEL;
-        else if (j == "reset") x = EsRequestKind::RESET;
-        else if (j == "status") x = EsRequestKind::STATUS;
+        static std::unordered_map<std::string, EsRequestKind> enumValues {
+            {"acquire", EsRequestKind::ACQUIRE},
+            {"release", EsRequestKind::RELEASE},
+            {"none", EsRequestKind::NONE},
+            {"track", EsRequestKind::TRACK},
+            {"range", EsRequestKind::RANGE},
+            {"autozoom", EsRequestKind::AUTOZOOM},
+            {"cinematic", EsRequestKind::CINEMATIC},
+            {"position", EsRequestKind::POSITION},
+            {"positionSave", EsRequestKind::POSITION_SAVE},
+            {"positionLoad", EsRequestKind::POSITION_LOAD},
+            {"positionList", EsRequestKind::POSITION_LIST},
+            {"positionDefault", EsRequestKind::POSITION_DEFAULT},
+            {"positionDelete", EsRequestKind::POSITION_DELETE},
+            {"label", EsRequestKind::LABEL},
+            {"reset", EsRequestKind::RESET},
+            {"status", EsRequestKind::STATUS},
+        };
+        auto iter = enumValues.find(j.get<std::string>());
+        if (iter != enumValues.end()) {
+            x = iter->second;
+        }
         else { throw std::runtime_error("Cannot deserialize to enumeration \"EsRequestKind\""); }
     }
 
@@ -2335,6 +2529,7 @@ namespace protocol {
             case EsRequestKind::RELEASE: j = "release"; break;
             case EsRequestKind::NONE: j = "none"; break;
             case EsRequestKind::TRACK: j = "track"; break;
+            case EsRequestKind::RANGE: j = "range"; break;
             case EsRequestKind::AUTOZOOM: j = "autozoom"; break;
             case EsRequestKind::CINEMATIC: j = "cinematic"; break;
             case EsRequestKind::POSITION: j = "position"; break;
@@ -2511,20 +2706,6 @@ namespace protocol {
             case DeckLabelLook::DAY: j = "day"; break;
             case DeckLabelLook::NIGHT: j = "night"; break;
             default: throw std::runtime_error("Unexpected value in enumeration \"DeckLabelLook\": " + std::to_string(static_cast<int>(x)));
-        }
-    }
-
-    inline void from_json(const json & j, DeckLabelStyle & x) {
-        if (j == "card") x = DeckLabelStyle::CARD;
-        else if (j == "radar") x = DeckLabelStyle::RADAR;
-        else { throw std::runtime_error("Cannot deserialize to enumeration \"DeckLabelStyle\""); }
-    }
-
-    inline void to_json(json & j, const DeckLabelStyle & x) {
-        switch (x) {
-            case DeckLabelStyle::CARD: j = "card"; break;
-            case DeckLabelStyle::RADAR: j = "radar"; break;
-            default: throw std::runtime_error("Unexpected value in enumeration \"DeckLabelStyle\": " + std::to_string(static_cast<int>(x)));
         }
     }
 

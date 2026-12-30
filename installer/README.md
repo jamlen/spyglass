@@ -16,6 +16,7 @@ The browser extension isn't part of them: Spyglass is ready for it, and
 | EuroScope plugin | `%APPDATA%\EuroScope\PlugIn`, or the folder you choose |
 | X-Plane 12 plugin | `Resources\plugins\Spyglass` in the X-Plane folder it finds or you choose |
 | MSFS 2024 label panel | `spyglass-label` in MSFS's Community folder, which it finds or you choose |
+| Stream Deck plugin and profile | the Stream Deck software, which opens at the end to add them |
 
 The panel shows airlines' names. For logos,
 [make a set or use your own](../spyglass/label/tools/logos/README.md) in
@@ -26,6 +27,12 @@ Close Spyglass, EuroScope and your sim first. The installer isn't signed, so
 Windows may say it protected your PC: choose **More info**, then **Run anyway**.
 Uninstall from Windows' Settings.
 
+To replace or remove the Stream Deck plugin, the installer and uninstaller close
+the Stream Deck software and open it again. They leave the profile, as you may
+have changed it: delete it in that software. A silent install doesn't open it: double-click `Spyglass.streamDeckPlugin`
+in the Spyglass folder. A SOOMFON or Mirabox controller has
+[steps of its own](../streamdeck/README.md#soomfon-and-mirabox).
+
 If you copied `Spyglass.dll` by hand to another folder before, unload that
 copy in EuroScope's Plug-ins dialog and load the installed one.
 
@@ -34,7 +41,7 @@ keeps its parts and folders.
 
 `/VERYSILENT /SUPPRESSMSGBOXES` installs without asking, with the parts the
 installer would have ticked, or those you name, such as
-`/COMPONENTS=app,euroscope` (also `startup`, `xplane` and `panel`). It exits
+`/COMPONENTS=app,euroscope` (also `startup`, `xplane`, `panel` and `streamdeck`). It exits
 with 7, having changed nothing, if a file it must replace is in use.
 
 ## Mac: `Spyglass-<version>-mac.pkg`

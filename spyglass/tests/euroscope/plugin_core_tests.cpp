@@ -135,6 +135,14 @@ TEST_CASE(".spyglass cinematic asks the app to swing the camera or not") {
     CHECK_FALSE(request.panDegPerSecond);
 }
 
+TEST_CASE(".spyglass range passes on the distance") {
+    PluginCore core = heard();
+    core.command(".spyglass range 10", kT0);
+    const auto request = sent(core);
+    CHECK(request.kind == protocol::EsRequestKind::RANGE);
+    CHECK(request.rangeNm == 10);
+}
+
 TEST_CASE(".spyglass cinematic passes on a speed") {
     PluginCore core = heard();
     core.command(".spyglass cinematic 60", kT0);
@@ -267,6 +275,15 @@ TEST_CASE(".spyglass quit asks the app nothing") {
     PluginCore core(kLoadMs);
     core.command(".spyglass quit", kT0);
     CHECK_FALSE(core.outgoing(kT0).value().request.has_value());
+}
+
+TEST_CASE("sharing views from EuroScope says where it works, and asks the app nothing") {
+    for (const char* typed : {".spyglass position export EGLL", ".spyglass position import C:\\v.zip"}) {
+        CAPTURE(typed);
+        PluginCore core(kLoadMs);
+        CHECK(core.command(typed, kT0) == Lines{euroscope::kShareInConsole});
+        CHECK_FALSE(core.outgoing(kT0).value().request.has_value());
+    }
 }
 
 TEST_CASE("a track without a callsign shows the console's usage") {

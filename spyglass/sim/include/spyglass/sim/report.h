@@ -37,6 +37,8 @@ struct Neighbour {
     /// Its type and size, as far as the sim knows them.
     rig::Airframe airframe;
     double altM = 0;
+    /// The middle of its fuselage; X-Plane's plugin doesn't report it.
+    rig::GeoPoint middle{};
     /// It is fast enough to be in the air (`kFlyingMps`); X-Plane's plugin doesn't report it.
     bool flying = false;
     /// It has moved lately, so it isn't parked.
@@ -95,5 +97,7 @@ protocol::View wireView(rig::GeoPoint camera, double headingDeg, double pitchDeg
 
 /// The rig's target state as reported, or nothing when there is no target.
 std::optional<protocol::TargetState> wireState(rig::TargetState state);
+
+std::optional<protocol::AircraftPhase> wirePhase(std::optional<Phase> phase);
 
 }  // namespace spyglass::sim

@@ -14,7 +14,7 @@ export function status(change: Partial<DeckStatus> = {}): DeckStatus {
     seq: 0,
     sim: true,
     camera: 'held',
-    following: { callsign: 'BAW31A', aircraftType: 'A35K', distanceNm: 1.2, found: true },
+    following: { callsign: 'BAW31A', aircraftType: 'A35K', distanceNm: 1.2, found: true, phase: 'stand' },
     autoZoom: 'off',
     zoom: 3.1,
     label: 'on',

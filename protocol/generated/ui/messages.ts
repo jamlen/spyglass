@@ -99,7 +99,11 @@ export interface UIState {
      * The fastest it swings there.
      */
     panDegPerSecond: number;
-    seq:             number;
+    /**
+     * How far from the camera an aircraft can be followed.
+     */
+    rangeNm: number;
+    seq:     number;
     /**
      * The sim connected, or null.
      */
@@ -174,7 +178,13 @@ export interface UIFollowing {
      * Where it flies from, an ICAO code, or null if not known.
      */
     origin: null | string;
+    /**
+     * Where it is in its flight, as in `nearby`, at any distance. Absent or null if not known.
+     */
+    phase?: AircraftPhase | null;
 }
+
+export type AircraftPhase = "stand" | "taxi" | "departing" | "approach" | "flying";
 
 export type BrowserLabel = "off" | "on" | "active" | "all";
 
@@ -201,8 +211,6 @@ export interface UIAircraft {
      */
     phase: AircraftPhase | null;
 }
-
-export type AircraftPhase = "stand" | "taxi" | "departing" | "approach" | "flying";
 
 export type UISim = "msfs" | "xplane";
 
@@ -480,6 +488,7 @@ const typeMap: any = {
         { json: "moved", js: "moved", typ: true },
         { json: "nearby", js: "nearby", typ: a(r("UIAircraft"), undefined, 60) },
         { json: "panDegPerSecond", js: "panDegPerSecond", typ: 3.14 },
+        { json: "rangeNm", js: "rangeNm", typ: 3.14 },
         { json: "seq", js: "seq", typ: n(i(0), 0, undefined) },
         { json: "sim", js: "sim", typ: u(r("UISim"), null) },
         { json: "type", js: "type", typ: r("UIStateType") },
@@ -507,6 +516,7 @@ const typeMap: any = {
         { json: "distanceNm", js: "distanceNm", typ: u(n(3.14, 0, undefined), null) },
         { json: "found", js: "found", typ: true },
         { json: "origin", js: "origin", typ: u(null, s("", undefined, 4)) },
+        { json: "phase", js: "phase", typ: u(undefined, u(r("AircraftPhase"), null)) },
     ], false),
     "UIAircraft": o([
         { json: "aircraftType", js: "aircraftType", typ: u(null, s("", undefined, 4)) },
@@ -546,6 +556,13 @@ const typeMap: any = {
         "asking",
         "held",
     ],
+    "AircraftPhase": [
+        "stand",
+        "taxi",
+        "departing",
+        "approach",
+        "flying",
+    ],
     "BrowserLabel": [
         "off",
         "on",
@@ -560,13 +577,6 @@ const typeMap: any = {
     "DeckLabelStyle": [
         "card",
         "radar",
-    ],
-    "AircraftPhase": [
-        "stand",
-        "taxi",
-        "departing",
-        "approach",
-        "flying",
     ],
     "UISim": [
         "msfs",

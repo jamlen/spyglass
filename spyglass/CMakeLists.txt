@@ -51,6 +51,7 @@ endif()
 
 add_subdirectory(sim)
 add_subdirectory(adapters/store)
+add_subdirectory(adapters/share)
 add_subdirectory(adapters/vatsim)
 add_subdirectory(adapters/sockets)
 add_subdirectory(adapters/udp)

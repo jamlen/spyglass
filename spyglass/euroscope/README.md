@@ -11,7 +11,8 @@ in its own EuroScope message tab.
 
 - **Ctrl+click an aircraft** to follow it. Ctrl+click another to switch to it.
   Ctrl+click the one followed to stop following it.
-- `.spyglass` followed by any console command but `quit`, such as
+- `.spyglass` followed by any console command but `quit`,
+  `position import` and `position export`, such as
   `.spyglass track BAW31A` or `.spyglass autozoom spotter`, does what the
   console's command does. `.spyglass help` lists them.
 - `.spyglass cinematic off` makes the camera jump straight to a new aircraft,
@@ -19,6 +20,9 @@ in its own EuroScope message tab.
   `.spyglass cinematic 60` swings at up to 60 degrees a second, twice as fast
   as usual, and zooms faster too. It takes 10 to 120.
   Spyglass remembers both.
+- `.spyglass range 10` keeps following an aircraft that flies away until it is
+  10 NM from the camera, instead of 5. It takes 1 to 20, and Spyglass
+  remembers it.
 - In the Spyglass message tab, type the command alone, as `track BAW31A`.
 - `.spyglass labels on` shows a label on the aircraft followed, in the sim's
   picture: callsign, airline, route, type, altitude and distance (ADR 0015).
@@ -30,8 +34,8 @@ in its own EuroScope message tab.
   instead: wake category, altitude in hundreds of feet with an arrow for a climb
   or descent, type, and distance from the camera. `labels card` goes back, and
   Spyglass remembers which. The route comes from
-  the aircraft's flight plan in EuroScope, or else VATSIM's public data. Run
-  the sim windowed or borderless. For airline logos instead of names, put
+  the aircraft's flight plan in EuroScope, or else VATSIM's public data. In
+  MSFS without the label panel, run the sim windowed or borderless. For airline logos instead of names, put
   `<ICAO>.png` files, such as `THY.png`, in `%LOCALAPPDATA%\Spyglass\logos`;
   [`label/tools/logos`](../label/tools/logos/README.md) makes a set.
 - `.spyglass status` says what Spyglass follows. The message tab says when

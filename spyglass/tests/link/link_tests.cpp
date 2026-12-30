@@ -207,6 +207,39 @@ TEST_CASE("an encoded state parses back") {
           protocol::CameraHold::LOST);
 }
 
+TEST_CASE("the X-Plane plugin's datagrams are told apart by their type") {
+    const protocol::XplaneLabels labels{.flights = {{.callsign = "BAW613", .origin = "EGLL"}},
+                                        .night = true,
+                                        .seq = 1,
+                                        .style = protocol::LabelStyle::RADAR,
+                                        .type = protocol::XplaneLabelsType::XPLANE_LABELS,
+                                        .v = 2};
+    const auto parsed = std::get<link::ToXplane>(link::parseToXplane(link::encode(labels)));
+    CHECK(std::get<protocol::XplaneLabels>(parsed).flights.at(0).origin == "EGLL");
+    CHECK(std::get<link::LinkError>(link::parseToXplane(R"({"v":9})")).error == ParseError::Version);
+    CHECK(std::get<link::LinkError>(link::parseToXplane("nonsense")).error == ParseError::NotJson);
+}
+
+TEST_CASE("as many labels as there can be fit a datagram") {
+    protocol::XplaneLabels labels{.night = false,
+                                  .seq = 1'000'000,
+                                  .style = protocol::LabelStyle::CARD,
+                                  .type = protocol::XplaneLabelsType::XPLANE_LABELS,
+                                  .v = 2};
+    for (int i = 0; i < 41; ++i)
+        labels.flights.push_back({.aircraftType = "B77W",
+                                  .callsign = "ABC10" + std::to_string(10 + i),
+                                  .destination = "EGLL",
+                                  .operatorCode = "",
+                                  .origin = "KJFK",
+                                  .radioCallsign = "",
+                                  .wake = "H"});
+    labels.flights[0].radioCallsign = std::string(64, 'X');
+    const std::string datagram = link::encode(labels);
+    CHECK(datagram.size() < link::kMaxDatagram * 9 / 10);
+    CHECK(std::holds_alternative<link::ToXplane>(link::parseToXplane(datagram)));
+}
+
 TEST_CASE("each parse error has its own id") {
     CHECK(link::errorId(ParseError::Schema) == std::string("[LINK-SCHEMA]"));
 }
@@ -252,6 +285,7 @@ TEST_CASE("encoded saved views parse back the same") {
     const protocol::SavedViews saved{
         {protocol::AirportViews{
             "tower", "EGKK", {{"tower", protocol::View{106.1, 269, 51.154355, -0.183988, -5, 2}}}}},
+        std::nullopt,
         std::nullopt,
         std::nullopt};
     CHECK(std::get<protocol::SavedViews>(link::parseSavedViews(link::encode(saved)))
@@ -312,6 +346,16 @@ TEST_CASE("an EuroScope cinematic request may carry a speed within the limits, a
     for (const char* bad : {R"({"kind":"cinematic","cinematic":true,"panDegPerSecond":9})",
                             R"({"kind":"cinematic","cinematic":true,"panDegPerSecond":121})",
                             R"({"kind":"status","panDegPerSecond":60})"}) {
+        CAPTURE(bad);
+        CHECK(errorOf(link::parseEsRequest(esRequest(bad))) == ParseError::Schema);
+    }
+}
+
+TEST_CASE("an EuroScope range request carries a distance within the limits, and no other kind does") {
+    const auto parsed = link::parseEsRequest(esRequest(R"({"kind":"range","rangeNm":10})"));
+    CHECK(std::get<protocol::EsRequest>(parsed).request->rangeNm == 10);
+    for (const char* bad : {R"({"kind":"range"})", R"({"kind":"range","rangeNm":0.5})",
+                            R"({"kind":"range","rangeNm":21})", R"({"kind":"status","rangeNm":10})"}) {
         CAPTURE(bad);
         CHECK(errorOf(link::parseEsRequest(esRequest(bad))) == ParseError::Schema);
     }

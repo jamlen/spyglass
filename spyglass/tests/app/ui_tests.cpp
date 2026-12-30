@@ -62,6 +62,18 @@ TEST_CASE("the window is told of a command that isn't one") {
     CHECK(stateNow(c).answer->lines.size() == 1);
 }
 
+TEST_CASE("the window can't share views yet, and says so") {
+    Controller c = shownIn(connected());
+    CHECK(c.received(chooses(1, "position export all"), kT0).back() ==
+          "views can only be shared from the terminal so far");
+}
+
+TEST_CASE("the window is told how far away an aircraft can be followed") {
+    Controller c = shownIn(connected());
+    c.received(chooses(1, "range 12"), kT0);
+    CHECK(stateNow(c).rangeNm == 12);
+}
+
 TEST_CASE("the window can close Spyglass") {
     Controller c = shownIn(connected());
     c.received(chooses(1, "quit"), kT0);

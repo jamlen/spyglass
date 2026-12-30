@@ -77,6 +77,7 @@
       ["Zoom", s.zoom === null ? "" : s.zoom.toFixed(1)],
       ["Labels", `${s.label}, ${s.labelStyle}, ${s.labelLook}`],
       ["New aircraft", s.cinematic ? `swing, up to ${s.panDegPerSecond} degrees a second` : "jump"],
+      ["Followed out to", `${s.rangeNm} NM`],
       ["Saved views", String(s.views.length)],
       ["Last answer", s.answer ? s.answer.lines.join(" ") : ""],
     ].map(([name, text]) => ({ name, cells: [text] })));

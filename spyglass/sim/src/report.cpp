@@ -28,4 +28,21 @@ std::optional<protocol::TargetState> wireState(rig::TargetState state) {
     return std::nullopt;
 }
 
+std::optional<protocol::AircraftPhase> wirePhase(std::optional<Phase> phase) {
+    if (!phase) return std::nullopt;
+    switch (*phase) {
+        case Phase::Stand:
+            return protocol::AircraftPhase::STAND;
+        case Phase::Taxi:
+            return protocol::AircraftPhase::TAXI;
+        case Phase::Departing:
+            return protocol::AircraftPhase::DEPARTING;
+        case Phase::Approach:
+            return protocol::AircraftPhase::APPROACH;
+        case Phase::Flying:
+            return protocol::AircraftPhase::FLYING;
+    }
+    return std::nullopt;
+}
+
 }  // namespace spyglass::sim

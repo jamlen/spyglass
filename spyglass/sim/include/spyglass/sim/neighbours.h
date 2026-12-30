@@ -86,7 +86,10 @@ class Neighbours {
     /// Where the user's aircraft is this frame.
     void user(rig::GeoPoint position) { user_ = position; }
 
-    /// How far around the user's aircraft to list to find those near the camera.
+    /// How far from the camera the followed aircraft is, for a listing to include it when `around` is wanted.
+    void reach(std::optional<double> targetM) { targetM_ = targetM; }
+
+    /// How far around the user's aircraft to list to find those near the camera, and the followed one.
     std::uint32_t scanRadiusM() const;
 
     /// One aircraft from a listing, its true heading NaN when not known. One whose `name` isn't a callsign is
@@ -112,6 +115,9 @@ class Neighbours {
     /// Those within `kNearFlyingM` of the camera in any direction, `target` too but not the user's own, the
     /// nearest first.
     std::vector<sim::Nearby> around() const;
+
+    /// Where `callsign` is in its flight, however far away it is, as long as it is listed.
+    std::optional<Phase> phaseOf(std::string_view callsign) const;
 
     /// Forget them, but keep looking: object ids belong to one MSFS connection.
     void forget();
@@ -159,6 +165,7 @@ class Neighbours {
     std::map<std::uint32_t, Aircraft> aircraft_;
     std::optional<Clock::time_point> scannedAt_, framedAt_;
     std::optional<rig::GeoPoint> camera_, user_;
+    std::optional<double> targetM_;
     double zoom_ = 1;
     bool settled_ = false;
     Clock::time_point now_{};

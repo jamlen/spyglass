@@ -107,6 +107,17 @@ TEST_CASE("the Stream Deck is told what Spyglass follows and how far away it is"
     CHECK(s.zoom == doctest::Approx(3.1));
 }
 
+TEST_CASE("the Stream Deck is told where the followed aircraft is in its flight, though it isn't near") {
+    Controller c = holding();
+    c.received(types("track BAW31A"), kT0);
+    auto t = target("BAW31A", protocol::TargetState::TRACKING, 13 * 1852, std::nullopt, "A35K", 3.14);
+    t.phase = protocol::AircraftPhase::FLYING;
+    c.received(report(protocol::CameraHold::HELD, 1, sentSeq(c, kT0), t), kT0);
+    const auto s = statusNow(c);
+    CHECK(s.nearby.empty());
+    CHECK(s.following.value().phase == protocol::AircraftPhase::FLYING);
+}
+
 TEST_CASE("a status is sent on a change, and otherwise once a second") {
     Controller c = connected();
     c.received(beats(), kT0);
@@ -159,6 +170,7 @@ TEST_CASE("the Stream Deck is given no airport while the camera is far from ever
     Controller c = holding();
     c.load({{{std::nullopt, "EGCC", {{"tower", {124.9, 240, 53.361379, -2.271891, -3, 4}}}}},
             std::nullopt,
+            std::nullopt,
             std::nullopt});
     c.received(types("acquire EGCC tower"), kT0);
     CHECK(statusNow(c).airport == "EGCC");
@@ -172,6 +184,7 @@ TEST_CASE("the Stream Deck's airport is the one with views near the camera, whic
     Controller c = holding();
     c.load({{{std::nullopt, "EGCC", {{"tower", {124.9, 240, 53.361379, -2.271891, -3, 4}}}},
              {std::nullopt, "EGKK", {{"park", {80, 90, 51.16, -0.17, 0, 1.5}}}}},
+            std::nullopt,
             std::nullopt,
             std::nullopt});
     c.received(types("position list EGCC"), kT0);

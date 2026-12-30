@@ -5,7 +5,7 @@ Spyglass app on UDP `127.0.0.1:52702`, aims the camera every frame, and reports
 back what it is doing (ADR 0011).
 
 - `core/`: what the plugin decides, free of XPLM and tested on the Mac.
-- `plugin/`: the XPLM and Winsock adapter around it.
+- `plugin/`: the XPLM and Winsock adapter around it, and the labels' OpenGL drawing.
 - `sdk/`: the X-Plane SDK files it builds against.
 
 ## Build on the Mac
@@ -45,10 +45,11 @@ aircraft again. X-Plane's own view keys do nothing while the camera is held.
 
 ## Labels
 
-`labels on`, `labels all` and `labels active` draw their labels in windows of
-Spyglass's own over X-Plane (ADR 0015), on Windows only. Run X-Plane windowed or
-borderless. The plugin reports the other aircraft from X-Plane's TCAS, so it
-must be as new as the app. A pilot client such as xPilot may draw tags of its
+The plugin draws the labels in X-Plane's own picture (ADR 0015 rule 15), so a
+stream or recording of X-Plane has them, on Windows only. Airline logos come from
+`%LOCALAPPDATA%\Spyglass\logos`. The plugin must be as new as the app: with an
+older one they are in windows of Spyglass's own over X-Plane, which a stream of
+X-Plane leaves out. A pilot client such as xPilot may draw tags of its
 own too: they can be on at the same time.
 
 ## Logs

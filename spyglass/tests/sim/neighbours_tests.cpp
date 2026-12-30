@@ -157,6 +157,32 @@ TEST_CASE("an aircraft whose height isn't known is in no phase") {
     CHECK_FALSE(a.n.around().at(0).phase);
 }
 
+TEST_CASE("the followed aircraft's phase is known beyond the distance the others are listed to") {
+    Around a;
+    a.n.listed(1, "FAR1", north(13 * 1852), {"A320", 34}, 90, 2500);
+    CHECK(a.names().empty());
+    CHECK(a.n.phaseOf("FAR1") == sim::Phase::Flying);
+    CHECK_FALSE(a.n.phaseOf("BAW1"));
+}
+
+TEST_CASE("a fast aircraft whose height isn't known is flying") {
+    Around a;
+    a.list(1, "BAW1", north(500));
+    a.now += 1s;
+    a.n.at(a.now);
+    a.list(1, "BAW1", north(600));
+    CHECK(a.n.around().at(0).phase == sim::Phase::Flying);
+}
+
+TEST_CASE("a listing reaches the followed aircraft") {
+    Around a;
+    const auto near = a.n.scanRadiusM();
+    a.n.reach(1000);
+    CHECK(a.n.scanRadiusM() == near);
+    a.n.reach(2 * sim::kNearFlyingM);
+    CHECK(a.n.scanRadiusM() > near + sim::kNearFlyingM);
+}
+
 TEST_CASE("no aircraft is followed every frame only to list those near") {
     Around listing;
     listing.list(1, "BAW1", north(500));

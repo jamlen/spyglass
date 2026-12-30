@@ -117,6 +117,8 @@ TEST_CASE("help lists every command") {
           "position delete [ICAO] <view>   remove a saved view\n"
           "track <callsign>                aim at that aircraft\n"
           "none                            stop aiming at an aircraft\n"
+          "range <NM>                      stop aiming at an aircraft that flies off beyond this: 1 to 20, 5 "
+          "to start with\n"
           "autozoom off|on|spotter         zoom with the target's distance (spotter: close up), or stop\n"
           "cinematic on|off                swing the camera to a new aircraft, or jump straight to it\n"
           "cinematic <deg/s>               swing no faster than this: 10 to 120, 30 to start with\n"
@@ -126,15 +128,20 @@ TEST_CASE("help lists every command") {
           "labels card|radar               label with airline and route, or as a controller's radar label\n"
           "reset                           centre the aircraft again after the look keys\n"
           "status                          show the camera, target and X-Plane link\n"
+          "position import <zip>           add the views in a file someone shared\n"
+          "position export [ICAO]          put an airport's saved views in a zip file to share\n"
+          "position export all             put every saved view in one\n"
           "quit                            release the camera and exit\n"
           "Without an ICAO, the airport is the last one named, or the one whose views are nearby.\n"
-          "pos is short for position.");
+          "pos is short for position.\n"
+          "To import a zip file of views, you can also drop it on this window and press Enter.");
 }
 
-TEST_CASE("EuroScope's help is the console's with radar in place of quit") {
+TEST_CASE("EuroScope's help is the console's with radar in place of what needs its window") {
     std::string console = helpText();
-    console.erase(console.find("quit "),
-                  console.find('\n', console.find("quit ")) - console.find("quit ") + 1);
+    const auto first = console.find("position import");
+    console.erase(first, console.find("Without an ICAO") - first);
+    console.erase(console.find("\nTo import"));
     const std::string radar =
         "radar on|off                    draw the camera and saved views on the radar screen, or hide them\n";
     console.insert(console.find("Without an ICAO"), radar);
@@ -209,6 +216,24 @@ TEST_CASE("cinematic takes speeds from 10 to 120") {
     CHECK(usage(parse("cinematic 9.9")) == expected);
     CHECK(usage(parse("cinematic 121")) == expected);
     CHECK(usage(parse("cinematic -30")) == expected);
+}
+
+TEST_CASE("range parses as a distance from 1 to 20 NM") {
+    const auto parsed = parse("Range 7.5");
+    REQUIRE(is<SetRange>(parsed));
+    CHECK(std::get<SetRange>(std::get<Command>(parsed)).range.nm() == 7.5);
+    CHECK(is<SetRange>(parse("range 1")));
+    CHECK(is<SetRange>(parse("range 20")));
+    const std::string expected = "the range must be from 1 to 20 NM";
+    CHECK(usage(parse("range 0.5")) == expected);
+    CHECK(usage(parse("range 21")) == expected);
+    CHECK(usage(parse("range -5")) == expected);
+}
+
+TEST_CASE("range with anything else shows its usage") {
+    CHECK(usage(parse("range")) == "usage: range <NM>");
+    CHECK(usage(parse("range far")) == "usage: range <NM>");
+    CHECK(usage(parse("range 10 NM")) == "usage: range <NM>");
 }
 
 TEST_CASE("autozoom without a mode shows its usage") {
@@ -312,7 +337,7 @@ TEST_CASE("position list with a word that isn't an ICAO shows its usage") {
 
 TEST_CASE("position with a word that names no action shows both usages") {
     CHECK(usage(parse("position go tower")) ==
-          "usage: position <lat> <lon> [alt m MSL], or position save|load|list|default|delete");
+          "usage: position <lat> <lon> [alt m MSL], or position save|load|list|default|delete|import|export");
 }
 
 TEST_CASE("pos is short for position with a view") {
@@ -364,4 +389,44 @@ TEST_CASE("labels's looks parse") {
     CHECK(look("labels auto") == LabelLook::Auto);
     CHECK(look("labels day") == LabelLook::Day);
     CHECK(look("labels Night") == LabelLook::Night);
+}
+
+TEST_CASE("a dropped file's path imports it, however the terminal typed it") {
+    const std::vector<std::pair<std::string, std::string>> cases{
+        // Windows: quoted only with spaces in it.
+        {R"(C:\Users\me\Downloads\views.zip)", R"(C:\Users\me\Downloads\views.zip)"},
+        {R"("C:\My Files\views (1).zip")", R"(C:\My Files\views (1).zip)"},
+        {R"(\\nas\share\views.zip)", R"(\\nas\share\views.zip)"},
+        // Mac's Terminal: escaped, with a space after.
+        {R"(/Users/me/My\ Files/views\ \(1\).zip )", "/Users/me/My Files/views (1).zip"},
+        // Linux: quoted.
+        {R"('/home/me/My Files/it'\''s.zip' )", "/home/me/My Files/it's.zip"},
+        {"/home/me/Jos\u00e9.zip", "/home/me/Jos\u00e9.zip"},
+    };
+    for (const auto& [typed, path] : cases) {
+        CAPTURE(typed);
+        CHECK(std::get<ImportViews>(std::get<Command>(parse(typed))).path == path);
+    }
+}
+
+TEST_CASE("position import takes a path, with spaces or quotes") {
+    for (const char* typed : {R"(position import C:\My Files\v.zip)", R"(POS Import "C:\My Files\v.zip" )"}) {
+        CAPTURE(typed);
+        CHECK(std::get<ImportViews>(std::get<Command>(parse(typed))).path == R"(C:\My Files\v.zip)");
+    }
+}
+
+TEST_CASE("position import without a file shows its usage") {
+    CHECK(usage(parse("position import ")).starts_with("usage: position import <zip file>"));
+}
+
+TEST_CASE("position export takes an airport, all, or neither") {
+    const auto exported = [](const char* typed) {
+        return std::get<ExportViews>(std::get<Command>(parse(typed)));
+    };
+    CHECK(exported("position export egll").icao->value() == "EGLL");
+    CHECK(exported("position export ALL").all);
+    CHECK_FALSE(exported("position export").all);
+    CHECK_FALSE(exported("position export").icao.has_value());
+    CHECK(usage(parse("position export tower")) == "usage: position export [ICAO], or position export all");
 }

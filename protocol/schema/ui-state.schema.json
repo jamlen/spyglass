@@ -126,6 +126,25 @@
               ],
               "maxLength": 4,
               "description": "Where it flies to."
+            },
+            "phase": {
+              "description": "Where it is in its flight, as in `nearby`, at any distance. Absent or null if not known.",
+              "anyOf": [
+                {
+                  "title": "AircraftPhase",
+                  "type": "string",
+                  "enum": [
+                    "stand",
+                    "taxi",
+                    "departing",
+                    "approach",
+                    "flying"
+                  ]
+                },
+                {
+                  "type": "null"
+                }
+              ]
             }
           },
           "required": [
@@ -203,6 +222,11 @@
       "type": "number",
       "exclusiveMinimum": 0,
       "description": "The fastest it swings there."
+    },
+    "rangeNm": {
+      "type": "number",
+      "exclusiveMinimum": 0,
+      "description": "How far from the camera an aircraft can be followed."
     },
     "moved": {
       "type": "boolean",
@@ -388,6 +412,7 @@
     "labelNote",
     "cinematic",
     "panDegPerSecond",
+    "rangeNm",
     "moved",
     "airport",
     "at",
