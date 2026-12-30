@@ -37,6 +37,7 @@
 #include "spyglass/udp/loopback.h"
 #include "spyglass/vatsim/download.h"
 #include "spyglass/vatsim/plans.h"
+#include "stop_request.h"
 
 using namespace spyglass;
 
@@ -187,6 +188,7 @@ class TimerResolution {
 int run() {
     auto log = openLog();
     log->info("[APP-START] Spyglass started");
+    if (!app::watchForStop()) log->error("[APP-STOP-WATCH] closing the window will end Spyglass on the spot");
     Udp xplane(0, *log);
     constexpr udp::Peer xplanePlugin{kPluginPort};
     Udp euroScope(kEuroScopePort, *log);
@@ -243,6 +245,8 @@ int run() {
             if (const auto* command = std::get_if<console::Command>(&parsed))
                 show(controller.command(*command, now), *log);
         }
+        if (app::stopRequested() && !controller.quitting())
+            show(controller.command(console::Quit{}, now), *log);
         std::vector<std::string> notices;
         msfsLink.poll(now);
         if (const auto report = msfsLink.report(now)) {
@@ -360,6 +364,15 @@ int run() {
     return 0;
 }
 
+/// Ends the process without the C library's own clean-up, which can wait for ever for the thread that is
+/// still reading the keyboard. `run` has already closed everything else.
+[[noreturn]] void endProcess(int code) {
+    spdlog::shutdown();  // writes out the log
+    std::cout.flush();
+    std::cerr.flush();
+    std::_Exit(code);
+}
+
 }  // namespace
 
 int main(int argc, char** argv) {
@@ -378,11 +391,12 @@ int main(int argc, char** argv) {
         std::cerr << bad->message << std::endl;
         return 2;
     }
+    int code = 1;
     try {
-        return run();
+        code = run();
     } catch (const std::exception& e) {
         std::cerr << e.what() << std::endl;
         if (auto log = spdlog::get("spyglass")) log->critical("[APP-FATAL] {}", e.what());
-        return 1;
     }
+    endProcess(code);
 }
