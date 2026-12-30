@@ -208,6 +208,14 @@ class Controller {
     /// first, then the nearest.
     std::vector<label::RadarTag> radarTags(const PlanOf& plan) const;
 
+    /// Whether X-Plane is the sim in use and its plugin draws the labels in X-Plane's picture (ADR 0015 rule
+    /// 15): then there is nothing to draw here.
+    bool xplaneDrawsLabels() const { return active_ == sim::Sim::XPlane && pluginDrawsLabels_; }
+
+    /// The labels for X-Plane's plugin to draw now, if it does and they changed or `kIntentResend` passed
+    /// since they were last sent. Dark for `night`.
+    std::optional<protocol::XplaneLabels> xplaneLabels(const PlanOf& plan, bool night, Clock::time_point now);
+
     /// The aircraft whose route the label needs and EuroScope doesn't give, to look up in VATSIM's data.
     /// Nothing while the label is off, so nothing is downloaded for it.
     std::optional<std::string> planWanted() const;
@@ -402,6 +410,11 @@ class Controller {
     std::optional<std::string> labelNote_;
     // The X-Plane plugin reports the other aircraft when asked: false once it is seen not to.
     bool pluginListsOthers_ = true;
+    // It draws the labels itself, as its last report says.
+    bool pluginDrawsLabels_ = false;
+    // The labels it was last sent, and when.
+    std::optional<protocol::XplaneLabels> labelsSent_;
+    Clock::time_point labelsSentAt_{};
     std::optional<std::string> browserAnswer_;
     Clock::time_point browserAnsweredAt_{};
     Clock::time_point browserCheckedAt_{};

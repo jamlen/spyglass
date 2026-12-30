@@ -1,0 +1,59 @@
+# Submits the browser extension to the Chrome Web Store when a release is published, if it changed (ADR 0019 rule 8).
+# docs/releasing.md says how to set it up. Until then it does nothing.
+name: Submit the extension
+
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: The version to submit, such as v0.3.0. Empty only checks what the store has.
+
+permissions:
+  contents: read
+
+concurrency:
+  group: store
+
+jobs:
+  submit:
+    if: vars.STORE_PUBLISHER_ID != ''
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    environment: release # Google only trusts runs in it
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ inputs.tag || github.ref }}
+          fetch-depth: 0 # the store's version is built from its tag, to compare
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - name: Build the browser extension
+        working-directory: browser
+        run: |
+          npm ci --no-audit --no-fund
+          npm run build
+      # No key is stored anywhere: Google gives this run a token for a few minutes.
+      - id: google
+        uses: google-github-actions/auth@9f7340860df7cdfaba9f643d21e26ff0024a5e77 # v3.1.0
+        with:
+          workload_identity_provider: ${{ vars.STORE_IDENTITY_PROVIDER }}
+          service_account: ${{ vars.STORE_SERVICE_ACCOUNT }}
+          token_format: access_token
+          access_token_lifetime: 900s
+          access_token_scopes: https://www.googleapis.com/auth/chromewebstore
+          create_credentials_file: false
+      - name: Submit it
+        working-directory: browser
+        env:
+          STORE_ITEM: publishers/${{ vars.STORE_PUBLISHER_ID }}/items/lkjkfkbedllbpllgagpcmlhphldemonm
+          STORE_TOKEN: ${{ steps.google.outputs.access_token }}
+          CHECK: ${{ github.event_name == 'workflow_dispatch' && inputs.tag == '' && '--check' || '' }}
+        run: node submit.mjs $CHECK

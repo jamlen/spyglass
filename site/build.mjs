@@ -164,9 +164,7 @@ for (const file of files) {
   mkdirSync(dirname(join(dist, file)), { recursive: true });
   writeFileSync(join(dist, file), page(file));
 }
-// privacy.html is for the extension's store listing. Nothing links to it until the extension is in the store.
-const unlisted = ["404.html", "privacy.html"];
-const listed = files.filter((f) => !unlisted.includes(f)).map((f) => address + f.replace(/(index)?\.html$/, ""));
+const listed = files.filter((f) => f !== "404.html").map((f) => address + f.replace(/(index)?\.html$/, ""));
 writeFileSync(join(dist, "sitemap.xml"), `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${listed.map((a) => `<url><loc>${a}</loc></url>`).join("\n")}\n</urlset>\n`);
 writeFileSync(join(dist, "robots.txt"), `User-agent: *\nAllow: /\nSitemap: ${address}sitemap.xml\n`);
 checkLinks(files);

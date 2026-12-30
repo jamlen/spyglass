@@ -17,6 +17,10 @@ void loadReferenced(const nlohmann::json_uri& uri, json& schema) {
         schema = json::parse(protocol::schema::browserView);
         return;
     }
+    if (uri.path().ends_with("label-flight.schema.json")) {
+        schema = json::parse(protocol::schema::labelFlight);
+        return;
+    }
     if (uri.path().ends_with("view.schema.json")) {
         schema = json::parse(protocol::schema::view);
         return;
@@ -38,6 +42,11 @@ const json_validator& intentValidator() {
 
 const json_validator& stateValidator() {
     static const json_validator validator = validatorFor(protocol::schema::xplaneState);
+    return validator;
+}
+
+const json_validator& labelsValidator() {
+    static const json_validator validator = validatorFor(protocol::schema::xplaneLabels);
     return validator;
 }
 
@@ -83,6 +92,19 @@ Parsed<T> parse(std::string_view datagram, const json_validator& validator) {
     return j.get<T>();
 }
 
+// The message's `type`; null when it is too large, which isn't read even for that, or isn't JSON.
+json typeOf(std::string_view message) {
+    const json j = message.size() > kMaxDatagram ? json() : json::parse(message, nullptr, false);
+    return j.is_object() ? j.value("type", json()) : json();
+}
+
+// `parsed` as one of several messages.
+template <class Any, class T>
+Parsed<Any> widened(Parsed<T> parsed) {
+    if (auto* error = std::get_if<LinkError>(&parsed)) return std::move(*error);
+    return Any{std::get<0>(std::move(parsed))};
+}
+
 }  // namespace
 
 const char* errorId(ParseError error) {
@@ -103,6 +125,12 @@ Parsed<protocol::Intent> parseIntent(std::string_view datagram) {
     return parse<protocol::Intent>(datagram, intentValidator());
 }
 
+Parsed<ToXplane> parseToXplane(std::string_view datagram) {
+    if (typeOf(datagram) == "xplaneLabels")
+        return widened<ToXplane>(parse<protocol::XplaneLabels>(datagram, labelsValidator()));
+    return widened<ToXplane>(parseIntent(datagram));
+}
+
 Parsed<protocol::XplaneState> parseXplaneState(std::string_view datagram) {
     return parse<protocol::XplaneState>(datagram, stateValidator());
 }
@@ -116,15 +144,9 @@ Parsed<protocol::EsStatus> parseEsStatus(std::string_view datagram) {
 }
 
 Parsed<FromBrowser> parseFromBrowser(std::string_view message) {
-    const auto widen = [](auto parsed) -> Parsed<FromBrowser> {
-        if (auto* error = std::get_if<LinkError>(&parsed)) return std::move(*error);
-        return FromBrowser{std::get<0>(std::move(parsed))};
-    };
-    // A message too large isn't read even for its type: either parse refuses it for its size.
-    const json j = message.size() > kMaxDatagram ? json() : json::parse(message, nullptr, false);
-    if (j.is_object() && j.value("type", json()) == "browserRequest")
-        return widen(parse<protocol::BrowserRequest>(message, browserRequestValidator()));
-    return widen(parse<protocol::BrowserSelection>(message, browserSelectionValidator()));
+    if (typeOf(message) == "browserRequest")
+        return widened<FromBrowser>(parse<protocol::BrowserRequest>(message, browserRequestValidator()));
+    return widened<FromBrowser>(parse<protocol::BrowserSelection>(message, browserSelectionValidator()));
 }
 
 Parsed<protocol::SavedViews> parseSavedViews(std::string_view text) {
@@ -134,6 +156,8 @@ Parsed<protocol::SavedViews> parseSavedViews(std::string_view text) {
 std::string encode(const protocol::Intent& message) { return json(message).dump(); }
 
 std::string encode(const protocol::XplaneState& message) { return json(message).dump(); }
+
+std::string encode(const protocol::XplaneLabels& message) { return json(message).dump(); }
 
 std::string encode(const protocol::EsRequest& message) { return json(message).dump(); }
 

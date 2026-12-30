@@ -23,6 +23,7 @@
 #include <mutex>
 #include <string>
 #include <thread>
+#include <utility>
 #include <vector>
 
 #include "browser_server.h"
@@ -37,6 +38,7 @@
 #include "spyglass/udp/loopback.h"
 #include "spyglass/vatsim/download.h"
 #include "spyglass/vatsim/plans.h"
+#include "stop_request.h"
 
 using namespace spyglass;
 
@@ -187,6 +189,7 @@ class TimerResolution {
 int run() {
     auto log = openLog();
     log->info("[APP-START] Spyglass started");
+    if (!app::watchForStop()) log->error("[APP-STOP-WATCH] closing the window will end Spyglass on the spot");
     Udp xplane(0, *log);
     constexpr udp::Peer xplanePlugin{kPluginPort};
     Udp euroScope(kEuroScopePort, *log);
@@ -207,7 +210,7 @@ int run() {
     const store::SettingFile labelFile(dataDir() / "label-style.txt");
     if (const auto kept = labelFile.load()) controller.restoreLabels(*kept);
     std::string savedLabels = controller.labelSettings();
-    std::optional<bool> labelInPicture;
+    std::optional<std::pair<sim::Sim, bool>> labelInPicture;
     vatsim::Lookup plans;
     vatsim::Download download;
     bool browserVersionShown = false;
@@ -243,6 +246,8 @@ int run() {
             if (const auto* command = std::get_if<console::Command>(&parsed))
                 show(controller.command(*command, now), *log);
         }
+        if (app::stopRequested() && !controller.quitting())
+            show(controller.command(console::Quit{}, now), *log);
         std::vector<std::string> notices;
         msfsLink.poll(now);
         if (const auto report = msfsLink.report(now)) {
@@ -321,20 +326,27 @@ int run() {
                                       night, now);
         // Until MSFS has had time to open the panel, no other window for it.
         const bool opening = msfs && msfsLink.panelOpening(now);
-        const bool ownWindow = !(msfs && inPicture) && !opening;
+        const bool xplaneDraws = controller.xplaneDrawsLabels();
+        if (const auto labels = controller.xplaneLabels(planOf, night, now))
+            xplane.send(link::encode(*labels), xplanePlugin);
+        const bool ownWindow = !(msfs && inPicture) && !opening && !xplaneDraws;
         if (controller.labelsRadar())
             overlay.show(ownWindow ? radar : std::vector<label::RadarTag>{}, night, controller.activeSim(),
                          now);
         else
             overlay.show(ownWindow ? label : std::nullopt, ownWindow ? tags : std::vector<label::Tag>{},
                          night, controller.activeSim(), now);
-        if ((label || !tags.empty() || !radar.empty()) && msfs && !opening && labelInPicture != inPicture) {
-            labelInPicture = inPicture;
-            show(
-                {inPicture ? "labels: in MSFS's picture"
-                           : "labels: in Spyglass's own window over MSFS, which a stream of MSFS leaves out; "
-                             "open \"Spyglass label\" from MSFS's toolbar to have it in the picture"},
-                *log);
+        const std::pair where{controller.activeSim(), msfs ? inPicture : xplaneDraws};
+        if ((label || !tags.empty() || !radar.empty()) && !opening && labelInPicture != where) {
+            labelInPicture = where;
+            const std::string name = msfs ? "MSFS" : "X-Plane";
+            const std::string how = msfs ? "open \"Spyglass label\" from MSFS's toolbar"
+                                         : "install the X-Plane plugin that came with this Spyglass and "
+                                           "restart X-Plane";
+            show({where.second ? "labels: in " + name + "'s picture"
+                               : "labels: in Spyglass's own window over " + name + ", which a stream of " +
+                                     name + " leaves out; " + how + " to have them in the picture"},
+                 *log);
         }
         show(controller.labelsMissing(), *log);
         if (const auto status = controller.browserStatus(now)) browser.send(link::encode(*status));
@@ -360,6 +372,15 @@ int run() {
     return 0;
 }
 
+/// Ends the process without the C library's own clean-up, which can wait for ever for the thread that is
+/// still reading the keyboard. `run` has already closed everything else.
+[[noreturn]] void endProcess(int code) {
+    spdlog::shutdown();  // writes out the log
+    std::cout.flush();
+    std::cerr.flush();
+    std::_Exit(code);
+}
+
 }  // namespace
 
 int main(int argc, char** argv) {
@@ -378,11 +399,12 @@ int main(int argc, char** argv) {
         std::cerr << bad->message << std::endl;
         return 2;
     }
+    int code = 1;
     try {
-        return run();
+        code = run();
     } catch (const std::exception& e) {
         std::cerr << e.what() << std::endl;
         if (auto log = spdlog::get("spyglass")) log->critical("[APP-FATAL] {}", e.what());
-        return 1;
     }
+    endProcess(code);
 }

@@ -133,6 +133,7 @@ std::vector<Neighbour> Neighbours::seen(const std::optional<std::string>& target
             near.push_back({.callsign = a.callsign,
                             .airframe = a.airframe,
                             .altM = a.position.altM,
+                            .middle = a.middle.value_or(a.position),
                             .flying = a.flying,
                             .active = a.movedAt && now_ - *a.movedAt < kActiveFor,
                             .rangeM = a.rangeM,
