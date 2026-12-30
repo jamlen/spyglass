@@ -228,7 +228,7 @@ namespace protocol {
         int64_t zoomOut;
     };
 
-    enum class AircraftPhase : int { GROUND, APPROACH, FLYING };
+    enum class AircraftPhase : int { STAND, TAXI, APPROACH, FLYING };
 
     struct NearbyAircraft {
         /**
@@ -241,6 +241,7 @@ namespace protocol {
          */
         std::optional<double> headingDeg;
         /**
+         * taxi: on the ground, and has moved in the last 5 minutes. stand: on the ground otherwise.
          * approach: coming down below 4,000 ft above the ground, or levelled off since. flying: any
          * other in the air. Absent or null if its height isn't known.
          */
@@ -807,6 +808,7 @@ namespace protocol {
          */
         std::optional<double> headingDeg;
         /**
+         * taxi: on the ground, and has moved in the last 5 minutes. stand: on the ground otherwise.
          * approach: coming down below 4,000 ft above the ground, or levelled off since. flying: any
          * other in the air. Absent or null if its height isn't known.
          */
@@ -1755,7 +1757,8 @@ namespace protocol {
     }
 
     inline void from_json(const json & j, AircraftPhase & x) {
-        if (j == "ground") x = AircraftPhase::GROUND;
+        if (j == "stand") x = AircraftPhase::STAND;
+        else if (j == "taxi") x = AircraftPhase::TAXI;
         else if (j == "approach") x = AircraftPhase::APPROACH;
         else if (j == "flying") x = AircraftPhase::FLYING;
         else { throw std::runtime_error("Cannot deserialize to enumeration \"AircraftPhase\""); }
@@ -1763,7 +1766,8 @@ namespace protocol {
 
     inline void to_json(json & j, const AircraftPhase & x) {
         switch (x) {
-            case AircraftPhase::GROUND: j = "ground"; break;
+            case AircraftPhase::STAND: j = "stand"; break;
+            case AircraftPhase::TAXI: j = "taxi"; break;
             case AircraftPhase::APPROACH: j = "approach"; break;
             case AircraftPhase::FLYING: j = "flying"; break;
             default: throw std::runtime_error("Unexpected value in enumeration \"AircraftPhase\": " + std::to_string(static_cast<int>(x)));

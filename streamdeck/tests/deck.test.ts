@@ -158,14 +158,14 @@ test('on the page of all aircraft, each keeps its key while it is open', () => {
   assert.deepEqual(deck.draw(XL, s).get('2,0')!.act, first);
 });
 
-test("an aircraft's key and Following say if it is on the ground or on approach", () => {
-  const art = (phase: 'ground' | 'approach' | 'flying' | null) => {
+test("an aircraft's key and Following say where it is in its flight", () => {
+  const art = (phase: 'stand' | 'taxi' | 'approach' | 'flying' | null) => {
     const s = status();
     s.nearby[0]!.phase = phase;
     const faces = new Deck().draw(XL, s);
     return [faces.get('4,2')!.art, faces.get('1,0')!.art];
   };
-  for (const key of [0, 1]) assert.equal(new Set((['ground', 'approach', 'flying', null] as const).map((p) => art(p)[key])).size, 4);
+  for (const key of [0, 1]) assert.equal(new Set((['stand', 'taxi', 'approach', 'flying', null] as const).map((p) => art(p)[key])).size, 5);
 });
 
 test('a pedal has too few keys for a page', () => {

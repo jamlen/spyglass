@@ -7,6 +7,10 @@ export const GREEN = '#5fd38a';
 export const WHITE = '#ffffff';
 export const MIST = '#9fb0cc';
 export const SKY = '#7cc8ff';
+// Where an aircraft is in its flight, with SKY for flying.
+export const STAND = '#8695ae';
+export const TAXI = '#5fd38a';
+export const APPROACH = '#ff86c4';
 
 type Weight = keyof typeof glyphs;
 type Glyph = [advance: number, path: string];
@@ -43,6 +47,10 @@ export function text(value: string, y: number, style: TextStyle = {}): string {
   }
   return `<g fill="${colour}">${out}</g>`;
 }
+
+/** `value` in dark letters on a band of `colour`, from `y` down. */
+export const band = (value: string, y: number, colour: string): string =>
+  `<rect x="6" y="${y}" width="88" height="17" rx="4" fill="${colour}"/>` + text(value, y + 13.5, { size: 14.5, colour: NAVY, room: 80 });
 
 export const line = (path: string, colour = WHITE): string =>
   `<path d="${path}" fill="none" stroke="${colour}" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/>`;

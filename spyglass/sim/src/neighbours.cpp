@@ -104,9 +104,9 @@ void Neighbours::put(Aircraft& a, rig::GeoPoint position, double headingDeg) {
     if (a.aboveGroundM && *a.aboveGroundM < kOnGroundM) a.approaching = false;
 }
 
-std::optional<Phase> Neighbours::phase(const Aircraft& a) {
+std::optional<Phase> Neighbours::phase(const Aircraft& a) const {
     if (!a.aboveGroundM) return std::nullopt;
-    if (*a.aboveGroundM < kOnGroundM) return Phase::Ground;
+    if (*a.aboveGroundM < kOnGroundM) return active(a) ? Phase::Taxi : Phase::Stand;
     return a.approaching ? Phase::Approach : Phase::Flying;
 }
 

@@ -691,13 +691,14 @@ inline constexpr const char* deckStatus = R"schema({
             "description": "Its true heading, or null if not known."
           },
           "phase": {
-            "description": "approach: coming down below 4,000 ft above the ground, or levelled off since. flying: any other in the air. Absent or null if its height isn't known.",
+            "description": "taxi: on the ground, and has moved in the last 5 minutes. stand: on the ground otherwise. approach: coming down below 4,000 ft above the ground, or levelled off since. flying: any other in the air. Absent or null if its height isn't known.",
             "anyOf": [
               {
                 "title": "AircraftPhase",
                 "type": "string",
                 "enum": [
-                  "ground",
+                  "stand",
+                  "taxi",
                   "approach",
                   "flying"
                 ]
@@ -1850,13 +1851,14 @@ inline constexpr const char* xplaneState = R"schema({
             "description": "From the camera."
           },
           "phase": {
-            "description": "approach: coming down below 4,000 ft above the ground, or levelled off since. flying: any other in the air. Absent or null if its height isn't known.",
+            "description": "taxi: on the ground, and has moved in the last 5 minutes. stand: on the ground otherwise. approach: coming down below 4,000 ft above the ground, or levelled off since. flying: any other in the air. Absent or null if its height isn't known.",
             "anyOf": [
               {
                 "title": "AircraftPhase",
                 "type": "string",
                 "enum": [
-                  "ground",
+                  "stand",
+                  "taxi",
                   "approach",
                   "flying"
                 ]

@@ -95,17 +95,34 @@ std::optional<sim::Phase> after(std::initializer_list<double> heightsM) {
 
 }  // namespace
 
-TEST_CASE("an aircraft is on the ground, on approach or flying otherwise") {
+TEST_CASE("an aircraft is on stand, on approach or flying otherwise") {
     using enum sim::Phase;
-    CHECK(after({3, 3}) == Ground);
+    CHECK(after({3, 3}) == Stand);
     CHECK(after({900, 885}) == Approach);
     CHECK(after({900, 915}) == Flying);         // Taking off.
     CHECK(after({900, 900}) == Flying);         // Not known to be coming down.
     CHECK(after({3000, 2980}) == Flying);       // Too high to be near landing.
     CHECK(after({900, 885, 885}) == Approach);  // Levelled off on the way.
     CHECK(after({200, 185, 215}) == Flying);    // Went around.
-    CHECK(after({30, 15, 3}) == Ground);        // Landed.
+    CHECK(after({40, 20, 3}) == Taxi);          // Landed.
     CHECK(after({30, 15, 3, 60}) == Flying);    // And took off again.
+}
+
+TEST_CASE("an aircraft on the ground taxies once it moves, until it has stood for some minutes") {
+    Around a;
+    // Listed there every 4 s for `time`; gives its phase at the end.
+    const auto standAt = [&](double northM, sim::Clock::duration time) {
+        for (const auto end = a.now + time; a.now < end;) {
+            a.now += 4s;
+            a.frame();
+            a.n.listed(1, "BAW1", north(northM), {"A320", 34}, 90, 3);
+        }
+        return a.n.around().at(0).phase;
+    };
+    CHECK(standAt(500, 4s) == sim::Phase::Stand);
+    CHECK(standAt(500 + sim::kActiveM + 1, 4s) == sim::Phase::Taxi);
+    CHECK(standAt(500 + sim::kActiveM + 1, sim::kActiveFor - 8s) == sim::Phase::Taxi);
+    CHECK(standAt(500 + sim::kActiveM + 1, 12s) == sim::Phase::Stand);
 }
 
 TEST_CASE("an aircraft whose height isn't known is in no phase") {

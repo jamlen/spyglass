@@ -6,7 +6,7 @@ import * as art from './art';
 import type { Ask } from './connection';
 import { byDistance, keep } from './slots';
 
-const { AMBER, GREEN, MIST, SKY, WHITE } = art;
+const { AMBER, APPROACH, GREEN, MIST, SKY, STAND, TAXI, WHITE } = art;
 
 /** One of Spyglass's keys on the deck. `id` names it to Stream Deck. */
 export interface Key {
@@ -413,12 +413,13 @@ export class Deck {
   }
 }
 
-const PHASES = { ground: ['On ground', MIST], approach: ['Approach', SKY], flying: ['Flying', WHITE] } as const;
+const PHASES = { stand: ['On stand', STAND], taxi: ['Taxiing', TAXI], approach: ['Approach', APPROACH], flying: ['Flying', SKY] } as const;
+
+const phaseColour = (phase: DeckAircraft['phase'] | undefined): string => (phase ? PHASES[phase][1] : WHITE);
 
 /** What an aircraft's key says of it: its callsign, where it is in its flight if that is known, and `about`. */
-function tag(callsign: string, phase: DeckAircraft['phase'] | undefined, about: string): string {
-  const [words, colour] = phase ? PHASES[phase] : ['', MIST];
-  return art.text(callsign, 57, { size: 20 }) + art.text(words, 74, { size: 15, colour }) + art.text(about, 91, { size: 13, colour: MIST, weight: 'plain' });
+function tag(callsign: string, phase: DeckAircraft['phase'] | undefined, about: string, colour = WHITE): string {
+  return art.text(callsign, 56, { size: 20, colour }) + (phase ? art.band(PHASES[phase][0], 61, PHASES[phase][1]) : '') + art.text(about, 93, { size: 13, colour: MIST, weight: 'plain' });
 }
 
 const empty = (): Face => ({ art: '', dim: false, act: null });
@@ -462,12 +463,11 @@ function aircraftFace(all: readonly DeckAircraft[], callsign: string | null, s: 
   const a = all.find((each) => each.callsign === callsign);
   if (!a || !s) return empty();
   const followed = s.following?.callsign === a.callsign;
-  const colour = followed ? AMBER : WHITE;
   return {
     art:
       (followed ? art.ring(21, 17, AMBER) : '') +
-      art.aircraft(50, 21, 0.11, a.headingDeg ?? 45, colour) +
-      tag(a.callsign, a.phase, [a.aircraftType, `${a.distanceNm.toFixed(1)} NM`].filter(Boolean).join('  ')),
+      art.aircraft(50, 21, 0.11, a.headingDeg ?? 45, phaseColour(a.phase)) +
+      tag(a.callsign, a.phase, [a.aircraftType, `${a.distanceNm.toFixed(1)} NM`].filter(Boolean).join('  '), followed ? AMBER : WHITE),
     dim: false,
     act: { command: `track ${a.callsign}` },
   };

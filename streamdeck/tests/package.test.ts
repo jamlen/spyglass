@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { strFromU8, unzipSync } from 'fflate';
-import { dials, keys, PLUGIN } from '../src/actions';
+import { actionIds, actionOf, actions, dialOf, dials, keyOf, keys, PLUGIN } from '../src/actions';
 import { layouts } from '../src/layouts';
 import { deckFiles, dockFiles, pageFolder } from '../src/package';
 
@@ -11,9 +11,10 @@ const read = (file: string | Uint8Array | undefined) => JSON.parse(file as strin
 test('every image and profile a manifest names is there', () => {
   const deck = deckFiles('1.2.3', ICON);
   const manifest = read(deck['manifest.json']);
-  assert.equal(manifest.Actions.length, Object.keys(keys).length + Object.keys(dials).length);
+  assert.equal(manifest.Actions.length, actionIds.length);
   for (const action of manifest.Actions) {
     assert.ok(`${action.Icon}.svg` in deck, action.Icon);
+    assert.ok(action.PropertyInspectorPath in deck);
     assert.ok(`${action.States[0].Image}.svg` in deck, action.States[0].Image);
   }
   for (const profile of manifest.Profiles) assert.ok(`${profile.Name}.streamDeckProfile` in deck, profile.Name);
@@ -29,10 +30,24 @@ test("each profile is for its device, with the plugin's own actions", () => {
     const top = JSON.parse(strFromU8(inside.find(([path]) => path.split('/').length === 2)![1]));
     assert.equal(top.Device.Model, layout.model);
     const page = JSON.parse(strFromU8(inside.find(([path]) => path.includes(pageFolder(top.Pages.Current)))![1]));
-    const placed = page.Controllers.flatMap((c: { Actions: Record<string, { UUID: string }> }) => Object.values(c.Actions));
+    const placed = page.Controllers.flatMap((c: { Actions: Record<string, { UUID: string; Settings: { does: string } }> }) => Object.values(c.Actions));
     assert.equal(placed.length, layout.keys.flat().length + (layout.dials?.length ?? 0));
-    for (const action of placed) assert.ok(action.UUID.startsWith(`${PLUGIN}.`));
+    const wanted = [...layout.keys.flat(), ...(layout.dials ?? [])];
+    placed.forEach((action: { UUID: string; Settings: { does: string } }, i: number) => {
+      assert.equal(action.Settings.does, wanted[i]);
+      assert.equal(action.UUID, `${PLUGIN}.${actionOf(wanted[i]!)}`);
+    });
   }
+});
+
+test('each key and dial is one choice of one action', () => {
+  const all = <T>(lists: readonly (readonly T[])[]) => lists.flat().sort();
+  assert.deepEqual(all<string>(actionIds.map((id) => actions[id].keys)), Object.keys(keys).sort());
+  assert.deepEqual(all<string>(actionIds.map((id) => actions[id].dials)), Object.keys(dials).sort());
+  assert.equal(keyOf('camera', { does: 'left' }), 'left');
+  assert.equal(keyOf('camera', {}), 'camera');
+  assert.equal(keyOf('camera', { does: 'zoom-in' }), 'camera');
+  assert.equal(dialOf('camera', { does: 'dial-tilt' }), 'dial-tilt');
 });
 
 test('the layouts fill each device', () => {

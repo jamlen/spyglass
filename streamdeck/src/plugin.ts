@@ -1,6 +1,6 @@
 // Joins the Stream Deck's software to Spyglass: key presses in, faces and requests out.
 import WebSocket from 'ws';
-import { dials, keys, PLUGIN, type DialId, type KeyId } from './actions';
+import { actions, dialOf, keyOf, PLUGIN, type ActionId, type DialId, type KeyId } from './actions';
 import { keySvg } from './art';
 import { Connection, DECK_PORT, DOCK_PORT } from './connection';
 import { Deck, type Key, type Outcome } from './deck';
@@ -99,6 +99,15 @@ function keyEvent(event: string, key: KeyId, context: string, device: Device, pa
       draw(device);
       connection.ask({});
       return;
+    case 'didReceiveSettings': {
+      const changed = device.keys.get(context);
+      if (!changed) return;
+      stopTimer(context);
+      changed.key = key;
+      draw(device);
+      connection.ask({});
+      return;
+    }
     case 'willDisappear':
       stopTimer(context);
       device.keys.delete(context);
@@ -120,6 +129,11 @@ function dialEvent(event: string, dial: DialId, context: string, device: Device,
       device.dials.set(context, { dial, sent: '', turned: false });
       draw(device);
       connection.ask({});
+      return;
+    case 'didReceiveSettings':
+      if (!shown) return;
+      shown.dial = dial;
+      draw(device);
       return;
     case 'willDisappear':
       device.dials.delete(context);
@@ -143,8 +157,9 @@ const host = new Host(process.argv, ({ event, action, context, device: id = '', 
   const name = action.slice(PLUGIN.length + 1);
   const device = devices.get(id) ?? { deck: new Deck(), keys: new Map(), dials: new Map() };
   devices.set(id, device);
-  if (name in keys) keyEvent(event, name as KeyId, context, device, payload);
-  else if (name in dials) dialEvent(event, name as DialId, context, device, payload);
+  if (!(name in actions)) return;
+  if (payload.controller === 'Encoder' || device.dials.has(context)) dialEvent(event, dialOf(name as ActionId, payload.settings), context, device, payload);
+  else keyEvent(event, keyOf(name as ActionId, payload.settings), context, device, payload);
 });
 
 connection.beat();

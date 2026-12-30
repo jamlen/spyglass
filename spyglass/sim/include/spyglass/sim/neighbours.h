@@ -145,7 +145,7 @@ class Neighbours {
     // Within `kOwnWithinM` of the user's aircraft.
     bool own(const Aircraft& a) const;
     bool active(const Aircraft& a) const;
-    static std::optional<Phase> phase(const Aircraft& a);
+    std::optional<Phase> phase(const Aircraft& a) const;
     static double nearM(const Aircraft& a) { return a.flying ? kNearFlyingM : kNearM; }
 
     NeighbourTuning tuning_;

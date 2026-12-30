@@ -50,7 +50,10 @@ model of Stream Deck.
    (jamlen, 30-Dec), parked or not. The user's own keys follow that order as it
    changes. The page of them all keeps the order it opened in, so that a key
    can't move under a finger.
-   Each says if it is on the ground, on approach or flying otherwise. In X-Plane
+   Each says if it is on stand, taxiing, on approach or flying otherwise, in a
+   colour of its own (jamlen, 30-Dec). One on the ground is taxiing if it has
+   moved in the last 5 minutes, as in ADR 0015 rule 9, so that it isn't on stand
+   at a holding point; Spyglass doesn't know where the stands are. In X-Plane
    its height comes from a probe of the terrain, as XPMP2, the library most
    VATSIM traffic comes through, doesn't fill `weight_on_wheels`. No sim says
    which aircraft are on approach: it is one that comes down below 4,000 ft above
@@ -58,8 +61,12 @@ model of Stream Deck.
 8. **A ready-made profile for each Stream Deck** whose model number is known:
    the 15-key ones, Mini, XL, Mobile, Pedal, +, Neo and + XL. Elgato doesn't
    document the file, so it is made to match what its app exports.
-9. **Text on the keys is drawn as outlines** of the website's font, as Stream
-   Deck draws an SVG's text only with fonts the PC has.
+9. **The software's list has five actions**: Camera, Zoom, Labels, Saved views
+   and Aircraft (jamlen, 30-Dec). What a key or dial does is chosen in the
+   action's settings, on one page that both makers' software shows. One action
+   for each key made a list of 28.
+10. **Text on the keys is drawn as outlines** of the website's font, as Stream
+    Deck draws an SVG's text only with fonts the PC has.
 
 ## Consequences
 

@@ -3,36 +3,24 @@
 import { createHash } from 'node:crypto';
 import { Resvg } from '@resvg/resvg-js';
 import { strToU8, zipSync, type Zippable } from 'fflate';
-import { dials, keys, PLUGIN, type DialId, type KeyId } from './actions';
-import { aircraft, keySvg, line, listSvg, ring, WHITE } from './art';
+import { actionIds, actionOf, actions, PLUGIN, type ActionId, type DialId, type KeyId } from './actions';
+import { aircraft, dot, keySvg, line, listSvg, ring, WHITE } from './art';
 import { Deck } from './deck';
 import { layouts, type Layout } from './layouts';
+import { settingsPage } from './settings';
 
 const json = (value: unknown): string => JSON.stringify(value, null, 2) + '\n';
 
-/** Its plain face, which Stream Deck shows until the plugin draws it. */
-const faceOf = (key: KeyId): string => new Deck().draw([{ id: '', key, row: 0, column: 0 }], null).get('')!.art;
+/** A new key's plain face, which Stream Deck shows until the plugin draws it. */
+const faceOf = (action: ActionId): string => new Deck().draw([{ id: '', key: actions[action].keys[0], row: 0, column: 0 }], null).get('')!.art;
 
-const DIAL_ICONS: Record<DialId, string> = {
-  'dial-aircraft': aircraft(50, 50, 0.4, 45),
-  'dial-zoom': line('M50 20V80M20 50H80'),
-  'dial-look': line('M12 50H88M30 32L12 50L30 68M70 32L88 50L70 68'),
-  'dial-tilt': line('M50 12V88M32 30L50 12L68 30M32 70L50 88L68 70'),
-  'dial-view': line('M50 88C50 88 18 58 18 40A32 32 0 0 1 82 40C82 58 50 88 50 88Z'),
-  'dial-labels': line('M12 28H88V72H12ZM28 50H72'),
-};
-
-/** The art for a list icon: a key's drawing without its words is still clear at 20 pixels. */
-const listIcon = (key: KeyId): string => {
-  const words: Partial<Record<KeyId, string>> = {
-    autozoom: ring(42, 26, WHITE) + line('M62 62L84 84M42 32V52M32 42H52'),
-    labels: DIAL_ICONS['dial-labels'],
-    'label-style': line('M12 24H88V56H12ZM12 76H60'),
-    'label-colour': ring(50, 32, WHITE) + `<path d="M50 18A32 32 0 0 1 50 82Z" fill="${WHITE}"/>`,
-    swing: line('M14 70A40 40 0 0 1 84 58M84 58L88 36M84 58L62 52'),
-  };
-  // Words are the only groups with a fill of their own.
-  return words[key] ?? faceOf(key).replace(/<g fill="[^"]*">.*?<\/g>/g, '');
+/** The art for the list of actions: no words, as it is drawn at 20 pixels. */
+const ICONS: Record<ActionId, string> = {
+  camera: ring(50, 34, WHITE) + dot(50, 14, WHITE),
+  zoom: ring(42, 26, WHITE) + line('M62 62L84 84M42 32V52M32 42H52'),
+  labels: line('M12 28H88V72H12ZM28 50H72'),
+  views: line('M50 88C50 88 18 58 18 40A32 32 0 0 1 82 40C82 58 50 88 50 88Z'),
+  aircraft: aircraft(50, 50, 0.4, 45),
 };
 
 /** Mirabox's software reads much the same manifest, but has no profiles for a plugin to bring. */
@@ -44,13 +32,14 @@ function dockManifest(version: string): string {
     CategoryIcon: 'imgs/plugin.png',
     Software: { MinimumVersion: '3.10.188.226' },
     Nodejs: { Version: '20' },
-    Actions: (Object.keys(keys) as KeyId[]).map((key) => ({
-      UUID: `${PLUGIN}.${key}`,
-      Name: keys[key][0],
-      Tooltip: keys[key][1],
-      Icon: `imgs/${key}.png`,
+    Actions: actionIds.map((id) => ({
+      UUID: `${PLUGIN}.${id}`,
+      Name: actions[id].name,
+      Tooltip: actions[id].tooltip,
+      Icon: `imgs/${id}.png`,
+      PropertyInspectorPath: 'settings.html',
       Controllers: ['Keypad'],
-      States: [{ Image: `imgs/${key}.png` }],
+      States: [{ Image: `imgs/${id}.png` }],
       UserTitleEnabled: false,
       DisableAutomaticStates: true,
     })),
@@ -82,30 +71,19 @@ export function manifest(version: string): string {
     Icon: 'imgs/plugin',
     Software: { MinimumVersion: '7.1' },
     Nodejs: { Version: '24' },
-    Actions: [
-      ...(Object.keys(keys) as KeyId[]).map((key) => ({
-        UUID: `${PLUGIN}.${key}`,
-        Name: keys[key][0],
-        Tooltip: keys[key][1],
-        Icon: `imgs/actions/${key}`,
-        Controllers: ['Keypad'],
-        States: [{ Image: `imgs/keys/${key}` }],
-        // The plugin draws the words itself.
-        UserTitleEnabled: false,
-        DisableAutomaticStates: true,
-      })),
-      ...(Object.keys(dials) as DialId[]).map((dial) => ({
-        UUID: `${PLUGIN}.${dial}`,
-        Name: dials[dial][0],
-        Tooltip: dials[dial][1],
-        Icon: `imgs/actions/${dial}`,
-        Controllers: ['Encoder'],
-        Encoder: { layout: 'layouts/dial.json', TriggerDescription: { Rotate: dials[dial][2], Push: dials[dial][3], Touch: dials[dial][3] } },
-        States: [{ Image: `imgs/actions/${dial}` }],
-        UserTitleEnabled: false,
-        SupportedInMultiActions: false,
-      })),
-    ],
+    Actions: actionIds.map((id) => ({
+      UUID: `${PLUGIN}.${id}`,
+      Name: actions[id].name,
+      Tooltip: actions[id].tooltip,
+      Icon: `imgs/actions/${id}`,
+      PropertyInspectorPath: 'settings.html',
+      Controllers: ['Keypad', 'Encoder'],
+      Encoder: { layout: 'layouts/dial.json', TriggerDescription: { Rotate: actions[id].turn, Push: actions[id].push, Touch: actions[id].push } },
+      States: [{ Image: `imgs/keys/${id}` }],
+      // The plugin draws the words itself.
+      UserTitleEnabled: false,
+      DisableAutomaticStates: true,
+    })),
     Profiles: layouts.map((l) => ({ Name: `profiles/${l.file}`, DeviceType: l.type, Readonly: false, DontAutoSwitchWhenInstalled: false })),
   });
 }
@@ -129,19 +107,19 @@ export function pageFolder(id: string): string {
  */
 export function profile(layout: Layout, version: string): Uint8Array {
   const plugin = { Name: 'Spyglass', UUID: PLUGIN, Version: `${version}.0` };
-  const action = (id: KeyId | DialId, name: string, place: string) => ({
+  const action = (id: KeyId | DialId, place: string) => ({
     ActionID: uuid(`${layout.file}/${place}`),
     LinkedTitle: true,
-    Name: name,
+    Name: actions[actionOf(id)].name,
     Plugin: plugin,
-    Settings: {},
+    Settings: { does: id },
     State: 0,
     States: [{}],
-    UUID: `${PLUGIN}.${id}`,
+    UUID: `${PLUGIN}.${actionOf(id)}`,
   });
   // "column,row"
-  const onKeys = Object.fromEntries(layout.keys.flatMap((row, r) => row.map((key, c) => [`${c},${r}`, action(key, keys[key][0], `key ${c},${r}`)])));
-  const onDials = Object.fromEntries((layout.dials ?? []).map((dial, i) => [`${i},0`, action(dial, dials[dial][0], `dial ${i}`)]));
+  const onKeys = Object.fromEntries(layout.keys.flatMap((row, r) => row.map((key, c) => [`${c},${r}`, action(key, `key ${c},${r}`)])));
+  const onDials = Object.fromEntries((layout.dials ?? []).map((dial, i) => [`${i},0`, action(dial, `dial ${i}`)]));
   const controllers = [{ Actions: onKeys, Type: 'Keypad' }, ...(layout.dials ? [{ Actions: onDials, Type: 'Encoder' }] : [])];
 
   const main = uuid(`${layout.file}/page`);
@@ -165,23 +143,23 @@ type Files = Record<string, string | Uint8Array>;
 export function deckFiles(version: string, icon: string): Files {
   const out: Files = {
     'manifest.json': manifest(version),
+    'settings.html': settingsPage(),
     'imgs/plugin.png': png(icon, 256),
     'imgs/plugin@2x.png': png(icon, 512),
     'imgs/category.svg': listSvg(ring(50, 38, WHITE) + aircraft(50, 51, 0.24, 45)),
   };
-  for (const key of Object.keys(keys) as KeyId[]) {
-    out[`imgs/keys/${key}.svg`] = keySvg(faceOf(key));
-    out[`imgs/actions/${key}.svg`] = listSvg(listIcon(key));
+  for (const id of actionIds) {
+    out[`imgs/keys/${id}.svg`] = keySvg(faceOf(id));
+    out[`imgs/actions/${id}.svg`] = listSvg(ICONS[id]);
   }
-  for (const dial of Object.keys(dials) as DialId[]) out[`imgs/actions/${dial}.svg`] = listSvg(DIAL_ICONS[dial]);
   for (const layout of layouts) out[`profiles/${layout.file}.streamDeckProfile`] = profile(layout, version);
   return out;
 }
 
 /** The same for Mirabox's software. */
 export function dockFiles(version: string, icon: string): Files {
-  const out: Files = { 'manifest.json': dockManifest(version), 'imgs/plugin.png': png(icon, 128) };
-  for (const key of Object.keys(keys) as KeyId[]) out[`imgs/${key}.png`] = png(keySvg(faceOf(key)), 144);
+  const out: Files = { 'manifest.json': dockManifest(version), 'settings.html': settingsPage(), 'imgs/plugin.png': png(icon, 128) };
+  for (const id of actionIds) out[`imgs/${id}.png`] = png(keySvg(faceOf(id)), 144);
   return out;
 }
 

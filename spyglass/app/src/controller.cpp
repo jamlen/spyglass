@@ -301,8 +301,10 @@ protocol::BrowserLabel toBrowser(console::LabelMode mode) {
 std::optional<protocol::AircraftPhase> toDeck(std::optional<sim::Phase> phase) {
     if (!phase) return std::nullopt;
     switch (*phase) {
-        case sim::Phase::Ground:
-            return protocol::AircraftPhase::GROUND;
+        case sim::Phase::Stand:
+            return protocol::AircraftPhase::STAND;
+        case sim::Phase::Taxi:
+            return protocol::AircraftPhase::TAXI;
         case sim::Phase::Approach:
             return protocol::AircraftPhase::APPROACH;
         case sim::Phase::Flying:
@@ -314,8 +316,10 @@ std::optional<protocol::AircraftPhase> toDeck(std::optional<sim::Phase> phase) {
 std::optional<sim::Phase> fromWire(std::optional<protocol::AircraftPhase> phase) {
     if (!phase) return std::nullopt;
     switch (*phase) {
-        case protocol::AircraftPhase::GROUND:
-            return sim::Phase::Ground;
+        case protocol::AircraftPhase::STAND:
+            return sim::Phase::Stand;
+        case protocol::AircraftPhase::TAXI:
+            return sim::Phase::Taxi;
         case protocol::AircraftPhase::APPROACH:
             return sim::Phase::Approach;
         case protocol::AircraftPhase::FLYING:

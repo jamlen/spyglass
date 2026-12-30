@@ -49,7 +49,7 @@ struct Neighbour {
 };
 
 /// Where an aircraft is in its flight, as far as its height and climb tell.
-enum class Phase { Ground, Approach, Flying };
+enum class Phase { Stand, Taxi, Approach, Flying };
 
 /// An aircraft near the camera in any direction, to pick one to follow (ADR 0022).
 struct Nearby {

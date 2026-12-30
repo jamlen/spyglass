@@ -2,6 +2,7 @@
 // SOOMFON's. They speak the same messages over a WebSocket (ADR 0022 rule 3):
 // https://docs.elgato.com/streamdeck/sdk/references/websocket/plugin
 import WebSocket from 'ws';
+import type { Settings } from './actions';
 
 /** What this reads of the software's events. Events about the software or a device have less. */
 export interface HostEvent {
@@ -10,6 +11,9 @@ export interface HostEvent {
   context?: string;
   device?: string;
   payload?: {
+    settings?: Settings;
+    /** `Encoder` for a dial. Mirabox's may leave it out. */
+    controller?: string;
     coordinates?: { column: number; row: number };
     isInMultiAction?: boolean;
     ticks?: number;

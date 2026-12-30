@@ -148,13 +148,14 @@ export interface DeckAircraft {
      */
     headingDeg: number | null;
     /**
+     * taxi: on the ground, and has moved in the last 5 minutes. stand: on the ground otherwise.
      * approach: coming down below 4,000 ft above the ground, or levelled off since. flying: any
      * other in the air. Absent or null if its height isn't known.
      */
     phase: AircraftPhase | null;
 }
 
-export type AircraftPhase = "ground" | "approach" | "flying";
+export type AircraftPhase = "stand" | "taxi" | "approach" | "flying";
 
 export interface DeckView {
     headingDeg: number;
@@ -449,7 +450,8 @@ const typeMap: any = {
         "radar",
     ],
     "AircraftPhase": [
-        "ground",
+        "stand",
+        "taxi",
         "approach",
         "flying",
     ],
