@@ -14,11 +14,11 @@ class SettingFile {
   public:
     explicit SettingFile(std::filesystem::path path) : path_(std::move(path)) {}
 
-    /// The word saved last, or nothing if there is none.
+    /// The line saved last, or nothing if there is none.
     std::optional<std::string> load() const;
 
-    /// Replaces the word, creating the folder if needed.
-    std::optional<StoreError> save(const std::string& word) const;
+    /// Replaces the line, creating the folder if needed.
+    std::optional<StoreError> save(const std::string& line) const;
 
   private:
     std::filesystem::path path_;

@@ -1073,15 +1073,25 @@ TEST_CASE("the box says whether the aircraft climbs") {
     c.received(report(protocol::CameraHold::HELD, 1, 3, t), kT0 + 5s);
     CHECK(boxesOf(c).at(0).trend == label::Trend::Descending);
 }
-TEST_CASE("the style is given by name to keep, and restored without turning the labels on") {
+TEST_CASE("the label settings are given by name to keep, and restored") {
     Controller c(session::Range::standard());
-    CHECK(c.labelStyle() == "card");
-    c.restoreLabelStyle("radar");
+    CHECK(c.labelSettings() == "card off auto");
+    c.restoreLabels("radar all night");
     CHECK(c.labelsRadar());
-    CHECK(c.labelStyle() == "radar");
+    CHECK(c.labelSettings() == "radar all night");
+    c.restoreLabels("nonsense");
+    CHECK(c.labelSettings() == "radar all night");
+}
+TEST_CASE("the style alone, as Spyglass 0.2.1 kept it, leaves the labels off") {
+    Controller c(session::Range::standard());
+    c.restoreLabels("radar");
+    CHECK(c.labelSettings() == "radar off auto");
     CHECK(c.command(console::Status{}, kT0).at(5) == "labels: off; in the radar style");
-    c.restoreLabelStyle("nonsense");
-    CHECK(c.labelsRadar());
+}
+TEST_CASE("labels kept on stay off where Spyglass can't draw them") {
+    Controller c(session::Range::standard(), 0, sim::Sim::XPlane);
+    c.restoreLabels("radar all night");
+    CHECK(c.labelSettings() == "radar off night");
 }
 TEST_CASE("labels radar from EuroScope sets the style") {
     Controller c = following();

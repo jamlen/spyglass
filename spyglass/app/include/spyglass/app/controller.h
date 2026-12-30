@@ -198,9 +198,11 @@ class Controller {
     /// Whether the labels are a controller's, given by `radarTags`, and not `label` and `tags`.
     bool labelsRadar() const { return style_ == console::LabelStyle::Radar; }
 
-    /// The labels' style by name, to keep between runs, and the one kept: a name that isn't one is ignored.
-    std::string labelStyle() const;
-    void restoreLabelStyle(const std::string& name);
+    /// The labels' style, which aircraft have one, and their look, as in "radar all night", to keep between
+    /// runs, and the ones kept: a word that is none of them is ignored. The style is first, as 0.2.1 and
+    /// earlier read only that.
+    std::string labelSettings() const;
+    void restoreLabels(const std::string& settings);
 
     /// The boxes to show in the radar style, on the same aircraft as `label` and `tags`: the one followed
     /// first, then the nearest.

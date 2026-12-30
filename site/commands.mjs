@@ -123,7 +123,7 @@ export const groups = [
       {
         id: "labels-mode",
         form: "labels off|on|active|all",
-        what: "Chooses which aircraft have a label. They are off when Spyglass starts.",
+        what: "Chooses which aircraft have a label. They start off, and Spyglass remembers your choice.",
         examples: [
           ["labels on", "Only the aircraft you follow"],
           ["labels all", "Also every aircraft in view within 3 NM of the camera, or 10 NM if it is in the air"],
@@ -143,7 +143,7 @@ export const groups = [
       {
         id: "labels-look",
         form: "labels auto|day|night",
-        what: "Chooses light or dark labels.",
+        what: "Chooses light or dark labels. Spyglass remembers your choice.",
         examples: [
           ["labels auto", "Dark when it is night in the sim"],
           ["labels day", "Always light"],
