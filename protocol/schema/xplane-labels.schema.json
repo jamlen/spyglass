@@ -1,0 +1,53 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "xplane-labels.schema.json",
+  "title": "XplaneLabels",
+  "description": "App to X-Plane plugin: the labels to draw while the camera is held (ADR 0015 rule 15). Only for a plugin whose xplaneState says it drawsLabels.",
+  "type": "object",
+  "properties": {
+    "v": {
+      "type": "integer",
+      "const": 2
+    },
+    "type": {
+      "type": "string",
+      "const": "xplaneLabels"
+    },
+    "seq": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "style": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "enum": [
+        "card",
+        "radar",
+        null
+      ],
+      "title": "XplaneLabelStyle",
+      "description": "How they look; absent: no labels. Which aircraft have one is up to the intent's target and others."
+    },
+    "night": {
+      "type": "boolean",
+      "description": "Whether they are dark."
+    },
+    "flights": {
+      "type": "array",
+      "maxItems": 41,
+      "items": {
+        "$ref": "label-flight.schema.json"
+      },
+      "description": "The flights of the aircraft with a label. One that isn't here has a label with what X-Plane knows."
+    }
+  },
+  "required": [
+    "v",
+    "type",
+    "seq",
+    "night",
+    "flights"
+  ]
+}

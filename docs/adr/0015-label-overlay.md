@@ -1,4 +1,4 @@
-# 0015: The followed aircraft's label is a panel in MSFS, or Spyglass's own window over the sim
+# 0015: The labels are drawn in the sim's own picture, or in Spyglass's own window over it
 
 - Status: Proposed
 - Date: 2026-12-26
@@ -11,8 +11,8 @@ Flightradar24's AR view: callsign, airline, route with cities, aircraft type
 and distance, with a pointer to the aircraft. It must be asked for: xPilot
 already draws simple tags in X-Plane.
 
-- **The user streams MSFS**, capturing MSFS alone. Another program's window
-  over it isn't in the stream.
+- **The user streams the sim**, capturing it alone: MSFS at first, and X-Plane
+  too since 2026-12-30. Another program's window over it isn't in the stream.
 - **MSFS 2024** gives an outside program no way to draw in its picture
   itself.
   `SimConnect_Text` is
@@ -36,12 +36,12 @@ elsewhere while the camera glides to it.
 ## Decision
 
 1. **In MSFS, a panel draws the label** (`spyglass/msfs/panel`), when it is
-   installed and open. **Otherwise, and in X-Plane, it is in a window of
-   `spyglass.exe`'s own** laid over the sim's window, one for each label:
+   installed and open. **In X-Plane, Spyglass's plugin draws it** (rule 15).
+   **Otherwise it is in a window of `spyglass.exe`'s own** laid over the sim's window, one for each label:
    layered (per-pixel alpha), taking no clicks and never the focus. The
    console says which.
 2. **It is off until `labels on`**, in the console or after `.spyglass`
-   (`label`, its first name, still works), and is
+   (`label`, its first name, still works), which is kept between runs. It is
    shown only while the camera is held and the sim shows the aircraft.
 3. **It goes under the aircraft**, clear of its wheels, with a pointer up to
    it; xPilot's tag has the space above. With no room below, it goes over
@@ -101,8 +101,8 @@ elsewhere while the camera glides to it.
    (`sim/neighbours.h`), from X-Plane's TCAS targets, every frame. The intent
    asks for them (`others`: `all` or `active`) and `xplaneState` carries the
    nearest 40 in the view, 20 times a second while it does: a full one is
-   under 8 KB (ADR 0002 rule 2). There it is 0.06 s later: Spyglass's
-   windows glide to each new place until the next is due, as the panel does. In
+   under 8 KB (ADR 0002 rule 2). When Spyglass's windows draw them, that is where they
+   will be 0.06 s later: the windows glide to each new place until the next is due, as the panel does. In
    steps they were seen to follow a pan unevenly (X-Plane, 2026-12-28). An older plugin
    ignores `others`: the followed aircraft alone then has a label, and the
    console and the browser extension's menu say to update the plugin.
@@ -121,7 +121,7 @@ elsewhere while the camera glides to it.
     `labels day` and `labels night` fix the look. A logo keeps a grey
     background, as many logos are dark.
 11. **`label/` decides, `overlay/` and the panel draw**: the text, size and
-   placement are portable and tested on the host; the Win32, GDI+ and
+   placement are portable and tested on the host; the Win32, GDI+, OpenGL and
    JavaScript parts are thin.
 12. **Spyglass and the panel talk over CommBus**, in JSON. The panel says once
     a second how large the picture is (0 by 0 while it is closed); quiet for
@@ -144,7 +144,8 @@ elsewhere while the camera glides to it.
     camera, and a line to the aircraft. The followed aircraft's box has a thick
     yellow border, the others' a thin grey one. Either command turns the labels
     on if they are off. The style is kept between runs, in
-    `%LOCALAPPDATA%\Spyglass\label-style.txt`; whether the labels are on isn't.
+    `%LOCALAPPDATA%\Spyglass\label-style.txt`; so are which aircraft have a label
+    and the light or dark look.
     - The altitude is the sim's, above sea level, so it is always `A` and never
       a flight level.
     - The arrow is worked out from altitudes 3 s apart, from 200 ft a minute, as
@@ -153,6 +154,29 @@ elsewhere while the camera glides to it.
       the flight plan on VATSIM; without either it is left out.
     - A box goes above its aircraft to the left, or else to another side, and
       none covers another.
+
+15. **X-Plane's plugin draws the labels in X-Plane's own picture**, so a stream
+    of X-Plane has them. Asked for on 2026-12-30.
+    - It uses the same code as Spyglass's window: `label/` for the text and the
+      places, and `overlay/`'s GDI+ drawing (`draw.h`) for each label's picture,
+      which goes in an OpenGL texture. So all the styles look the same, and
+      logos come straight from `%LOCALAPPDATA%\Spyglass\logos`.
+    - The app sends `xplaneLabels`: the style, day or night, and what it knows of
+      each flight (route, type, wake category, airline). It sends it when it changes
+      and once a second. The plugin knows the rest: the altitude, the distance and
+      the place.
+    - **The place comes from X-Plane's own matrices** for that frame, as in
+      [X-Plane's sample](https://developer.x-plane.com/code-sample/coachmarks), so
+      it is right for any field of view, zoom and window shape, and has no lag to
+      make up for. Working it out from a view width put the labels too low when
+      that was MSFS's.
+    - `xplaneState` says whether the plugin draws them (`drawsLabels`). If not,
+      as with an older plugin, Spyglass's window does, and the console says that a
+      stream leaves it out.
+    - The drawing callback is there only while there are labels, and draws at most two
+      labels' pictures anew in a frame. Each label's texture is bound with OpenGL's own call as
+      well as X-Plane's, which seems to skip the texture it bound last: a label alone in
+      the picture vanished (2026-12-30). They are under X-Plane's windows, and not in VR.
 
 ## Alternatives rejected
 
@@ -163,8 +187,10 @@ elsewhere while the camera glides to it.
   stream of MSFS leaves it out.
 - **A browser source for OBS.** It would be in the stream whatever is
   captured, but a third drawing of the label, and not on the user's screen.
-- **Drawing in X-Plane's plugin.** It would work, but the user streams MSFS,
-  so the window is enough there for now.
+- **X-Plane's own text and boxes in its plugin.** Its one fixed-width font and
+  dark box can't draw the card, and a third drawing would have to be kept the same.
+- **Sending the labels' pictures to X-Plane's plugin.** They are far too large for a
+  datagram, and the plugin can draw them itself with the same code.
 - **Looking one aircraft up at VATSIM.** Its public data is one list; the
   whole of it also hides which aircraft is followed.
 - **The full card on every aircraft.** The user chose the small tag from a
@@ -175,7 +201,7 @@ elsewhere while the camera glides to it.
 ## Consequences
 
 - Spyglass uses the internet for the first time, for the route alone.
-- The label is drawn by two pieces of code, which have to look the same.
+- The label is drawn by two pieces of code, GDI+'s and the MSFS panel's, which have to look the same.
 - The panel is built on the user's PC by the MSFS SDK's package tool, as its
   `.spb` can't be made elsewhere, and MSFS must be restarted after it is installed.
 - X-Plane's TCAS has room for 63 other aircraft, so at a very busy airport
@@ -192,6 +218,8 @@ elsewhere while the camera glides to it.
 - `esRequest`'s schema refuses unknown fields, so an older app drops a newer
   plugin's requests: the app and the EuroScope plugin are updated together. So is the
   X-Plane plugin: `xplaneState` gained fields, and the label needs them.
+- The X-Plane plugin loads GDI+ on Windows. It draws nothing on Mac and Linux, where
+  there are no labels yet (ADR 0016 rule 2).
 - MSFS's field of view is vertical and the rig's view width is for 16:10
   (`kViewWidthPerRange`), so the label's place is worked out from the
   picture's height in MSFS and its width in X-Plane.

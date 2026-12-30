@@ -31,8 +31,8 @@ in its own EuroScope message tab.
   instead: wake category, altitude in hundreds of feet with an arrow for a climb
   or descent, type, and distance from the camera. `labels card` goes back, and
   Spyglass remembers which. The route comes from
-  the aircraft's flight plan in EuroScope, or else VATSIM's public data. Run
-  the sim windowed or borderless. For airline logos instead of names, put
+  the aircraft's flight plan in EuroScope, or else VATSIM's public data. In
+  MSFS without the label panel, run the sim windowed or borderless. For airline logos instead of names, put
   `<ICAO>.png` files, such as `THY.png`, in `%LOCALAPPDATA%\Spyglass\logos`;
   [`label/tools/logos`](../label/tools/logos/README.md) makes a set.
 - `.spyglass status` says what Spyglass follows. The message tab says when

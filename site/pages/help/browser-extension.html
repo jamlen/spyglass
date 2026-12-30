@@ -1,0 +1,50 @@
+<!--{"title":"Spyglass browser extension","description":"Follow the aircraft you select on VATSIM Radar with your flight simulator's camera. How to install and use the Spyglass extension for Chrome, Brave and other Chromium browsers.","class":"page"}-->
+<div class="text">
+<h1>Browser extension</h1>
+<p class="lead">Select an aircraft on <a href="https://vatsim-radar.com">VATSIM Radar</a>, and the camera in your sim follows it.</p>
+<p>It works in Chrome, Brave and other Chromium browsers, version 120 or later. Spyglass must be running on the same computer: on its own, the extension does nothing.</p>
+
+<h2 id="install">Install it</h2>
+<ol class="steps">
+<li><p>Install Spyglass 0.2.1 or later. <a href="{{root}}download.html">Download the latest version</a> if yours is older: 0.2.0 doesn't accept the extension from the Chrome Web Store.</p></li>
+<li><p>Open <a href="https://chromewebstore.google.com/detail/spyglass/lkjkfkbedllbpllgagpcmlhphldemonm">Spyglass in the Chrome Web Store</a> and choose <strong>Add to Chrome</strong>. Brave and other Chromium browsers can use the same page.</p></li>
+<li><p>Pin Spyglass to the toolbar, so that you can see its badge.</p></li>
+</ol>
+<p>The browser keeps the extension up to date. If you loaded an earlier copy by hand, remove it, so that you don't have both switched on.</p>
+
+<h2 id="use">Use it</h2>
+<ol class="steps">
+<li><p>Click Spyglass on the toolbar and turn <strong>Tracking</strong> on. It is off each time the browser starts, so that ordinary clicks change nothing.</p></li>
+<li><p>Click <strong>Acquire</strong> to take the sim's camera.</p></li>
+<li><p>Select an aircraft on VATSIM Radar. Close its panel to stop following it.</p></li>
+</ol>
+<p>The menu also moves the camera to a saved position, saves the current one, and sets auto-zoom and labels. In its list of saved positions, the airport the camera is at comes first, then the others, nearest first.</p>
+<div class="scroll"><table>
+<thead><tr><th>Badge</th><th>What it means</th></tr></thead>
+<tbody>
+<tr><td>None</td><td>Tracking is off</td></tr>
+<tr><td><code>on</code>, amber</td><td>Tracking is on, but the camera isn't following the aircraft. Open the menu to see why.</td></tr>
+<tr><td><code>TRK</code>, green</td><td>The camera is following the aircraft you selected</td></tr>
+</tbody>
+</table></div>
+
+<h2 id="map">The camera on the map</h2>
+<img src="{{root}}img/extension-map.webp" width="1200" height="600" loading="lazy" alt="VATSIM Radar's map of Heathrow, with the camera as an amber ring, a dotted line to the aircraft it follows, and a saved position called tower">
+<p>While tracking is on, VATSIM Radar's map shows the camera, with a dotted line to the aircraft it follows. Zoom in to see your saved positions too.</p>
+
+<h2 id="websites">Add another website</h2>
+<p>Choose <strong>Websites and settings</strong> in the menu. For each website you give:</p>
+<ul>
+<li><strong>Address:</strong> its https address. <code>*.example.com</code> covers every subdomain.</li>
+<li><strong>Aircraft panel:</strong> a CSS selector for the panel that is there only while an aircraft is selected.</li>
+<li><strong>Callsign:</strong> a CSS selector for the callsign inside that panel.</li>
+<li><strong>Pick out the callsign:</strong> only if that text holds more than the callsign. It is a regular expression whose first group is the callsign. For <code>British Airways 31 (BAW31A)</code>, use <code>\((\w+)\)</code>.</li>
+</ul>
+<p>To find a selector, right-click the panel on the website and choose <strong>Inspect</strong>. The browser asks you to allow each website you add. The settings page shows what it reads from each one, so select an aircraft there to check it.</p>
+
+<h2 id="not-running">It says that Spyglass isn't running</h2>
+<p>Start Spyglass on the same computer. If it is running already, it may be too old for the extension. <a href="{{root}}download.html">Install the latest version</a>.</p>
+
+<h2 id="privacy">Privacy</h2>
+<p>The extension reads the callsign you select, and sends it only to Spyglass on your own computer. <a href="{{root}}privacy.html">Read the privacy policy</a>.</p>
+</div>

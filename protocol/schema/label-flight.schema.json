@@ -1,0 +1,54 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "label-flight.schema.json",
+  "title": "LabelFlight",
+  "description": "What a label says of an aircraft's flight, beyond what X-Plane knows. Empty where not known.",
+  "type": "object",
+  "properties": {
+    "callsign": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 16
+    },
+    "origin": {
+      "type": "string",
+      "maxLength": 8,
+      "description": "The ICAO code of the airport it left."
+    },
+    "destination": {
+      "type": "string",
+      "maxLength": 8,
+      "description": "The ICAO code of the airport it flies to."
+    },
+    "aircraftType": {
+      "type": "string",
+      "maxLength": 8,
+      "description": "The ICAO type designator in its flight plan."
+    },
+    "radioCallsign": {
+      "type": "string",
+      "maxLength": 64,
+      "description": "What the pilot says on the radio, for an airline that isn't known."
+    },
+    "operatorCode": {
+      "type": "string",
+      "maxLength": 8,
+      "description": "The ICAO designator of the airline operating the flight, for when neither is known."
+    },
+    "wake": {
+      "type": "string",
+      "maxLength": 1,
+      "description": "The wake turbulence category."
+    }
+  },
+  "required": [
+    "callsign",
+    "origin",
+    "destination",
+    "aircraftType",
+    "radioCallsign",
+    "operatorCode",
+    "wake"
+  ],
+  "additionalProperties": false
+}
