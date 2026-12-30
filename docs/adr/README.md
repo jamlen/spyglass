@@ -26,7 +26,7 @@ that shapes the toolchain, the wire contract, or the codebase's structure does.
 | [0012](0012-key-presses-as-counts.md) | The sims report look and zoom key presses as counts; the app applies them | Proposed |
 | [0013](0013-euroscope-request-link.md) | The EuroScope plugin sends requests by id; the app answers with status | Proposed |
 | [0014](0014-browser-link.md) | The browser extension sends its selection over a loopback WebSocket, checked by origin, from websites the user configures, and has a menu for the camera | Proposed |
-| [0015](0015-label-overlay.md) | Draw the followed aircraft's label in a panel in MSFS, or Spyglass's own window over the sim | Proposed |
+| [0015](0015-label-overlay.md) | Draw the labels in the sim's own picture, or in Spyglass's own window over it | Proposed |
 | [0016](0016-installer.md) | A native installer for each of Windows, Mac and Linux, that asks which parts to install | Proposed |
 | [0017](0017-public-repository.md) | Publish Spyglass from a new repository, without the EuroScope and MSFS SDK files | Proposed |
 | [0018](0018-own-msfs-client.md) | Talk to MSFS with our own client, under the LGPL, in place of SimConnect.dll | Proposed |

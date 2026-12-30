@@ -49,6 +49,13 @@ using Parsed = std::variant<T, LinkError>;
 /// An `intent` datagram, as the plugin receives it.
 Parsed<protocol::Intent> parseIntent(std::string_view datagram);
 
+/// What the app sends the X-Plane plugin: what the camera should do, or the labels to draw (ADR 0015 rule
+/// 15).
+using ToXplane = std::variant<protocol::Intent, protocol::XplaneLabels>;
+
+/// A datagram from the app, by its `type`, as the X-Plane plugin receives it.
+Parsed<ToXplane> parseToXplane(std::string_view datagram);
+
 /// An `xplaneState` datagram, as the app receives it.
 Parsed<protocol::XplaneState> parseXplaneState(std::string_view datagram);
 
@@ -72,6 +79,9 @@ std::string encode(const protocol::Intent& message);
 
 /// `message` as a datagram.
 std::string encode(const protocol::XplaneState& message);
+
+/// `message` as a datagram.
+std::string encode(const protocol::XplaneLabels& message);
 
 /// `message` as a datagram.
 std::string encode(const protocol::EsRequest& message);

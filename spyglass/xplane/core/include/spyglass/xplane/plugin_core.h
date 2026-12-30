@@ -1,5 +1,6 @@
 #pragma once
 
+#include <array>
 #include <chrono>
 #include <cstddef>
 #include <cstdint>
@@ -9,6 +10,8 @@
 #include <string_view>
 #include <vector>
 
+#include "spyglass/label/look.h"
+#include "spyglass/label/radar.h"
 #include "spyglass/protocol/messages.h"
 #include "spyglass/rig/rig.h"
 #include "spyglass/sim/keys.h"
@@ -94,6 +97,18 @@ rig::Aim localAim(rig::GeoPoint camera, rig::Aim aim, const ToLocal& toLocal);
 /// at `camera`.
 rig::Aim worldAim(rig::GeoPoint camera, rig::Aim local, const ToLocal& toLocal);
 
+/// X-Plane's 3-D view of one frame, for the labels.
+struct Screen {
+    /// `sim/graphics/view/world_matrix` and `projection_matrix_3d`, as OpenGL has them.
+    std::array<float, 16> world, projection;
+    /// The picture's size in the screen's own pixels.
+    label::Pixels picture;
+};
+
+/// Where `at` is in the picture of `screen`, and how much of its width `spanM` fills there; nothing when it
+/// is behind the camera. The view's width is the picture's.
+std::optional<label::Spot> spotIn(const Screen& screen, Local at, double spanM);
+
 /// One of X-Plane's TCAS targets.
 struct TcasAircraft {
     /// Its Mode S id, which stays the same while it moves between TCAS slots.
@@ -140,7 +155,7 @@ struct Pose {
 class PluginCore {
   public:
     /// `traffic` must outlive the core.
-    explicit PluginCore(rig::Traffic& traffic) : rig_(traffic) {}
+    explicit PluginCore(rig::Traffic& traffic) : traffic_(traffic), rig_(traffic) {}
 
     /// The app sent `intent`; X-Plane's camera is at `xplaneView`. Returns the camera call to make.
     std::optional<CameraCall> received(const protocol::Intent& intent, const protocol::View& xplaneView,
@@ -156,8 +171,27 @@ class PluginCore {
     /// All of X-Plane's aircraft this frame, but the user's own.
     void traffic(const std::vector<TcasAircraft>& aircraft, Clock::time_point now);
 
-    /// How often to send a report now.
-    Clock::duration reportEvery() const { return othersWanted() ? kOthersReportEvery : kReportEvery; }
+    /// Whether the plugin can draw labels, which it tells the app: the app draws them itself otherwise.
+    void drawsLabels(bool can) { drawsLabels_ = can; }
+
+    /// The labels the app wants drawn, until the next.
+    void received(protocol::XplaneLabels labels) { labels_ = std::move(labels); }
+
+    /// Whether there may be labels to draw: `labels` is then to be called for each picture.
+    bool labelsShown() const {
+        return drawsLabels_ && holding_ && intent_ && labels_ && labels_->style &&
+               (intent_->target || intent_->others);
+    }
+
+    /// The labels to draw over the picture of `screen`, taken after `frame`: the followed aircraft's first,
+    /// then the nearest. None on an aircraft with no room for it, or while the camera moves to a new target.
+    std::vector<label::Shown> labels(const Screen& screen, const ToLocal& toLocal, Clock::time_point now);
+
+    /// How often to send a report now. The app needs the others less often when it doesn't draw their
+    /// labels.
+    Clock::duration reportEvery() const {
+        return othersWanted() && !labelsShown() ? kOthersReportEvery : kReportEvery;
+    }
 
     /// This frame's pose, while the camera is held. `viewWidthPerRange` is X-Plane's, for auto-zoom.
     Pose frame(Clock::time_point now, double viewWidthPerRange);
@@ -189,9 +223,15 @@ class PluginCore {
         rig::Shot shot;
     };
 
-    // The other aircraft in the view, as `intent_` asks for them.
+    // The other aircraft in front of the camera, as `intent_` asks for them.
+    std::vector<sim::Neighbour> othersSeen() const;
+    // Those in the view, for the report.
     protocol::OthersReport others() const;
+    // What a label says of `callsign`'s flight, `type` its type in X-Plane. It refers to both and to
+    // `labels_`.
+    label::Flight flightOf(const std::string& callsign, const std::optional<std::string>& type) const;
 
+    rig::Traffic& traffic_;
     rig::Rig rig_;
     sim::Neighbours neighbours_{kNeighbourTuning};
     // The zoom of the last frame.
@@ -206,6 +246,10 @@ class PluginCore {
     std::optional<Shot> lastShot_;
     std::int64_t seq_ = 0;
     sim::KeyCounter keys_;
+    bool drawsLabels_ = false;
+    std::optional<protocol::XplaneLabels> labels_;
+    label::Trends trends_;
+    label::Arranger arranger_;
 };
 
 }  // namespace spyglass::xplane
