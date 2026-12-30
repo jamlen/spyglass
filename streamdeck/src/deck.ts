@@ -156,6 +156,11 @@ export class Deck {
     return face.dim || !face.act || 'page' in face.act || 'more' in face.act ? { refused: true } : { ask: face.act };
   }
 
+  /** `key`'s face before Spyglass has said anything, for its picture in the software. */
+  plain(key: KeyId): Face {
+    return this.keyFace(key, null);
+  }
+
   private mainFaces(order: readonly Key[], status: DeckStatus | null): Face[] {
     const count = (key: KeyId) => order.filter((k) => k.key === key).length;
     const views = this.viewFaces(status, count('view'));

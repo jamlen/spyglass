@@ -12,7 +12,7 @@ import { settingsPage } from './settings';
 const json = (value: unknown): string => JSON.stringify(value, null, 2) + '\n';
 
 /** A new key's plain face, which Stream Deck shows until the plugin draws it. */
-const faceOf = (action: ActionId): string => new Deck().draw([{ id: '', key: actions[action].keys[0], row: 0, column: 0 }], null).get('')!.art;
+const faceOf = (action: ActionId): string => new Deck().plain(actions[action].keys[0]).art;
 
 /** The art for the list of actions: no words, as it is drawn at 20 pixels. */
 const ICONS: Record<ActionId, string> = {

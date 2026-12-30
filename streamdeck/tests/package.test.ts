@@ -40,6 +40,13 @@ test("each profile is for its device, with the plugin's own actions", () => {
   }
 });
 
+test('no two actions have the same picture, and none is black', () => {
+  const deck = deckFiles('1.2.3', ICON);
+  const faces = actionIds.map((id) => deck[`imgs/keys/${id}.svg`] as string);
+  assert.equal(new Set(faces).size, actionIds.length);
+  for (const face of faces) assert.ok(!face.includes('#000000'));
+});
+
 test('each key and dial is one choice of one action', () => {
   const all = <T>(lists: readonly (readonly T[])[]) => lists.flat().sort();
   assert.deepEqual(all<string>(actionIds.map((id) => actions[id].keys)), Object.keys(keys).sort());
