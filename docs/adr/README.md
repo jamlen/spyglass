@@ -31,3 +31,4 @@ that shapes the toolchain, the wire contract, or the codebase's structure does.
 | [0017](0017-public-repository.md) | Publish Spyglass from a new repository, without the EuroScope and MSFS SDK files | Proposed |
 | [0018](0018-own-msfs-client.md) | Talk to MSFS with our own client, under the LGPL, in place of SimConnect.dll | Proposed |
 | [0019](0019-actions-publish.md) | GitHub Actions publishes; pull requests are still checked locally | Proposed |
+| [0022](0022-stream-deck.md) | A Stream Deck plugin drives Spyglass over its own loopback WebSocket, and also runs on SOOMFON's keys | Proposed |

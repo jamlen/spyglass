@@ -1,0 +1,149 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { Deck, freeName, spoken } from '../src/deck';
+import { layouts } from '../src/layouts';
+import { keep } from '../src/slots';
+import { keysOf, status } from './status';
+
+const layout = (file: string) => keysOf(layouts.find((l) => l.file === file)!.keys);
+const XL = layout('Spyglass XL');
+const FIFTEEN = layout('Spyglass');
+
+test('a key asks for the command its face shows', () => {
+  const deck = new Deck();
+  deck.draw(FIFTEEN, status());
+  assert.deepEqual(deck.press('0,0', false, 15), { ask: { command: 'release' } });
+  assert.deepEqual(deck.press('4,1', false, 15), { ask: { command: 'autozoom on' } });
+  assert.deepEqual(deck.press('0,2', false, 15), { ask: { command: 'labels active' } });
+  assert.deepEqual(deck.press('4,2', false, 15), { ask: { command: 'cinematic off' } });
+  assert.deepEqual(deck.press('1,1', false, 15), { ask: { press: { lookRight: -1, lookUp: 0, zoomIn: 0 } } });
+});
+
+test('without Spyglass every key is dim or black, and a press is refused', () => {
+  const deck = new Deck();
+  const faces = deck.draw(XL, null);
+  for (const [id, face] of faces) {
+    assert.ok(face.dim || face.art === '', id);
+    assert.equal(deck.press(id, false, 32).ask, undefined);
+  }
+  assert.deepEqual(deck.press('0,0', false, 32), { refused: true });
+});
+
+test('keys that move the camera are dim until it is held', () => {
+  const faces = new Deck().draw(FIFTEEN, status({ camera: 'free' }));
+  assert.ok(faces.get('2,0')!.dim);
+  assert.ok(faces.get('3,0')!.dim);
+  assert.ok(!faces.get('0,0')!.dim);
+});
+
+test('holding Following stops following, and a short press opens the page of aircraft', () => {
+  const deck = new Deck();
+  deck.draw(FIFTEEN, status());
+  assert.deepEqual(deck.press('1,0', true, 15), { ask: { command: 'none' } });
+  assert.deepEqual(deck.press('1,0', false, 15), {});
+  deck.draw(FIFTEEN, status());
+  assert.deepEqual(deck.press('1,0', false, 15), { ask: { command: 'none' } });
+  // Back on the user's keys after the choice.
+  deck.draw(FIFTEEN, status());
+  assert.deepEqual(deck.press('0,0', false, 15), { ask: { command: 'release' } });
+});
+
+test('the page of views has Back and Save first, and moves the camera to the one pressed', () => {
+  const deck = new Deck();
+  deck.draw(FIFTEEN, status());
+  deck.press('4,0', false, 15);
+  deck.draw(FIFTEEN, status());
+  assert.deepEqual(deck.press('1,0', false, 15), { ask: { command: 'position save EGLL view-2' } });
+  deck.draw(FIFTEEN, status());
+  deck.press('4,0', false, 15);
+  deck.draw(FIFTEEN, status());
+  assert.deepEqual(deck.press('2,0', false, 15), { ask: { command: 'acquire EGLL tower' } });
+});
+
+test('a page with more than fits has More, which comes round again', () => {
+  const deck = new Deck();
+  const mini = layout('Spyglass Mini');
+  deck.draw(mini, status());
+  deck.press('0,1', false, 6);
+  const seen: string[] = [];
+  for (let part = 0; part < 4; ++part) {
+    deck.draw(mini, status());
+    const act = deck.face('2,0')!.act;
+    seen.push(act && 'command' in act ? act.command! : '');
+    deck.press('2,1', false, 6);
+  }
+  assert.deepEqual(seen, ['acquire EGLL tower', 'acquire EGLL runway-09l', 'acquire EGLL maintenance', 'acquire EGLL tower']);
+});
+
+test('on the XL the last view and aircraft keys open the rest', () => {
+  const deck = new Deck();
+  const faces = deck.draw(XL, status());
+  assert.deepEqual(faces.get('4,0')!.act, { command: 'acquire EGLL tower' });
+  assert.deepEqual(faces.get('7,1')!.act, { page: 'views' });
+  assert.deepEqual(faces.get('4,2')!.act, { command: 'track BAW31A' });
+  assert.deepEqual(faces.get('7,3')!.act, { page: 'nearby' });
+});
+
+test('an aircraft keeps its key as others come nearer', () => {
+  const deck = new Deck();
+  deck.draw(XL, status());
+  const s = status();
+  s.nearby.unshift(s.nearby.splice(5, 1)[0]!);
+  assert.deepEqual(deck.draw(XL, s).get('4,2')!.act, { command: 'track BAW31A' });
+});
+
+test('a pedal has too few keys for a page', () => {
+  const deck = new Deck();
+  const keys = [{ id: 'a', key: 'views' as const, row: 0, column: 0 }];
+  deck.draw(keys, status());
+  assert.deepEqual(deck.press('a', false, 1), { refused: true });
+});
+
+test('Next view and Next aircraft go round', () => {
+  const deck = new Deck();
+  const last = status({ at: { icao: 'EGLL', name: 'view-1' } as never, following: null });
+  deck.draw(layout('Spyglass Pedal'), last);
+  assert.deepEqual(deck.press('0,0', false, 3), { ask: { command: 'acquire EGLL tower' } });
+  assert.deepEqual(deck.press('1,0', false, 3), { ask: { command: 'track BAW31A' } });
+});
+
+test('a dial picks an aircraft, and a push follows it', () => {
+  const deck = new Deck();
+  assert.deepEqual(deck.turn('dial-aircraft', 2, false, status()), {});
+  assert.deepEqual(deck.push('dial-aircraft', status()), { ask: { command: 'track DLH4F' } });
+  assert.deepEqual(deck.push('dial-aircraft', status()), {});
+  assert.deepEqual(deck.turn('dial-look', -3, true, status()), { ask: { press: { lookRight: 0, lookUp: -3, zoomIn: 0 } } });
+  assert.deepEqual(deck.turn('dial-zoom', 1, false, status({ camera: 'free' })), { refused: true });
+});
+
+test('aircraft are asked for only while something shows them', () => {
+  const deck = new Deck();
+  assert.ok(deck.showsNearby(XL, []));
+  assert.ok(!deck.showsNearby(FIFTEEN, []));
+  deck.draw(FIFTEEN, status());
+  deck.press('0,1', false, 15);
+  assert.ok(deck.showsNearby(FIFTEEN, []));
+});
+
+test('a multi-action runs a command but opens no page', () => {
+  const deck = new Deck();
+  assert.deepEqual(deck.once('camera', status({ camera: 'free' })), { ask: { command: 'acquire' } });
+  assert.deepEqual(deck.once('views', status()), { refused: true });
+});
+
+test('Save view takes the first free name at that airport', () => {
+  assert.equal(freeName([], 'EGLL'), 'view-1');
+  assert.equal(freeName(status().views, 'EGLL'), 'view-2');
+  assert.equal(freeName(status().views, 'EGKK'), 'view-1');
+});
+
+test('keys keep who they had, and the nearest take those left over', () => {
+  assert.deepEqual(keep(['A', 'B'], ['C', 'B', 'A'], 2, 1), ['A', 'B']);
+  assert.deepEqual(keep(['A', 'B'], ['C', 'D', 'B', 'A'], 2, 1), ['C', 'B']);
+  assert.deepEqual(keep([], ['A', 'B', 'C']), ['A', 'B', 'C']);
+  assert.deepEqual(keep(['A', 'B'], ['B']), [null, 'B']);
+});
+
+test("a view's name is written as a person would", () => {
+  assert.deepEqual(['tower', 't5-roof', '27l-final', 'view-12', 'north_side_stands'].map(spoken), ['Tower', 'T5 roof', '27L final', 'View 12', 'North side stands']);
+});

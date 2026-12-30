@@ -538,7 +538,7 @@ std::optional<sim::Report> SimConnectLink::report(Clock::time_point now) {
     return i.core.report();
 }
 
-void SimConnectLink::wantNeighbours(bool on) { impl_->core.neighbours().want(on); }
+void SimConnectLink::wantNeighbours(bool seen, bool around) { impl_->core.neighbours().want(seen, around); }
 
 void SimConnectLink::wantPanel(bool wanted, Clock::time_point now) {
     Impl& i = *impl_;

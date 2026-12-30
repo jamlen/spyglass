@@ -113,6 +113,9 @@ inline constexpr sim::NeighbourTuning kNeighbourTuning{
 /// room, and few enough for a datagram.
 inline constexpr std::size_t kMostOthers = 40;
 
+/// The most aircraft in any direction in a report: with `kMostOthers`, as many as a datagram holds.
+inline constexpr std::size_t kMostNearby = 20;
+
 /// How often to report (ADR 0011 rule 5), and how often while the other aircraft are wanted: their labels
 /// cross the picture, and the app redraws them this often.
 inline constexpr Clock::duration kReportEvery = std::chrono::milliseconds(100);
@@ -151,7 +154,7 @@ class PluginCore {
 
     /// Whether the app wants the other aircraft near the camera, which is held: `traffic` is then to be
     /// called before each `frame`.
-    bool othersWanted() const { return holding_ && intent_ && intent_->others; }
+    bool trafficWanted() const { return othersWanted() || nearbyWanted(); }
 
     /// All of X-Plane's aircraft this frame, but the user's own.
     void traffic(const std::vector<TcasAircraft>& aircraft, Clock::time_point now);
@@ -189,6 +192,11 @@ class PluginCore {
         rig::Shot shot;
     };
 
+    // They are wanted for their labels, and for the Stream Deck.
+    bool othersWanted() const { return holding_ && intent_ && intent_->others; }
+    bool nearbyWanted() const { return holding_ && intent_ && intent_->nearby.value_or(false); }
+    // The aircraft in any direction.
+    std::vector<protocol::NearbyAircraft> nearby() const;
     // The other aircraft in the view, as `intent_` asks for them.
     protocol::OthersReport others() const;
 

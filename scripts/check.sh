@@ -39,6 +39,16 @@ npm test --silent
 step "browser: build"
 npm run --silent build
 
+cd "$work/streamdeck"
+step "Stream Deck plugin: install"
+npm ci --no-audit --no-fund >/dev/null
+step "Stream Deck plugin: type check"
+npm run --silent typecheck
+step "Stream Deck plugin: test"
+npm test --silent
+step "Stream Deck plugin: build"
+npm run --silent build
+
 cd "$work/spyglass"
 step "spyglass: format"
 dotnet format Spyglass.slnx --verify-no-changes

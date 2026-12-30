@@ -582,9 +582,11 @@ struct Others : Fixture {
     std::vector<xplane::TcasAircraft> aircraft;
 
     explicit Others(std::optional<protocol::Others> wanted = protocol::Others::ALL,
-                    std::optional<std::string> target = std::nullopt) {
+                    std::optional<std::string> target = std::nullopt,
+                    std::optional<bool> nearby = std::nullopt) {
         auto i = intent(1, true, 1, kTower, std::move(target));
         i.others = wanted;
+        i.nearby = nearby;
         core.received(i, kXplaneView, now);
     }
 
@@ -605,7 +607,7 @@ struct Others : Fixture {
     // As the plugin does for each frame.
     void step(Clock::duration by = 16ms) {
         now += by;
-        if (core.othersWanted()) core.traffic(aircraft, now);
+        if (core.trafficWanted()) core.traffic(aircraft, now);
         core.frame(now, kXplaneWidth);
     }
     std::optional<std::vector<std::string>> seen() {
@@ -650,8 +652,23 @@ TEST_CASE("the other aircraft are reported only when asked for") {
     Others o(std::nullopt);
     o.place("BAW613", 1000);
     o.step();
-    CHECK_FALSE(o.core.othersWanted());
+    CHECK_FALSE(o.core.trafficWanted());
     CHECK_FALSE(o.seen().has_value());
+    CHECK(o.core.reportEvery() == xplane::kReportEvery);
+}
+
+TEST_CASE("the aircraft behind the camera are reported for the Stream Deck, without the labels' others") {
+    Others o(std::nullopt, std::nullopt, true);
+    o.place("BEHIND1", -1000);
+    o.place("AHEAD1", 3000);
+    o.step();
+    o.step();
+    CHECK_FALSE(o.seen().has_value());
+    const auto nearby = o.core.report(kXplaneView).nearby.value();
+    REQUIRE(nearby.size() == 2);
+    CHECK(nearby[0].callsign == "BEHIND1");
+    CHECK(nearby[0].aircraftType == "A320");
+    CHECK(nearby[0].rangeM == doctest::Approx(1000).epsilon(0.01));
     CHECK(o.core.reportEvery() == xplane::kReportEvery);
 }
 
@@ -661,7 +678,7 @@ TEST_CASE("the other aircraft go with the camera") {
     o.step();
     CHECK(o.core.reportEvery() == xplane::kOthersReportEvery);
     o.core.lost();
-    CHECK_FALSE(o.core.othersWanted());
+    CHECK_FALSE(o.core.trafficWanted());
     CHECK_FALSE(o.seen().has_value());
 }
 
@@ -695,13 +712,14 @@ TEST_CASE("an aircraft X-Plane no longer lists is soon gone") {
 }
 
 TEST_CASE("a report with as many aircraft as there can be fits a datagram") {
-    Others o(protocol::Others::ALL, "EZY41PR");
+    Others o(protocol::Others::ALL, "EZY41PR", true);
     o.traffic.aircraft["EZY41PR"] = Others::at(3000, 0);
     for (int i = 0; i < 63; ++i)
         o.place("ABC" + std::to_string(1000 + i), 3333.3333 + i * 11.111, 500.123 - i * 15.777);
     for (int i = 0; i < 600; ++i) o.step();
     const auto report = o.core.report(kXplaneView);
     CHECK(report.others->aircraft.size() == xplane::kMostOthers);
+    CHECK(report.nearby->size() == xplane::kMostNearby);
     const std::string datagram = link::encode(report);
     CHECK(datagram.size() < link::kMaxDatagram * 9 / 10);
     CHECK(std::holds_alternative<protocol::XplaneState>(link::parseXplaneState(datagram)));

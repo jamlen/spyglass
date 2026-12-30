@@ -253,6 +253,50 @@
           "type": "null"
         }
       ]
+    },
+    "nearby": {
+      "type": [
+        "array",
+        "null"
+      ],
+      "maxItems": 20,
+      "description": "The aircraft near the camera in any direction, when the intent asks for them and the camera is held: those that moved lately first, then the nearest (ADR 0022).",
+      "items": {
+        "type": "object",
+        "title": "NearbyAircraft",
+        "properties": {
+          "callsign": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 16
+          },
+          "aircraftType": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "minLength": 2,
+            "maxLength": 4,
+            "description": "Its ICAO type designator; absent if the sim doesn't give it."
+          },
+          "headingDeg": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "description": "Its true heading; absent if not known."
+          },
+          "rangeM": {
+            "type": "number",
+            "minimum": 0,
+            "description": "From the camera."
+          }
+        },
+        "required": [
+          "callsign",
+          "rangeM"
+        ]
+      }
     }
   },
   "required": [

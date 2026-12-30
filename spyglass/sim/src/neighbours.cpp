@@ -17,10 +17,11 @@ double metresBetween(rig::GeoPoint a, rig::GeoPoint b) {
 
 }  // namespace
 
-void Neighbours::want(bool on) {
-    if (on == wanted_) return;
-    wanted_ = on;
-    forget();
+void Neighbours::want(bool seen, bool around) {
+    const bool was = wanted();
+    wantSeen_ = seen;
+    wantAround_ = around;
+    if (wanted() != was) forget();
 }
 
 void Neighbours::forget() {
@@ -37,7 +38,7 @@ void Neighbours::at(Clock::time_point now) {
 }
 
 bool Neighbours::scanDue() {
-    if (!wanted_ || !camera_ || !user_ || (scannedAt_ && now_ - *scannedAt_ < kListEvery)) return false;
+    if (!wanted() || !camera_ || !user_ || (scannedAt_ && now_ - *scannedAt_ < kListEvery)) return false;
     scannedAt_ = now_;
     return true;
 }
@@ -52,7 +53,7 @@ std::uint32_t Neighbours::scanRadiusM() const {
 void Neighbours::listed(std::uint32_t objectId, std::string_view name, rig::GeoPoint position,
                         rig::Airframe airframe, double headingDeg) {
     const auto callsign = rig::Callsign::parse(name);
-    if (!wanted_ || !callsign) return;
+    if (!wanted() || !callsign) return;
     Aircraft& a = aircraft_[objectId];
     if (a.callsign != callsign->value()) a = Aircraft{};
     a.callsign = callsign->value();
@@ -89,7 +90,14 @@ void Neighbours::put(Aircraft& a, rig::GeoPoint position, double headingDeg) {
     }
 }
 
+bool Neighbours::own(const Aircraft& a) const {
+    return user_ && metresBetween(*user_, a.position) < kOwnWithinM;
+}
+
+bool Neighbours::active(const Aircraft& a) const { return a.movedAt && now_ - *a.movedAt < kActiveFor; }
+
 std::vector<std::uint32_t> Neighbours::followed() const {
+    if (!wantSeen_) return {};
     // A little beyond the picture's edges, whatever its shape.
     const auto inPicture = [](const Aircraft& a) {
         return a.seenAt && std::abs(a.seenAt->rightShare) < 0.75 && std::abs(a.seenAt->upShare) < 0.75;
@@ -105,7 +113,7 @@ std::vector<std::uint32_t> Neighbours::followed() const {
 }
 
 void Neighbours::framed(rig::GeoPoint camera, const rig::Shot& soon, double viewWidthPerRange) {
-    if (!wanted_) return;
+    if (!wanted()) return;
     const double seconds = framedAt_ ? std::chrono::duration<double>(now_ - *framedAt_).count() : 0;
     // More than one frame at a time: the first one's time stands for them all.
     if (framedAt_ && seconds == 0) return;
@@ -126,15 +134,15 @@ void Neighbours::framed(rig::GeoPoint camera, const rig::Shot& soon, double view
 
 std::vector<Neighbour> Neighbours::seen(const std::optional<std::string>& target) const {
     std::vector<Neighbour> near;
-    if (!wanted_ || !settled_) return near;
+    if (!wantSeen_ || !settled_) return near;
     for (const auto& [id, a] : aircraft_) {
-        if (user_ && metresBetween(*user_, a.position) < kOwnWithinM) continue;
+        if (own(a)) continue;
         if (a.seenAt && a.rangeM > 0 && a.rangeM <= nearM(a) && a.callsign != target)
             near.push_back({.callsign = a.callsign,
                             .airframe = a.airframe,
                             .altM = a.position.altM,
                             .flying = a.flying,
-                            .active = a.movedAt && now_ - *a.movedAt < kActiveFor,
+                            .active = active(a),
                             .rangeM = a.rangeM,
                             .seenAt = *a.seenAt,
                             .zoom = zoom_});
@@ -145,6 +153,26 @@ std::vector<Neighbour> Neighbours::seen(const std::optional<std::string>& target
     std::erase_if(near, [&](const Neighbour& n) { return !named.insert(n.callsign).second; });
     std::ranges::stable_partition(near, &Neighbour::flying);
     return near;
+}
+
+std::vector<Nearby> Neighbours::around() const {
+    std::vector<std::tuple<bool, double, const Aircraft*>> near;
+    if (!wantAround_ || !camera_) return {};
+    for (const auto& [id, a] : aircraft_)
+        if (!own(a) && a.rangeM <= kNearFlyingM) near.emplace_back(!active(a) && !a.flying, a.rangeM, &a);
+    std::ranges::sort(near);
+    std::vector<Nearby> out;
+    // Of two aircraft with the same callsign, the first has it, as in `seen`.
+    std::set<std::string> named;
+    for (const auto& [parked, range, a] : near) {
+        if (!named.insert(a->callsign).second) continue;
+        out.push_back(
+            {.callsign = a->callsign,
+             .type = a->airframe.type,
+             .headingDeg = std::isfinite(a->headingDeg) ? std::optional(a->headingDeg) : std::nullopt,
+             .rangeM = range});
+    }
+    return out;
 }
 
 }  // namespace spyglass::sim

@@ -232,8 +232,10 @@ sim::Report Core::report() const {
     if (intent_ && intent_->target && lastTarget_ && lastTarget_->callsign == *intent_->target)
         r.target = lastTarget_;
     r.time = time_;
-    if (r.camera == sim::Camera::Acquired)
+    if (r.camera == sim::Camera::Acquired) {
         r.neighbours = neighbours_.seen(intent_ ? intent_->target : std::nullopt);
+        r.nearby = neighbours_.around();
+    }
     return r;
 }
 

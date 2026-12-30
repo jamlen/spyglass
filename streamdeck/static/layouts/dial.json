@@ -1,0 +1,4 @@
+{
+  "id": "spyglass-dial",
+  "items": [{ "key": "face", "type": "pixmap", "rect": [0, 0, 200, 100] }]
+}

@@ -61,8 +61,8 @@ class Neighbours {
   public:
     explicit Neighbours(NeighbourTuning tuning) : tuning_(tuning) {}
 
-    /// Look for them, or stop and forget them.
-    void want(bool on);
+    /// Look for them to give `seen`, `around` or both; with neither, stop and forget them.
+    void want(bool seen, bool around = false);
 
     /// The time, for staleness and scans.
     void at(Clock::time_point now);
@@ -85,7 +85,7 @@ class Neighbours {
     /// This frame's position and true heading of `objectId`.
     void moved(std::uint32_t objectId, rig::GeoPoint position, double headingDeg);
 
-    /// The objects to follow every frame.
+    /// The objects to follow every frame: none for `around` alone, as a listing is often enough for it.
     std::vector<std::uint32_t> followed() const;
 
     /// A new frame. `soon` is the camera's shot `NeighbourTuning::leadSeconds` after it (`rig::Rig::soon`),
@@ -96,6 +96,10 @@ class Neighbours {
     /// and the user's own. Those flying come first, then the nearest, as there may not be room for all. None
     /// while the camera moves to a new target.
     std::vector<sim::Neighbour> seen(const std::optional<std::string>& target) const;
+
+    /// Those within `kNearFlyingM` of the camera in any direction, `target` too but not the user's own: those
+    /// active or flying first, as a busy airport has many parked, and of these the nearest.
+    std::vector<sim::Nearby> around() const;
 
     /// Forget them, but keep looking: object ids belong to one MSFS connection.
     void forget();
@@ -123,10 +127,14 @@ class Neighbours {
     };
 
     void put(Aircraft& a, rig::GeoPoint position, double headingDeg);
+    bool wanted() const { return wantSeen_ || wantAround_; }
+    // Within `kOwnWithinM` of the user's aircraft.
+    bool own(const Aircraft& a) const;
+    bool active(const Aircraft& a) const;
     static double nearM(const Aircraft& a) { return a.flying ? kNearFlyingM : kNearM; }
 
     NeighbourTuning tuning_;
-    bool wanted_ = false;
+    bool wantSeen_ = false, wantAround_ = false;
     std::map<std::uint32_t, Aircraft> aircraft_;
     std::optional<Clock::time_point> scannedAt_, framedAt_;
     std::optional<rig::GeoPoint> camera_, user_;

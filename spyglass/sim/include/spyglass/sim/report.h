@@ -48,6 +48,17 @@ struct Neighbour {
     double zoom = 1;
 };
 
+/// An aircraft near the camera in any direction, to pick one to follow (ADR 0022).
+struct Nearby {
+    std::string callsign;
+    /// Its ICAO type, if the sim gives it.
+    std::optional<std::string> type;
+    /// Its true heading, if known.
+    std::optional<double> headingDeg;
+    /// Metres from the camera.
+    double rangeM = 0;
+};
+
 /// One snapshot from a sim. A newer one replaces it.
 struct Report {
     /// The acquire this report is about; others are stale (ADR 0011 rule 3).
@@ -63,6 +74,8 @@ struct Report {
     /// The other aircraft near the camera and in front of it, nearest first; none unless asked for, or
     /// while the camera moves to a new target.
     std::vector<Neighbour> neighbours;
+    /// The aircraft near the camera in any direction (`Neighbours::around`); none unless asked for.
+    std::vector<Nearby> nearby;
     /// Look and zoom key presses counted while the camera was held (ADR 0012).
     protocol::Keys keys{};
     /// The time in the sim, UTC, if it says (MSFS).

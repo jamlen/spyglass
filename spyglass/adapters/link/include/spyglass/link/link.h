@@ -61,6 +61,9 @@ Parsed<protocol::EsStatus> parseEsStatus(std::string_view datagram);
 /// What the browser extension sends: its selection, or a setting to change (ADR 0014).
 using FromBrowser = std::variant<protocol::BrowserSelection, protocol::BrowserRequest>;
 
+/// A message from the Stream Deck plugin, as the app receives it (ADR 0022).
+Parsed<protocol::DeckRequest> parseDeckRequest(std::string_view message);
+
 /// A message from the browser extension, by its `type`, as the app receives it.
 Parsed<FromBrowser> parseFromBrowser(std::string_view message);
 
@@ -81,6 +84,7 @@ std::string encode(const protocol::EsStatus& message);
 
 /// `message` as WebSocket text.
 std::string encode(const protocol::BrowserStatus& message);
+std::string encode(const protocol::DeckStatus& message);
 
 /// `saved` as JSON, as `parseSavedViews` reads it.
 std::string encode(const protocol::SavedViews& saved);

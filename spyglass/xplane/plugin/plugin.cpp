@@ -177,7 +177,7 @@ int cameraControl(XPLMCameraPosition_t* pos, int losingControl, void*) {
         return 0;
     }
     const auto now = xplane::Clock::now();
-    if (gCore->othersWanted()) gCore->traffic(TcasTraffic::all(), now);
+    if (gCore->trafficWanted()) gCore->traffic(TcasTraffic::all(), now);
     const xplane::Pose pose = gCore->frame(now, viewWidthPerRange());
     const xplane::Local at = worldToLocal(pose.camera);
     const rig::Aim aim = xplane::localAim(pose.camera, pose.aim, worldToLocal);
