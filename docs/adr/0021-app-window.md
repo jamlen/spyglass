@@ -61,8 +61,8 @@ What each system offers for showing a web page in a program's own window:
    terminal would have shown, with their times.
 5. **The page doesn't know what is showing it.** It never uses a file path or
    anything only one host has: a zip to import is sent as its contents, and an
-   export comes back the same way. That is what lets a tablet show the same
-   page later (rule 10).
+   export comes back the same way. That is what lets a tablet or phone show
+   the same page later (rule 10).
 6. **The window has the main thread, and the loop gets one of its own.** macOS
    allows windows only on the main thread. They share two queues, as the
    console's reader thread does now, so a slow page can't delay a pose.
@@ -91,11 +91,14 @@ What each system offers for showing a web page in a program's own window:
      typed in EuroScope work as before.
    - `spyglass.exe` becomes a windowed program, which opens a console only for
      `--console`. EuroScope's way of starting it still works.
-10. **A tablet comes after, as a second screen for the Spyglass on the PC**, and
-    gets an ADR of its own. It would open the same page in its browser, over the
-    home network. Listening on the network would be off until switched on, and
-    each tablet paired with a code, since whoever reaches the page can move the
-    camera. Nothing in the first version listens beyond the PC.
+10. **Tablets and phones come after, as a second screen for the Spyglass on the
+    PC**, and get an ADR of their own. They would open the same page in their
+    browser, over the home network. A phone gets a layout of its own: the
+    aircraft followed on top, with tabs below for the map, the aircraft, the
+    views and the settings. Importing and exporting stay on the PC. Listening on
+    the network would be off until switched on, and each device paired with a
+    code, since whoever reaches the page can move the camera. Nothing in the
+    first version listens beyond the PC.
 
 ## Alternatives rejected
 
