@@ -12,8 +12,8 @@ The user wants a window in place of the terminal, and has settled its design
 on a clickable mock-up: the website's look, a north-up map that can be hidden,
 the aircraft nearby, the saved views at the airport, a log of what happened, and
 the settings in one line, or as pop-up menus in a narrow window. It has no
-command line. They also asked whether it could be an iPad or
-Android app.
+command line. The map's ranges depend on the position being controlled. They
+also asked whether it could be an iPad or Android app.
 
 What it has to fit:
 
@@ -62,7 +62,7 @@ What each system offers for showing a web page in a program's own window:
 5. **The page doesn't know what is showing it.** It never uses a file path or
    anything only one host has: a zip to import is sent as its contents, and an
    export comes back the same way. That is what lets a tablet show the same
-   page later (rule 9).
+   page later (rule 10).
 6. **The window has the main thread, and the loop gets one of its own.** macOS
    allows windows only on the main thread. They share two queues, as the
    console's reader thread does now, so a slow page can't delay a pose.
@@ -70,7 +70,21 @@ What each system offers for showing a web page in a program's own window:
    Spyglass sends it nothing, suspends WebView2, and asks the sim for the other
    aircraft only if the labels need them. While it shows, Spyglass asks for them
    even with labels off, for the list and the map.
-8. **The terminal stays, as `spyglass --console`**, with every command.
+8. **The map's ranges come in sets, one for each kind of position.** To start
+   with, in NM: GND 1, 3 and 5; TWR 3, 5 and 8; TWR top-down 1, 3, 5 and 10;
+   APP 5, 10 and 20; APP top-down 1, 3, 5, 10 and 20. The user picks a set on
+   the map and can change its ranges: up to five, from 0.5 to 40 NM. Spyglass
+   remembers the sets and the one picked.
+   - The map draws rings at half the range, the range, and one and a half times
+     it, so every range looks alike.
+   - It shows the aircraft the sim reports, out to its edge. The labels need
+     them only to 10 NM, so the map asks for more. MSFS finds aircraft up to
+     40 km (21.6 NM) from the user's own, so the map may be empty beyond that.
+   - From 8 NM up, parked aircraft lose their callsigns, which would pile up on
+     each other.
+   - How far away Spyglass follows an aircraft is a setting of its own, the
+     same as the `range` command.
+9. **The terminal stays, as `spyglass --console`**, with every command.
    - It is for testing, for a fault report, and for a PC where the window can't
      open. If WebView2 is missing, Spyglass says so and opens the terminal.
    - The Windows installer looks for WebView2 and, if it is missing, offers to
@@ -79,11 +93,11 @@ What each system offers for showing a web page in a program's own window:
      typed in EuroScope work as before.
    - `spyglass.exe` becomes a windowed program, which opens a console only for
      `--console`. EuroScope's way of starting it still works.
-9. **A tablet comes after, as a second screen for the Spyglass on the PC**, and
-   gets an ADR of its own. It would open the same page in its browser, over the
-   home network. Listening on the network would be off until switched on, and
-   each tablet paired with a code, since whoever reaches the page can move the
-   camera. Nothing in the first version listens beyond the PC.
+10. **A tablet comes after, as a second screen for the Spyglass on the PC**, and
+    gets an ADR of its own. It would open the same page in its browser, over the
+    home network. Listening on the network would be off until switched on, and
+    each tablet paired with a code, since whoever reaches the page can move the
+    camera. Nothing in the first version listens beyond the PC.
 
 ## Alternatives rejected
 
@@ -130,7 +144,7 @@ default until the last.
    tested on the host.
 3. **The page, without the map:** the camera, the aircraft nearby, the saved
    views, the settings and the log, by day and by night.
-4. **The map**, with Hide map and Show map.
+4. **The map**, with Hide map and Show map, and its ranges for each position.
 5. **Linux in the browser**, and importing and exporting views (ADR 0020).
 6. **The window becomes the default**, with the installers, the help and the
    website.
