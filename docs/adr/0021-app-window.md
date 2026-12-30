@@ -12,8 +12,8 @@ The user wants a window in place of the terminal, and has settled its design
 on a clickable mock-up: the website's look, a north-up map that can be hidden,
 the aircraft nearby, the saved views at the airport, a log of what happened, and
 the settings in one line, or as pop-up menus in a narrow window. It has no
-command line. The map's ranges depend on the position being controlled. They
-also asked whether it could be an iPad or Android app.
+command line. The map has four ranges, which the user can change. They also
+asked whether it could be an iPad or Android app.
 
 What it has to fit:
 
@@ -70,11 +70,9 @@ What each system offers for showing a web page in a program's own window:
    Spyglass sends it nothing, suspends WebView2, and asks the sim for the other
    aircraft only if the labels need them. While it shows, Spyglass asks for them
    even with labels off, for the list and the map.
-8. **The map's ranges come in sets, one for each kind of position.** To start
-   with, in NM: GND 1, 3 and 5; TWR 3, 5 and 8; TWR top-down 1, 3, 5 and 10;
-   APP 5, 10 and 20; APP top-down 1, 3, 5, 10 and 20. The user picks a set on
-   the map and can change its ranges: up to five, from 0.5 to 40 NM. Spyglass
-   remembers the sets and the one picked.
+8. **The map has four ranges, which the user can change.** They start as 1, 3,
+   5 and 10 NM, and each can be from 0.5 to 40 NM. Spyglass remembers them, and
+   the one picked.
    - The map draws rings at half the range, the range, and one and a half times
      it, so every range looks alike.
    - It shows the aircraft the sim reports, out to its edge. The labels need
@@ -144,7 +142,7 @@ default until the last.
    tested on the host.
 3. **The page, without the map:** the camera, the aircraft nearby, the saved
    views, the settings and the log, by day and by night.
-4. **The map**, with Hide map and Show map, and its ranges for each position.
+4. **The map**, with Hide map and Show map, and its four ranges.
 5. **Linux in the browser**, and importing and exporting views (ADR 0020).
 6. **The window becomes the default**, with the installers, the help and the
    website.
