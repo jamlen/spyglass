@@ -298,23 +298,6 @@ protocol::BrowserLabel toBrowser(console::LabelMode mode) {
     throw std::invalid_argument("[APP-LABEL] unknown label mode");
 }
 
-std::optional<protocol::AircraftPhase> toDeck(std::optional<sim::Phase> phase) {
-    if (!phase) return std::nullopt;
-    switch (*phase) {
-        case sim::Phase::Stand:
-            return protocol::AircraftPhase::STAND;
-        case sim::Phase::Taxi:
-            return protocol::AircraftPhase::TAXI;
-        case sim::Phase::Departing:
-            return protocol::AircraftPhase::DEPARTING;
-        case sim::Phase::Approach:
-            return protocol::AircraftPhase::APPROACH;
-        case sim::Phase::Flying:
-            return protocol::AircraftPhase::FLYING;
-    }
-    return std::nullopt;
-}
-
 std::optional<sim::Phase> fromWire(std::optional<protocol::AircraftPhase> phase) {
     if (!phase) return std::nullopt;
     switch (*phase) {
@@ -1469,9 +1452,11 @@ std::optional<protocol::DeckStatus> Controller::deckStatus(Clock::time_point now
         protocol::DeckFollowing f{.aircraftType = std::nullopt,
                                   .callsign = followed->value(),
                                   .distanceNm = std::nullopt,
-                                  .found = false};
+                                  .found = false,
+                                  .phase = std::nullopt};
         if (lastTarget_ && lastTarget_->callsign == f.callsign) {
             f.aircraftType = lastTarget_->aircraftType;
+            f.phase = lastTarget_->phase;
             if (lastTarget_->rangeM) f.distanceNm = shownNm(*lastTarget_->rangeM);
             f.found = held(ownership_) && lastTarget_->state == protocol::TargetState::TRACKING;
             if (f.found && lastTarget_->zoom) next.zoom = lastTarget_->zoom;
@@ -1489,7 +1474,7 @@ std::optional<protocol::DeckStatus> Controller::deckStatus(Clock::time_point now
                      .callsign = n.callsign,
                      .distanceNm = shownNm(n.rangeM),
                      .headingDeg = n.headingDeg ? std::optional(wholeHeading(*n.headingDeg)) : std::nullopt,
-                     .phase = toDeck(n.phase)});
+                     .phase = sim::wirePhase(n.phase)});
     if (deckSent_ && now - deckSentAt_ < kDeckStatusResend && link::encode(next) == link::encode(*deckSent_))
         return std::nullopt;
     if (deckSent_) ++next.seq;

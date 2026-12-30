@@ -59,7 +59,8 @@ model of Stream Deck.
    its height comes from a probe of the terrain, as XPMP2, the library most
    VATSIM traffic comes through, doesn't fill `weight_on_wheels`. No sim says
    which aircraft are on approach: it is one that comes down below 4,000 ft above
-   the ground, until it climbs, or lands and slows down.
+   the ground, until it climbs, or lands and slows down. The followed aircraft
+   says it at any distance (jamlen, 30-Dec).
 8. **A ready-made profile for each Stream Deck** whose model number is known:
    the 15-key ones, Mini, XL, Mobile, Pedal, +, Neo and + XL. Elgato doesn't
    document the file, so it is made to match what its app exports.

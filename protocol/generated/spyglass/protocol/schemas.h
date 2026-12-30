@@ -540,6 +540,25 @@ inline constexpr const char* deckStatus = R"schema({
             "found": {
               "type": "boolean",
               "description": "Whether the camera is on it now."
+            },
+            "phase": {
+              "description": "Where it is in its flight, as in `nearby`, at any distance. Absent or null if not known.",
+              "anyOf": [
+                {
+                  "title": "AircraftPhase",
+                  "type": "string",
+                  "enum": [
+                    "stand",
+                    "taxi",
+                    "departing",
+                    "approach",
+                    "flying"
+                  ]
+                },
+                {
+                  "type": "null"
+                }
+              ]
             }
           },
           "required": [
@@ -1631,6 +1650,25 @@ inline constexpr const char* xplaneState = R"schema({
                 "badPosition"
               ],
               "title": "TargetState"
+            },
+            "phase": {
+              "description": "Where it is in its flight, as in `nearby`, at any distance. Absent or null if not known.",
+              "anyOf": [
+                {
+                  "title": "AircraftPhase",
+                  "type": "string",
+                  "enum": [
+                    "stand",
+                    "taxi",
+                    "departing",
+                    "approach",
+                    "flying"
+                  ]
+                },
+                {
+                  "type": "null"
+                }
+              ]
             },
             "rangeM": {
               "type": [

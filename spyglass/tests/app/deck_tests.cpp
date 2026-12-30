@@ -107,6 +107,17 @@ TEST_CASE("the Stream Deck is told what Spyglass follows and how far away it is"
     CHECK(s.zoom == doctest::Approx(3.1));
 }
 
+TEST_CASE("the Stream Deck is told where the followed aircraft is in its flight, though it isn't near") {
+    Controller c = holding();
+    c.received(types("track BAW31A"), kT0);
+    auto t = target("BAW31A", protocol::TargetState::TRACKING, 13 * 1852, std::nullopt, "A35K", 3.14);
+    t.phase = protocol::AircraftPhase::FLYING;
+    c.received(report(protocol::CameraHold::HELD, 1, sentSeq(c, kT0), t), kT0);
+    const auto s = statusNow(c);
+    CHECK(s.nearby.empty());
+    CHECK(s.following.value().phase == protocol::AircraftPhase::FLYING);
+}
+
 TEST_CASE("a status is sent on a change, and otherwise once a second") {
     Controller c = connected();
     c.received(beats(), kT0);

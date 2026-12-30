@@ -248,7 +248,7 @@ export class Deck {
         return {
           ...always(
             art.aircraft(50, 21, 0.14, 45, f.found ? AMBER : MIST) +
-              tag(f.callsign, s.nearby.find((a) => a.callsign === f.callsign)?.phase, f.found ? about : held ? 'not found' : 'waiting'),
+              tag(f.callsign, f.phase, f.found ? about : held ? 'not found' : 'waiting'),
             { page: 'nearby' },
           ),
           held: { command: 'none' },

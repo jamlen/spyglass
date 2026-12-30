@@ -142,27 +142,6 @@ protocol::OthersReport PluginCore::others() const {
     return out;
 }
 
-namespace {
-
-std::optional<protocol::AircraftPhase> toWire(std::optional<sim::Phase> phase) {
-    if (!phase) return std::nullopt;
-    switch (*phase) {
-        case sim::Phase::Stand:
-            return protocol::AircraftPhase::STAND;
-        case sim::Phase::Taxi:
-            return protocol::AircraftPhase::TAXI;
-        case sim::Phase::Departing:
-            return protocol::AircraftPhase::DEPARTING;
-        case sim::Phase::Approach:
-            return protocol::AircraftPhase::APPROACH;
-        case sim::Phase::Flying:
-            return protocol::AircraftPhase::FLYING;
-    }
-    return std::nullopt;
-}
-
-}  // namespace
-
 std::vector<protocol::NearbyAircraft> PluginCore::nearby() const {
     std::vector<protocol::NearbyAircraft> out;
     for (const sim::Nearby& n : neighbours_.around()) {
@@ -170,7 +149,7 @@ std::vector<protocol::NearbyAircraft> PluginCore::nearby() const {
         out.push_back({.aircraftType = n.type,
                        .callsign = n.callsign,
                        .headingDeg = n.headingDeg ? std::optional(std::round(*n.headingDeg)) : std::nullopt,
-                       .phase = toWire(n.phase),
+                       .phase = sim::wirePhase(n.phase),
                        .rangeM = std::round(n.rangeM)});
     }
     return out;
@@ -278,6 +257,7 @@ protocol::XplaneState PluginCore::report(const protocol::View& xplaneView) {
                 .aircraftType = lastShot_->shot.airframe.type,
                 .altM = lastShot_->shot.altM,
                 .callsign = lastShot_->callsign,
+                .phase = sim::wirePhase(neighbours_.phaseOf(lastShot_->callsign.substr(0, kFlightIdChars))),
                 .rangeM = lastShot_->shot.rangeM,
                 .rightShare =
                     lastShot_->shot.seenAt ? std::optional(lastShot_->shot.seenAt->rightShare) : std::nullopt,

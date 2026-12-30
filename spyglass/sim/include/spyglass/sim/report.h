@@ -96,4 +96,6 @@ protocol::View wireView(rig::GeoPoint camera, double headingDeg, double pitchDeg
 /// The rig's target state as reported, or nothing when there is no target.
 std::optional<protocol::TargetState> wireState(rig::TargetState state);
 
+std::optional<protocol::AircraftPhase> wirePhase(std::optional<Phase> phase);
+
 }  // namespace spyglass::sim

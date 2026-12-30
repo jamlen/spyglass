@@ -30,6 +30,7 @@ void Neighbours::forget() {
     framedAt_.reset();
     camera_.reset();
     user_.reset();
+    targetM_.reset();
 }
 
 void Neighbours::at(Clock::time_point now) {
@@ -44,8 +45,8 @@ bool Neighbours::scanDue() {
 }
 
 std::uint32_t Neighbours::scanRadiusM() const {
-    const double needed =
-        kNearMargin * kNearFlyingM + (camera_ && user_ ? metresBetween(*camera_, *user_) : 0);
+    const double farthest = std::max(kNearFlyingM, wantAround_ ? targetM_.value_or(0) : 0);
+    const double needed = kNearMargin * farthest + (camera_ && user_ ? metresBetween(*camera_, *user_) : 0);
     // Also false for a number that isn't finite.
     return static_cast<std::uint32_t>(needed < kMostScanRadiusM ? needed : kMostScanRadiusM);
 }
@@ -113,12 +114,20 @@ void Neighbours::put(Aircraft& a, rig::GeoPoint position, double headingDeg) {
 }
 
 std::optional<Phase> Neighbours::phase(const Aircraft& a) const {
-    if (!a.aboveGroundM) return std::nullopt;
+    // The sim may not know the ground far from the camera, but nothing taxies this fast.
+    if (!a.aboveGroundM) return a.flying ? std::optional(Phase::Flying) : std::nullopt;
     if (*a.aboveGroundM < kOnGroundM) {
         if (a.fast) return a.landing ? Phase::Approach : Phase::Departing;
         return active(a) ? Phase::Taxi : Phase::Stand;
     }
     return a.approaching ? Phase::Approach : Phase::Flying;
+}
+
+std::optional<Phase> Neighbours::phaseOf(std::string_view callsign) const {
+    const Aircraft* nearest = nullptr;
+    for (const auto& [id, a] : aircraft_)
+        if (a.callsign == callsign && (!nearest || a.rangeM < nearest->rangeM)) nearest = &a;
+    return nearest ? phase(*nearest) : std::nullopt;
 }
 
 bool Neighbours::own(const Aircraft& a) const {

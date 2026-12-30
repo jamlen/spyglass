@@ -672,6 +672,19 @@ TEST_CASE("the aircraft behind the camera are reported for the Stream Deck, with
     CHECK(o.core.reportEvery() == xplane::kReportEvery);
 }
 
+TEST_CASE("the followed aircraft is reported with where it is in its flight, far away too") {
+    Others o(std::nullopt, "BAW1234A", true);  // Longer than TCAS gives.
+    const auto far = Others::at(13 * 1852, 0);
+    o.place("BAW1234", 13 * 1852);
+    o.aircraft[0].aboveGroundM = 2500;
+    o.traffic.aircraft["BAW1234A"] = far;
+    o.step();
+    o.step();
+    const auto report = o.core.report(kXplaneView);
+    CHECK(report.nearby->empty());
+    CHECK(report.target.value().phase == protocol::AircraftPhase::FLYING);
+}
+
 TEST_CASE("the other aircraft go with the camera") {
     Others o;
     o.place("BAW613", 1000);
@@ -719,7 +732,8 @@ TEST_CASE("a report with as many aircraft as there can be fits a datagram") {
     for (int i = 0; i < 600; ++i) o.step();
     auto report = o.core.report(kXplaneView);
     // The longest there is.
-    for (auto& a : *report.nearby) a.phase = protocol::AircraftPhase::APPROACH;
+    for (auto& a : *report.nearby) a.phase = protocol::AircraftPhase::DEPARTING;
+    report.target.value().phase = protocol::AircraftPhase::DEPARTING;
     CHECK(report.others->aircraft.size() == xplane::kMostOthers);
     CHECK(report.nearby->size() == xplane::kMostNearby);
     const std::string datagram = link::encode(report);

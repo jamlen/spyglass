@@ -306,6 +306,10 @@ namespace protocol {
         std::optional<double> altM;
         std::string callsign;
         /**
+         * Where it is in its flight, as in `nearby`, at any distance. Absent or null if not known.
+         */
+        std::optional<AircraftPhase> phase;
+        /**
          * To the aircraft, or where it was last found; absent if never found.
          */
         std::optional<double> rangeM;
@@ -791,6 +795,10 @@ namespace protocol {
          * Whether the camera is on it now.
          */
         bool found;
+        /**
+         * Where it is in its flight, as in `nearby`, at any distance. Absent or null if not known.
+         */
+        std::optional<AircraftPhase> phase;
     };
 
     enum class DeckLabelLook : int { AUTO, DAY, NIGHT };
@@ -1191,6 +1199,7 @@ namespace protocol {
         x.aircraftType = get_stack_optional<std::string>(j, "aircraftType");
         x.altM = get_stack_optional<double>(j, "altM");
         x.callsign = j.at("callsign").get<std::string>();
+        x.phase = get_stack_optional<AircraftPhase>(j, "phase");
         x.rangeM = get_stack_optional<double>(j, "rangeM");
         x.rightShare = get_stack_optional<double>(j, "rightShare");
         x.spanM = get_stack_optional<double>(j, "spanM");
@@ -1204,6 +1213,7 @@ namespace protocol {
         j["aircraftType"] = x.aircraftType;
         j["altM"] = x.altM;
         j["callsign"] = x.callsign;
+        j["phase"] = x.phase;
         j["rangeM"] = x.rangeM;
         j["rightShare"] = x.rightShare;
         j["spanM"] = x.spanM;
@@ -1621,6 +1631,7 @@ namespace protocol {
         j.at("distanceNm");
         x.distanceNm = get_stack_optional<double>(j, "distanceNm");
         x.found = j.at("found").get<bool>();
+        x.phase = get_stack_optional<AircraftPhase>(j, "phase");
     }
 
     inline void to_json(json & j, const DeckFollowing & x) {
@@ -1629,6 +1640,7 @@ namespace protocol {
         j["callsign"] = x.callsign;
         j["distanceNm"] = x.distanceNm;
         j["found"] = x.found;
+        j["phase"] = x.phase;
     }
 
     inline void from_json(const json & j, DeckAircraft& x) {

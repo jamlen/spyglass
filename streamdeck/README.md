@@ -51,7 +51,8 @@ There are five actions, and each can do several things:
 | **Aircraft** | One nearby, following, all nearby, next nearby, stop following | Pick an aircraft |
 
 - **Take or give back** takes the sim's camera, or gives it back.
-- **Following** shows the aircraft and how far away it is. Press it for the
+- **Following** shows the aircraft, where it is in its flight and how far away it is,
+  at any distance. Press it for the
   aircraft nearby, or hold it to stop following.
 - **All nearby** and **All views** take over all of Spyglass's keys until you
   choose. The followed aircraft has an amber ring; the view you are at is green.
