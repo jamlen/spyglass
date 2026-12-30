@@ -1,0 +1,168 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { JSDOM } from 'jsdom';
+import type { UIState } from '../../protocol/generated/ui/messages';
+import html from '../src/index.html';
+import { openPage } from '../src/page';
+import { aircraft, following, state, view } from './state';
+
+function open(first: Partial<UIState> = {}) {
+  const { document, Event } = new JSDOM(html).window;
+  const asked: string[] = [];
+  const page = openPage(document, { ask: (command) => asked.push(command) });
+  const $ = <T extends HTMLElement>(selector: string) => document.querySelector<T>(selector)!;
+  const show = (extra: Partial<UIState>) => page.received(state(extra));
+  show(first);
+  return {
+    asked, document, show, $,
+    log: (fresh: boolean, ...texts: string[]) => page.received({ v: 2, type: 'uiLog', fresh, lines: texts.map((text) => ({ at: 0, text })) }),
+    named: (text: string) => [...document.querySelectorAll('button')].filter((b) => b.textContent === text)[0]!,
+    type: (selector: string, text: string) => { $<HTMLInputElement>(selector).value = text; },
+    fire: (selector: string, type: string) => $(selector).dispatchEvent(new Event(type, { bubbles: true, cancelable: true })),
+    texts: (selector: string) => [...document.querySelectorAll(selector)].map((e) => e.textContent),
+  };
+}
+
+test('the camera’s button asks for what it says', () => {
+  const p = open({ camera: 'free', lost: 'you changed view in MSFS' });
+  assert.equal(p.$('#hold').textContent, 'Take it back');
+  p.$('#hold').click();
+  p.show({});
+  p.$('#hold').click();
+  p.show({ sim: null });
+  p.$('#hold').click(); // disabled
+  assert.deepEqual(p.asked, ['acquire', 'release']);
+});
+test('a click on an aircraft follows it, and another stops', () => {
+  const nearby = [aircraft('BAW178'), aircraft('EIN15K')];
+  const p = open({ nearby });
+  p.named('BAW178').click();
+  p.show({ nearby, following: following() });
+  assert.equal(p.document.querySelectorAll('tbody [aria-current]').length, 1);
+  p.named('BAW178').click();
+  p.$('#stop').click();
+  assert.deepEqual(p.asked, ['track BAW178', 'none', 'none']);
+});
+test('the list keeps its rows as it changes, nearest first', () => {
+  const p = open({ nearby: [aircraft('A'), aircraft('B')] });
+  const row = p.named('B');
+  p.show({ nearby: [aircraft('B', { distanceNm: 0.4 }), aircraft('C'), aircraft('A')] });
+  assert.equal(p.named('B'), row);
+  assert.deepEqual(p.texts('tbody button'), ['B', 'C', 'A']);
+  assert.deepEqual([...row.closest('tr')!.children].slice(2).map((c) => c.textContent), ['A320', 'EGLL', 'EIDW', '1,400 ft', '0.4 NM']);
+  p.show({});
+  assert.ok(p.$('#planes').hidden && !p.$('#no-planes').hidden);
+});
+test('the order rests while a row has the focus', () => {
+  const p = open({ nearby: [aircraft('A'), aircraft('B')] });
+  p.named('A').focus();
+  p.show({ nearby: [aircraft('B'), aircraft('A')] });
+  assert.deepEqual(p.texts('tbody button'), ['A', 'B']);
+});
+test('centre shows only once the aircraft is moved off it', () => {
+  const p = open({ following: following() });
+  assert.ok(p.$('#centre').hidden);
+  p.show({ following: following(), moved: true });
+  p.$('#centre').click();
+  assert.deepEqual(p.asked, ['reset']);
+});
+test('the views are those of the airport picked, until the camera goes to another', () => {
+  const p = open();
+  assert.deepEqual(p.texts('.go'), ['tower', 't5-apron']);
+  p.type('#airport', 'EGKK');
+  p.fire('#airport', 'change');
+  assert.deepEqual(p.texts('.go'), ['pier']);
+  p.show({ night: true });
+  assert.deepEqual(p.texts('.go'), ['pier']);
+  p.named('pier').click();
+  p.show({ airport: 'EGKK', at: { icao: 'EGKK', name: 'pier' } });
+  p.show({});
+  assert.deepEqual(p.texts('.go'), ['tower', 't5-apron']);
+  assert.deepEqual(p.asked, ['position load EGKK pier']);
+});
+test('a view is saved at the airport shown, or at the first one typed', () => {
+  const p = open();
+  p.type('#view-name', 'T4 Roof');
+  p.fire('#save', 'submit');
+  p.show({ views: [], airport: null, at: null });
+  assert.ok(p.$('#airport').hidden && !p.$('#icao').hidden);
+  p.type('#view-name', 'tower');
+  p.fire('#save', 'submit');
+  assert.match(p.$('#views-note').textContent!, /four letters/);
+  p.type('#icao', 'egph');
+  p.fire('#save', 'submit');
+  p.show({ views: [view('EGPH', 'tower', true)], airport: null, at: null });
+  assert.deepEqual(p.texts('.go'), ['tower']);
+  assert.deepEqual(p.asked, ['position save EGLL t4-roof', 'position save EGPH tower']);
+});
+test('a view deleted can be brought back', () => {
+  const p = open();
+  p.named('Delete').click();
+  p.show({ answer: { id: 1, lines: ['removed EGLL tower'] } });
+  assert.equal(p.$('#views-note').textContent, 'Removed EGLL tower.');
+  p.$('#undo').click();
+  assert.ok(p.$('#undo').hidden);
+  p.show({ answer: { id: 2, lines: ['brought back EGLL tower'] } });
+  assert.equal(p.$('#views-note').textContent, 'Brought back EGLL tower.');
+  assert.ok(p.$('#undo').hidden);
+  assert.deepEqual(p.asked, ['position delete EGLL tower', 'position undo']);
+});
+test('an answer to an earlier request isn’t shown', () => {
+  const p = open();
+  p.named('Delete').click();
+  p.$('#stop').click();
+  p.show({ answer: { id: 1, lines: ['removed EGLL tower'] } });
+  assert.equal(p.$('#views-note').textContent, '');
+});
+test('a setting is marked once Spyglass says so, and its menu closes', () => {
+  const p = open();
+  const [zoom] = p.document.querySelectorAll<HTMLElement>('.setting');
+  zoom!.querySelector<HTMLElement>('.open')!.click();
+  assert.ok(zoom!.classList.contains('opened'));
+  const closeUp = zoom!.querySelectorAll<HTMLElement>('.choice')[2]!;
+  closeUp.click();
+  assert.ok(!zoom!.classList.contains('opened'));
+  assert.equal(closeUp.getAttribute('aria-pressed'), 'false');
+  p.show({ autoZoom: 'spotter' });
+  assert.equal(closeUp.getAttribute('aria-pressed'), 'true');
+  assert.equal(zoom!.querySelector('b')!.textContent, 'Close up');
+  assert.deepEqual(p.asked, ['autozoom spotter']);
+});
+test('a number typed is kept to what Spyglass takes', () => {
+  const p = open();
+  const [range, speed] = p.document.querySelectorAll<HTMLInputElement>('.amount input');
+  const change = (input: HTMLInputElement, value: string) => {
+    input.value = value;
+    input.dispatchEvent(new (p.document.defaultView!.Event)('change'));
+  };
+  change(range!, '99');
+  change(speed!, '45');
+  change(range!, '');
+  assert.equal(range!.value, '5');
+  assert.deepEqual(p.asked, ['range 20', 'cinematic 45']);
+  p.show({ cinematic: false });
+  assert.ok(speed!.closest('label')!.hidden);
+});
+test('why only the followed aircraft has a label is said', () => {
+  const p = open({ labelNote: 'the label panel is closed' });
+  assert.equal(p.$('#settings-note').hidden, false);
+  p.show({});
+  assert.ok(p.$('#settings-note').hidden);
+});
+test('it is dark at night in the sim', () => {
+  const p = open({ night: true });
+  assert.ok(p.document.documentElement.classList.contains('night'));
+  p.show({});
+  assert.ok(!p.document.documentElement.classList.contains('night'));
+});
+test('the log shows its lines as text, starts again when told, and is hidden at first', () => {
+  const p = open();
+  assert.ok(p.$('#log').hidden);
+  p.log(true, 'old');
+  p.log(true, '<b>one</b>');
+  p.log(false, 'camera lost: you changed view in MSFS');
+  p.$('#log-toggle').click();
+  assert.ok(!p.$('#log').hidden);
+  assert.deepEqual(p.texts('#lines span'), ['camera lost: you changed view in MSFS', '<b>one</b>']);
+  assert.ok(p.$('#lines').firstElementChild!.classList.contains('alert'));
+});

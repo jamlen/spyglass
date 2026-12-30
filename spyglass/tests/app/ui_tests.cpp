@@ -253,3 +253,41 @@ TEST_CASE("the page's requests go to the loop in order, once") {
     CHECK(ui.requests() == Lines{"a", "b"});
     CHECK(ui.requests().empty());
 }
+
+TEST_CASE("the window is told the heights and routes of the aircraft nearby") {
+    Controller c = shownIn(holding());
+    CHECK_FALSE(c.routesWanted());
+    auto r = report(protocol::CameraHold::HELD, 1, sentSeq(c, kT0));
+    r.nearby = std::vector<protocol::NearbyAircraft>{
+        {.aircraftType = "A320", .altM = 213, .callsign = "EIN15K", .rangeM = 1852},
+        {.aircraftType = "B738", .callsign = "RYR1", .rangeM = 3704}};
+    c.received(r, kT0);
+    CHECK(c.routesWanted());
+    const vatsim::Plan filed{.origin = "EGLL", .destination = "LOCAL", .aircraftType = "A20N"};
+    const auto s = c.uiState(
+        kT0 + 1s, [&](const std::string& callsign) { return callsign == "EIN15K" ? &filed : nullptr; });
+    REQUIRE(s->nearby.size() == 2);
+    CHECK(s->nearby[0].altitudeFt == 700);
+    CHECK(s->nearby[0].origin == "EGLL");
+    CHECK_FALSE(s->nearby[0].destination);
+    CHECK(s->nearby[0].aircraftType == "A20N");
+    CHECK_FALSE(s->nearby[1].altitudeFt);
+    CHECK(s->nearby[1].aircraftType == "B738");
+}
+
+TEST_CASE("the window is told why the sim took the camera back, until it is held again") {
+    Controller c = shownIn(following("BAW31A"));
+    CHECK_FALSE(stateNow(c).lost);
+    c.received(report(protocol::CameraHold::LOST, 1, sentSeq(c, kT0)), kT0);
+    CHECK(stateNow(c, kT0 + 2s).lost == "you changed view in X-Plane");
+    c.received(chooses(1, "acquire"), kT0 + 2s);
+    CHECK_FALSE(stateNow(c, kT0 + 3s).lost);
+}
+
+TEST_CASE("the window is told when it is night in the sim") {
+    using namespace std::chrono;
+    Controller c = shownIn(holding());
+    const label::Utc midnight = sys_days{2026y / 12 / 30}, noon = midnight + 12h;
+    CHECK(c.uiState(kT0 + 1s, {}, midnight)->night);
+    CHECK_FALSE(c.uiState(kT0 + 2s, {}, noon)->night);
+}

@@ -39,6 +39,16 @@ npm test --silent
 step "browser: build"
 npm run --silent build
 
+cd "$work/ui"
+step "window's page: install"
+npm ci --no-audit --no-fund >/dev/null
+step "window's page: type check"
+npm run --silent typecheck
+step "window's page: test"
+npm test --silent
+step "window's page: build"
+npm run --silent build
+
 cd "$work/streamdeck"
 step "Stream Deck plugin: install"
 npm ci --no-audit --no-fund >/dev/null

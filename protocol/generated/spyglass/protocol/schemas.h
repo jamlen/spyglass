@@ -1937,6 +1937,13 @@ inline constexpr const char* uiState = R"schema({
                   "type": "null"
                 }
               ]
+            },
+            "altitudeFt": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "description": "Its height above mean sea level in feet, to 100, or null if not known."
             }
           },
           "required": [
@@ -1945,7 +1952,8 @@ inline constexpr const char* uiState = R"schema({
             "distanceNm",
             "found",
             "origin",
-            "destination"
+            "destination",
+            "altitudeFt"
           ],
           "additionalProperties": false
         },
@@ -2142,6 +2150,29 @@ inline constexpr const char* uiState = R"schema({
                 "type": "null"
               }
             ]
+          },
+          "altitudeFt": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "description": "Its height above mean sea level in feet, to 100, or null if not known."
+          },
+          "origin": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 4,
+            "description": "Where it flies from, an ICAO code, or null if not known."
+          },
+          "destination": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 4,
+            "description": "Where it flies to."
           }
         },
         "required": [
@@ -2149,7 +2180,10 @@ inline constexpr const char* uiState = R"schema({
           "aircraftType",
           "distanceNm",
           "headingDeg",
-          "phase"
+          "phase",
+          "altitudeFt",
+          "origin",
+          "destination"
         ],
         "additionalProperties": false
       }
@@ -2185,6 +2219,18 @@ inline constexpr const char* uiState = R"schema({
         }
       ],
       "description": "The last request answered, or null before any."
+    },
+    "lost": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "maxLength": 100,
+      "description": "Why the sim took the camera back, as in `you changed view in MSFS`, until it is taken again; null otherwise."
+    },
+    "night": {
+      "type": "boolean",
+      "description": "Whether it is night in the sim, where the camera is. False if that isn't known."
     }
   },
   "required": [
@@ -2195,6 +2241,8 @@ inline constexpr const char* uiState = R"schema({
     "euroScope",
     "camera",
     "cameraAt",
+    "lost",
+    "night",
     "following",
     "autoZoom",
     "zoom",
@@ -2610,6 +2658,13 @@ inline constexpr const char* xplaneState = R"schema({
             "type": "number",
             "minimum": 0,
             "description": "From the camera."
+          },
+          "altM": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "description": "Its height above mean sea level. Absent or null from a plugin that doesn't say."
           },
           "phase": {
             "description": "taxi: on the ground, and has moved in the last 5 minutes. stand: on the ground otherwise. departing: on the ground, faster than 30 kt, and hasn't just landed. approach: coming down below 4,000 ft above the ground, or levelled off since, and until it slows down once landed. flying: any other in the air. Absent or null if its height isn't known.",

@@ -12,6 +12,7 @@
 
 #include "page.h"
 #include "spyglass/window/window.h"
+#include "words.h"
 
 namespace spyglass::window {
 
@@ -22,6 +23,9 @@ constexpr const wchar_t* kTitle = L"Spyglass";
 // At 96 dots an inch.
 constexpr int kWidth = 1200;
 constexpr int kHeight = 860;
+// Inside the frame, for what the camera is on and nothing else.
+constexpr int kSmallWidth = 620;
+constexpr int kSmallHeight = 140;
 constexpr UINT kCloseMessage = WM_APP + 1;
 constexpr UINT kPokeMessage = WM_APP + 2;
 constexpr UINT_PTR kTimer = 1;
@@ -154,6 +158,8 @@ struct Window::Impl {
     // A `kPokeMessage` is on its way, so another isn't needed.
     std::atomic<bool> poked{false};
     std::optional<Failure> failure;
+    // The size the window had before it was made small.
+    std::optional<SIZE> large;
     Com<ICoreWebView2Environment> environment;
     Com<ICoreWebView2Controller> controller;
     Com<ICoreWebView2> page;
@@ -173,6 +179,7 @@ struct Window::Impl {
     void setUp();
     void show() { page->NavigateToString(wide(kPage).c_str()); }
     void fit();
+    void resize(bool small);
     void setShown();
     void second();
     bool shown() const { return !IsIconic(window) && IsWindowVisible(window); }
@@ -319,8 +326,10 @@ void Window::Impl::setUp() {
             [this](ICoreWebView2*, ICoreWebView2WebMessageReceivedEventArgs* message) {
                 LPWSTR text = nullptr;
                 message->TryGetWebMessageAsString(&text);
-                if (text) events.received(narrow(text));
+                const std::string said = text ? narrow(text) : "";
                 CoTaskMemFree(text);
+                if (said == kSmall || said == kLarge) return resize(said == kSmall);
+                if (!said.empty()) events.received(said);
                 pass();
             })
             .get(),
@@ -344,6 +353,23 @@ void Window::Impl::fit() {
     RECT inside;
     GetClientRect(window, &inside);
     controller->put_Bounds(inside);
+}
+
+// The window keeps its top left corner.
+void Window::Impl::resize(bool small) {
+    if (IsZoomed(window)) ShowWindow(window, SW_RESTORE);
+    const UINT dpi = GetDpiForWindow(window);
+    const auto pixels = [&](int at96) { return MulDiv(at96, static_cast<int>(dpi), 96); };
+    RECT now;
+    GetWindowRect(window, &now);
+    SIZE to = large.value_or(SIZE{pixels(kWidth), pixels(kHeight)});
+    if (small) {
+        large = SIZE{now.right - now.left, now.bottom - now.top};
+        RECT frame{0, 0, pixels(kSmallWidth), pixels(kSmallHeight)};
+        AdjustWindowRectExForDpi(&frame, WS_OVERLAPPEDWINDOW, FALSE, 0, dpi);
+        to = {frame.right - frame.left, frame.bottom - frame.top};
+    }
+    SetWindowPos(window, nullptr, 0, 0, to.cx, to.cy, SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE);
 }
 
 // A minimised window's page is put to sleep, so that it costs the sim next to nothing.

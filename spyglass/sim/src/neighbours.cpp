@@ -212,6 +212,7 @@ std::vector<Nearby> Neighbours::around() const {
              .type = a->airframe.type,
              .headingDeg = std::isfinite(a->headingDeg) ? std::optional(a->headingDeg) : std::nullopt,
              .rangeM = range,
+             .altM = a->position.altM,
              .phase = phase(*a)});
     }
     return out;

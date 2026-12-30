@@ -151,6 +151,8 @@ std::optional<Parsed> viewAction(const std::vector<std::string>& w, const std::s
     if (action == "default")
         return withView(w, 2, usage, [](ViewRef r) { return DefaultView{std::move(r)}; });
     if (action == "delete") return withView(w, 2, usage, [](ViewRef r) { return DeleteView{std::move(r)}; });
+    if (action == "undo")
+        return w.size() == 2 ? Parsed{Command{UndeleteView{}}} : Usage{"usage: position undo"};
     if (action == "list") return listViews(w);
     if (action == "export") return exportViews(w);
     // The name `load` replaced, as it read too like `save`.
@@ -164,7 +166,7 @@ Parsed position(const std::vector<std::string>& w) {
         // A word, not a number, meant a view action.
         if (std::isalpha(static_cast<unsigned char>(w[1][0])))
             return Usage{std::string(kPositionUsage) +
-                         ", or position save|load|list|default|delete|import|export"};
+                         ", or position save|load|list|default|delete|undo|import|export"};
     }
     if (w.size() < 3 || w.size() > 4) return Usage{kPositionUsage};
     const auto lat = number(w[1]);
@@ -304,6 +306,7 @@ std::string helpText(Front front) {
         {"status", "show the camera, target and X-Plane link"},
     };
     if (front == Front::Console) {
+        lines.emplace_back("position undo", "bring back the view removed last");
         lines.emplace_back("position import <zip>", "add the views in a file someone shared");
         lines.emplace_back("position export [ICAO]", "put an airport's saved views in a zip file to share");
         lines.emplace_back("position export all", "put every saved view in one");

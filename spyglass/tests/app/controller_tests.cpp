@@ -793,6 +793,22 @@ TEST_CASE("position delete says so") {
     CHECK(c.command(console::DeleteView{ref("EGCC", "tower")}, kT0) == Lines{"removed EGCC tower"});
 }
 
+TEST_CASE("the view removed last can be brought back, once, as the default if it was") {
+    Controller c = holding();
+    CHECK(c.command(console::UndeleteView{}, kT0) ==
+          Lines{"no view has been removed since Spyglass started"});
+    c.command(console::SaveView{ref("EGCC", "tower")}, kT0);
+    c.command(console::SaveView{ref("EGCC", "pier")}, kT0);
+    c.command(console::DefaultView{ref("EGCC", "pier")}, kT0);
+    c.command(console::DeleteView{ref("EGCC", "pier")}, kT0);
+    CHECK(c.command(console::UndeleteView{}, kT0) == Lines{"brought back EGCC pier"});
+    CHECK(c.command(console::DefaultView{ref("EGCC", "pier")}, kT0).size() == 1);
+    c.command(console::DeleteView{ref("EGCC", "tower")}, kT0);
+    c.command(console::SaveView{ref("EGCC", "tower")}, kT0);
+    CHECK(c.command(console::UndeleteView{}, kT0) ==
+          Lines{"there is another EGCC tower now: delete that first"});
+}
+
 TEST_CASE("loaded views aren't to be saved again") {
     Controller c = withViews();
     CHECK_FALSE(c.viewsToSave().has_value());

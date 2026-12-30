@@ -317,6 +317,13 @@
             "minimum": 0,
             "description": "From the camera."
           },
+          "altM": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "description": "Its height above mean sea level. Absent or null from a plugin that doesn't say."
+          },
           "phase": {
             "description": "taxi: on the ground, and has moved in the last 5 minutes. stand: on the ground otherwise. departing: on the ground, faster than 30 kt, and hasn't just landed. approach: coming down below 4,000 ft above the ground, or levelled off since, and until it slows down once landed. flying: any other in the air. Absent or null if its height isn't known.",
             "anyOf": [

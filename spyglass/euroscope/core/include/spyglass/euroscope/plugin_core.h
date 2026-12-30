@@ -50,6 +50,9 @@ inline constexpr const char* kUsage =
 inline constexpr const char* kShareInConsole =
     "Spyglass: position import and position export only work in Spyglass's own window";
 
+/// What `.spyglass position undo` answers.
+inline constexpr const char* kUndoInSpyglass = "Spyglass: position undo only works in Spyglass's own window";
+
 /// What `.spyglass quit` answers: EuroScope doesn't close Spyglass.
 inline constexpr const char* kQuitInConsole = "Spyglass: quit only works in Spyglass's own window";
 
