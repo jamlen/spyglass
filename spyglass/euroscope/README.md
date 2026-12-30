@@ -11,7 +11,8 @@ in its own EuroScope message tab.
 
 - **Ctrl+click an aircraft** to follow it. Ctrl+click another to switch to it.
   Ctrl+click the one followed to stop following it.
-- `.spyglass` followed by any console command but `quit`, such as
+- `.spyglass` followed by any console command but `quit`,
+  `position import` and `position export`, such as
   `.spyglass track BAW31A` or `.spyglass autozoom spotter`, does what the
   console's command does. `.spyglass help` lists them.
 - `.spyglass cinematic off` makes the camera jump straight to a new aircraft,

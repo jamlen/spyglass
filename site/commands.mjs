@@ -60,6 +60,25 @@ export const groups = [
         what: "Marks a view as the airport's default, which <code>position list</code> shows. Until you choose, it is the first one you saved.",
       },
       { id: "position-delete", form: "position delete [ICAO] <view>", what: "Removes a saved view." },
+      {
+        id: "position-import",
+        form: "position import <zip>",
+        what: "Adds the views in a zip file someone shared. The easy way is to drop the file on Spyglass's window and press Enter, with no command. Leave it zipped.",
+        examples: [["position import C:\\Users\\me\\Downloads\\spyglass-views-EGLL.zip", "Add the views in that file"]],
+        note: "Your own views are never changed. If you have another view with the same name, the new one gets a number, such as <code>tower-2</code>. This works in Spyglass's own window, not in EuroScope.",
+      },
+      {
+        id: "position-export",
+        form: "position export [ICAO]",
+        what: "Puts an airport's saved views in a zip file in your Downloads folder, ready to share, such as on flightsim.to.",
+        examples: [["position export EGLL", "Makes spyglass-views-EGLL.zip"]],
+        note: "The file holds the views' airports, names and camera positions, and a short README on how to add them. This works in Spyglass's own window, not in EuroScope.",
+      },
+      {
+        id: "position-export-all",
+        form: "position export all",
+        what: "Puts the saved views of every airport in one zip file.",
+      },
     ],
   },
   {
