@@ -1,4 +1,4 @@
-// spyglass.exe's command line: --help and --version answer and exit; nothing else starts the console.
+// spyglass.exe's command line: --help and --version answer and exit; no option starts the console.
 #include <doctest/doctest.h>
 
 #include "spyglass/app/arguments.h"
@@ -19,6 +19,10 @@ TEST_CASE("-h shows help") { CHECK(std::holds_alternative<app::ShowHelp>(app::pa
 
 TEST_CASE("/? shows help") { CHECK(std::holds_alternative<app::ShowHelp>(app::parseArguments(Args{"/?"}))); }
 
+TEST_CASE("--window opens the window") {
+    CHECK(std::holds_alternative<app::RunWindow>(app::parseArguments(Args{"--window"})));
+}
+
 TEST_CASE("--version shows the version") {
     CHECK(std::holds_alternative<app::ShowVersion>(app::parseArguments(Args{"--version"})));
 }
@@ -26,16 +30,17 @@ TEST_CASE("--version shows the version") {
 TEST_CASE("an unknown option says what to type instead") {
     const auto parsed = app::parseArguments(Args{"--bogus"});
     CHECK(std::get<app::BadArguments>(parsed).message ==
-          "unknown option '--bogus': spyglass [--help | --version]");
+          "unknown option '--bogus': spyglass [--window | --help | --version]");
 }
 
 TEST_CASE("more than one option is refused") {
     const auto parsed = app::parseArguments(Args{"--help", "--version"});
-    CHECK(std::get<app::BadArguments>(parsed).message == "give one option: spyglass [--help | --version]");
+    CHECK(std::get<app::BadArguments>(parsed).message ==
+          "give one option: spyglass [--window | --help | --version]");
 }
 
 TEST_CASE("help shows the usage line") {
-    CHECK(app::helpText().find("usage: spyglass [--help | --version]") != std::string::npos);
+    CHECK(app::helpText().find("usage: spyglass [--window | --help | --version]") != std::string::npos);
 }
 
 TEST_CASE("help lists the console commands") {

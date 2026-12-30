@@ -58,7 +58,7 @@ step "spyglass: test"
 dotnet test Spyglass.slnx -c Release --no-build --nologo
 
 step "spyglass: C++ format"
-find rig session sim adapters app label overlay msfs/client msfs/core msfs/simconnect xplane/core xplane/plugin euroscope tests \( -name '*.h' -o -name '*.cpp' \) \
+find rig session sim adapters app label overlay window msfs/client msfs/core msfs/simconnect xplane/core xplane/plugin euroscope tests \( -name '*.h' -o -name '*.cpp' -o -name '*.mm' \) \
   -exec clang-format --dry-run --Werror {} +
 step "spyglass: C++ host tests (sanitized)"
 cmake -S . -B build/host -G Ninja -DSPYGLASS_SANITIZE=ON >/dev/null

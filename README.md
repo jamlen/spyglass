@@ -39,6 +39,7 @@ Logos don't come with Spyglass, as they are trademarks, but
 | [`browser/`](browser/README.md) | The Chrome extension: follow the aircraft selected on vatsim-radar.com, or on another website you add ([ADR 0014](docs/adr/0014-browser-link.md)) |
 | [`streamdeck/`](streamdeck/README.md) | The Stream Deck plugin, with its profiles, and the same plugin for SOOMFON's and Mirabox's controllers ([ADR 0022](docs/adr/0022-stream-deck.md)) |
 | [`protocol/`](protocol) | The JSON Schema for the app ↔ plugin, app ↔ browser and app ↔ Stream Deck messages and the generator for their C++ and TypeScript types ([ADR 0002](docs/adr/0002-plugin-companion-link.md), [ADR 0011](docs/adr/0011-xplane-intent-link.md), [ADR 0013](docs/adr/0013-euroscope-request-link.md)) |
+| [`ui/`](ui/index.html) | The page in Spyglass's window, a trial so far: `spyglass --window` |
 | [`spyglass/xplane/sdk/`](spyglass/xplane/sdk/README.md) | The X-Plane plugin SDK files the Spyglass plugin builds against |
 | [`site/`](site/README.md) | The website, [simspyglass.app](https://simspyglass.app), with the help |
 | [`installer/`](installer/README.md) | The installers for Windows, Mac and Linux, which ask which parts to install ([ADR 0016](docs/adr/0016-installer.md)) |
@@ -56,6 +57,9 @@ once from a PC that has them, or set the variable to the folder they are in:
 | Files | From | To | Variable |
 |---|---|---|---|
 | `EuroScopePlugIn.h`, `EuroScopePlugInDll.lib` | EuroScope's `PlugIn` folder, `%APPDATA%\EuroScope\PlugIn` | `~/.euroscope-sdk` | `EUROSCOPE_SDK_DIR` |
+
+The first Windows build also downloads Microsoft's WebView2 SDK, 10 MB, into
+`~/.webview2-sdk`, or the folder in `WEBVIEW2_SDK_DIR`.
 
 The Mac and Linux builds, and the tests, don't need them.
 

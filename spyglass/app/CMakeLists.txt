@@ -7,7 +7,7 @@ target_compile_definitions(spyglass_app_core PUBLIC SPYGLASS_VERSION="${PROJECT_
 
 add_executable(spyglass src/main.cpp src/web_socket_server.cpp src/stop_request.cpp)
 spyglass_version_info(spyglass DESCRIPTION "Spyglass: points the sim's camera at an aircraft")
-target_link_libraries(spyglass PRIVATE spyglass_app_core spyglass_link spyglass_store spyglass_udp spyglass_tcp spyglass_websocket spyglass_simconnect spyglass_overlay spyglass_vatsim_download spyglass_spdlog spyglass_warnings Threads::Threads)
+target_link_libraries(spyglass PRIVATE spyglass_app_core spyglass_link spyglass_store spyglass_udp spyglass_tcp spyglass_websocket spyglass_simconnect spyglass_overlay spyglass_window spyglass_vatsim_download spyglass_spdlog spyglass_warnings Threads::Threads)
 if(WIN32)
   target_sources(spyglass PRIVATE src/icon.rc)
   target_link_libraries(spyglass PRIVATE winmm shell32 ole32)

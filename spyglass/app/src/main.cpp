@@ -32,6 +32,7 @@
 
 #include "spyglass/app/arguments.h"
 #include "spyglass/app/controller.h"
+#include "spyglass/app/loop_gaps.h"
 #include "spyglass/app/share_views.h"
 #include "spyglass/console/parse.h"
 #include "spyglass/link/link.h"
@@ -42,6 +43,7 @@
 #include "spyglass/udp/loopback.h"
 #include "spyglass/vatsim/download.h"
 #include "spyglass/vatsim/plans.h"
+#include "spyglass/window/window.h"
 #include "stop_request.h"
 #include "web_socket_server.h"
 
@@ -60,6 +62,7 @@ constexpr sim::Sim kIdleSim = sim::Sim::Msfs;
 constexpr sim::Sim kIdleSim = sim::Sim::XPlane;
 #endif
 constexpr auto kSaveRetry = std::chrono::seconds(5);
+constexpr auto kMeasuresEvery = std::chrono::minutes(1);
 
 // Lines typed at the console, handed from the reader thread to the main loop.
 class Typed {
@@ -239,7 +242,16 @@ class Udp {
 class TimerResolution {
   public:
 #ifdef _WIN32
-    TimerResolution() : raised_(timeBeginPeriod(1) == TIMERR_NOERROR) {}
+    TimerResolution() : raised_(timeBeginPeriod(1) == TIMERR_NOERROR) {
+        // Windows 11 stops honouring that for a program whose windows are all minimised or covered, as
+        // Spyglass's are behind a full-screen sim, unless told not to. Older versions refuse, and needn't
+        // be told.
+        PROCESS_POWER_THROTTLING_STATE never{};
+        never.Version = PROCESS_POWER_THROTTLING_CURRENT_VERSION;
+        never.ControlMask =
+            PROCESS_POWER_THROTTLING_IGNORE_TIMER_RESOLUTION | PROCESS_POWER_THROTTLING_EXECUTION_SPEED;
+        SetProcessInformation(GetCurrentProcess(), ProcessPowerThrottling, &never, sizeof(never));
+    }
     ~TimerResolution() {
         if (raised_) timeEndPeriod(1);
     }
@@ -254,9 +266,12 @@ class TimerResolution {
     bool raised_;
 };
 
-int run() {
-    auto log = openLog();
-    log->info("[APP-START] Spyglass started");
+double milliseconds(app::Clock::duration time) {
+    return std::chrono::duration<double, std::milli>(time).count();
+}
+
+// The camera's loop, until the user quits. `gaps` hears of each round.
+int run(const std::shared_ptr<spdlog::logger>& log, app::LoopGaps& gaps) {
     if (!app::watchForStop()) log->error("[APP-STOP-WATCH] closing the window will end Spyglass on the spot");
     Udp xplane(0, *log);
     constexpr udp::Peer xplanePlugin{kPluginPort};
@@ -319,8 +334,16 @@ int run() {
               "restart"},
              *log);
     }
+    app::LoopGaps minuteGaps;
+    auto measuresAt = app::Clock::now() + kMeasuresEvery;
     for (;;) {
         const auto now = app::Clock::now();
+        gaps.round(now);
+        minuteGaps.round(now);
+        if (now >= measuresAt) {
+            measuresAt = now + kMeasuresEvery;
+            log->info("[APP-LOOP] longest wait {:.1f} ms", milliseconds(minuteGaps.take()));
+        }
         while (auto line = typed.pop()) {
             log->info("[APP-TYPED] {}", *line);
             const auto parsed = console::parse(*line);
@@ -475,6 +498,52 @@ int run() {
     return 0;
 }
 
+// `run`, with what ends it early said and logged. Nothing may leave a thread by an exception.
+int runSafely(const std::shared_ptr<spdlog::logger>& log, app::LoopGaps& gaps) {
+    try {
+        return run(log, gaps);
+    } catch (const std::exception& e) {
+        std::cerr << e.what() << std::endl;
+        log->critical("[APP-FATAL] {}", e.what());
+        return 1;
+    }
+}
+
+// `run` with Spyglass's window (ADR 0021), which has the main thread, as macOS demands. The camera's loop
+// gets its own, so a slow page can't hold a frame up.
+int runWithWindow(const std::shared_ptr<spdlog::logger>& log) {
+    app::LoopGaps gaps;
+    std::optional<app::Clock::time_point> measuresAt;
+    double worst = 0;  // also while minimised, when the page hears nothing
+    window::Window window(
+        dataDir() / "WebView2",
+        {.closed = app::requestStop, .everySecond = [&](const window::Health& health) {
+             const auto now = app::Clock::now();
+             const double gap = milliseconds(gaps.take());
+             if (measuresAt) worst = std::max(worst, gap);  // the first covers the start-up
+             const std::string megabytes =
+                 health.pageBytes ? std::to_string(*health.pageBytes / (1024 * 1024)) : "null";
+             if (!measuresAt || now >= *measuresAt) {
+                 measuresAt = now + kMeasuresEvery;
+                 log->info("[APP-WINDOW] {}, page's memory {} MB", health.shown ? "shown" : "minimised",
+                           health.pageBytes ? megabytes : "unknown");
+             }
+             return fmt::format(R"({{"gapMs":{:.1f},"worstMs":{:.1f},"pageMb":{}}})", gap, worst, megabytes);
+         }});
+    int code = 1;
+    std::thread loop([&] {
+        code = runSafely(log, gaps);
+        window.close();
+    });
+    if (const auto failure = window.run()) {
+        log->error("[APP-WINDOW] {}", failure->detail);
+        std::cout << "No window: " + failure->detail + ". Spyglass carries on here in the terminal."
+                  << std::endl;
+    }
+    loop.join();
+    return code;
+}
+
 /// Ends the process without the C library's own clean-up, which can wait for ever for the thread that is
 /// still reading the keyboard. `run` has already closed everything else.
 [[noreturn]] void endProcess(int code) {
@@ -504,10 +573,12 @@ int main(int argc, char** argv) {
     }
     int code = 1;
     try {
-        code = run();
+        const auto log = openLog();
+        log->info("[APP-START] Spyglass started");
+        app::LoopGaps gaps;
+        code = std::holds_alternative<app::RunWindow>(invocation) ? runWithWindow(log) : runSafely(log, gaps);
     } catch (const std::exception& e) {
         std::cerr << e.what() << std::endl;
-        if (auto log = spdlog::get("spyglass")) log->critical("[APP-FATAL] {}", e.what());
     }
     endProcess(code);
 }

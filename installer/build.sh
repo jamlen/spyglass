@@ -95,6 +95,7 @@ windows() {
   cp "$spyglass/msfs/client/README.md" "$files/licences/spyglass-msfs.txt"
   cp "$spyglass/msfs/client/LICENSE.LGPL-3.0.txt" "$files/licences/spyglass-msfs-LGPL-3.0.txt"
   cp "$spyglass/msfs/client/LICENSE.GPL-3.0.txt" "$files/licences/spyglass-msfs-GPL-3.0.txt"
+  cp "$spyglass/third_party/webview2/LICENSE.txt" "$files/licences/webview2.txt"
   panel "$files/panel" "$date"
   cp "$repo"/icon/{spyglass.ico,wizard.png,wizard-side.png} "$installer"/windows/{spyglass.iss,compile.cmd} "$files/"
   # The mark at its start says it is UTF-8, for the copyright sign.
