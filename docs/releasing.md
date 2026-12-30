@@ -85,7 +85,7 @@ Then:
 
 1. In the [store's dashboard](https://chrome.google.com/webstore/devconsole),
    under **Account**, add the service account's address. The publisher ID is
-   there too.
+   under **Publisher → Settings**.
 2. In the repository's **Settings → Secrets and variables → Actions →
    Variables**, add `STORE_SERVICE_ACCOUNT` and `STORE_IDENTITY_PROVIDER` as
    printed, and `STORE_PUBLISHER_ID`. None of them is secret.
