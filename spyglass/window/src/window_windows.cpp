@@ -179,7 +179,7 @@ struct Window::Impl {
     void setUp();
     void show() { page->NavigateToString(wide(kPage).c_str()); }
     void fit();
-    void resize(bool small);
+    void resize(bool shrink);
     void setShown();
     void second();
     bool shown() const { return !IsIconic(window) && IsWindowVisible(window); }
@@ -355,15 +355,15 @@ void Window::Impl::fit() {
     controller->put_Bounds(inside);
 }
 
-// The window keeps its top left corner.
-void Window::Impl::resize(bool small) {
+// The window keeps its top left corner. (`small` is a macro in Windows' headers.)
+void Window::Impl::resize(bool shrink) {
     if (IsZoomed(window)) ShowWindow(window, SW_RESTORE);
     const UINT dpi = GetDpiForWindow(window);
     const auto pixels = [&](int at96) { return MulDiv(at96, static_cast<int>(dpi), 96); };
     RECT now;
     GetWindowRect(window, &now);
     SIZE to = large.value_or(SIZE{pixels(kWidth), pixels(kHeight)});
-    if (small) {
+    if (shrink) {
         large = SIZE{now.right - now.left, now.bottom - now.top};
         RECT frame{0, 0, pixels(kSmallWidth), pixels(kSmallHeight)};
         AdjustWindowRectExForDpi(&frame, WS_OVERLAPPEDWINDOW, FALSE, 0, dpi);
