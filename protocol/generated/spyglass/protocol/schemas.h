@@ -429,6 +429,7 @@ inline constexpr const char* esRequest = R"schema({
                 "release",
                 "none",
                 "track",
+                "range",
                 "autozoom",
                 "cinematic",
                 "position",
@@ -481,6 +482,15 @@ inline constexpr const char* esRequest = R"schema({
               "minimum": 10,
               "maximum": 120,
               "description": "The fastest the camera swings to a new target, in degrees a second: may be given for cinematic, and only for cinematic; null leaves it as it is."
+            },
+            "rangeNm": {
+              "type": [
+                "number",
+                "null"
+              ],
+              "minimum": 1,
+              "maximum": 20,
+              "description": "How far away an aircraft can be and still be followed, in nautical miles: given for range, and only for range."
             },
             "latDeg": {
               "type": [
@@ -595,6 +605,32 @@ inline constexpr const char* esRequest = R"schema({
               "else": {
                 "properties": {
                   "autoZoom": {
+                    "type": "null"
+                  }
+                }
+              }
+            },
+            {
+              "if": {
+                "properties": {
+                  "kind": {
+                    "const": "range"
+                  }
+                }
+              },
+              "then": {
+                "required": [
+                  "rangeNm"
+                ],
+                "properties": {
+                  "rangeNm": {
+                    "type": "number"
+                  }
+                }
+              },
+              "else": {
+                "properties": {
+                  "rangeNm": {
                     "type": "null"
                   }
                 }
@@ -1183,7 +1219,7 @@ inline constexpr const char* savedViews = R"schema({
   "$schema": "http://json-schema.org/draft-07/schema#",
   "$id": "saved-views.schema.json",
   "title": "SavedViews",
-  "description": "What the app keeps between runs: named camera views by airport (issue #44), and how the camera goes to a new target.",
+  "description": "What the app keeps between runs: named camera views by airport (issue #44), how the camera goes to a new target, and how far away it follows one.",
   "type": "object",
   "properties": {
     "cinematic": {
@@ -1195,6 +1231,12 @@ inline constexpr const char* savedViews = R"schema({
       "minimum": 10,
       "maximum": 120,
       "description": "The fastest it swings there, in degrees a second; absent: the usual speed."
+    },
+    "rangeNm": {
+      "type": ["number", "null"],
+      "minimum": 1,
+      "maximum": 20,
+      "description": "How far away a target can be and still be followed, in nautical miles; absent: the usual 5."
     },
     "airports": {
       "type": "array",

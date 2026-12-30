@@ -286,6 +286,7 @@ TEST_CASE("encoded saved views parse back the same") {
         {protocol::AirportViews{
             "tower", "EGKK", {{"tower", protocol::View{106.1, 269, 51.154355, -0.183988, -5, 2}}}}},
         std::nullopt,
+        std::nullopt,
         std::nullopt};
     CHECK(std::get<protocol::SavedViews>(link::parseSavedViews(link::encode(saved)))
               .airports.at(0)
@@ -345,6 +346,16 @@ TEST_CASE("an EuroScope cinematic request may carry a speed within the limits, a
     for (const char* bad : {R"({"kind":"cinematic","cinematic":true,"panDegPerSecond":9})",
                             R"({"kind":"cinematic","cinematic":true,"panDegPerSecond":121})",
                             R"({"kind":"status","panDegPerSecond":60})"}) {
+        CAPTURE(bad);
+        CHECK(errorOf(link::parseEsRequest(esRequest(bad))) == ParseError::Schema);
+    }
+}
+
+TEST_CASE("an EuroScope range request carries a distance within the limits, and no other kind does") {
+    const auto parsed = link::parseEsRequest(esRequest(R"({"kind":"range","rangeNm":10})"));
+    CHECK(std::get<protocol::EsRequest>(parsed).request->rangeNm == 10);
+    for (const char* bad : {R"({"kind":"range"})", R"({"kind":"range","rangeNm":0.5})",
+                            R"({"kind":"range","rangeNm":21})", R"({"kind":"status","rangeNm":10})"}) {
         CAPTURE(bad);
         CHECK(errorOf(link::parseEsRequest(esRequest(bad))) == ParseError::Schema);
     }

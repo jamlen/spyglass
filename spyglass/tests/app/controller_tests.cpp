@@ -393,7 +393,39 @@ protocol::XplaneState flownAway() {
 TEST_CASE("a target flying out of range is dropped") {
     Controller c = following();
     CHECK(c.received(flownAway(), kWindowLater) ==
-          Lines{"EZY41PR is beyond 5.0 NM and moving away: back to the camera's view"});
+          Lines{"EZY41PR is beyond 5 NM and moving away: back to the camera's view"});
+}
+
+TEST_CASE("a longer range keeps following a target beyond 5 NM") {
+    Controller c = following();
+    CHECK(c.command(console::SetRange{*session::Range::nauticalMiles(10)}, kT0) ==
+          Lines{"range 10 NM: an aircraft beyond it is followed until it moves away"});
+    CHECK(c.received(flownAway(), kWindowLater).empty());
+    CHECK(c.outgoing(kWindowLater)->target == "EZY41PR");
+}
+
+TEST_CASE("a longer range follows a dropped target again") {
+    Controller c = following();
+    c.received(flownAway(), kWindowLater);
+    CHECK(c.command(console::SetRange{*session::Range::nauticalMiles(10)}, kWindowLater) ==
+          Lines{"range 10 NM: an aircraft beyond it is followed until it moves away",
+                "following EZY41PR again"});
+    CHECK(c.outgoing(kWindowLater)->target == "EZY41PR");
+}
+
+TEST_CASE("a range that is already set says so, and there is nothing to save") {
+    Controller c = connected();
+    CHECK(c.command(console::SetRange{session::Range::standard()}, kT0) == Lines{"range already 5 NM"});
+    CHECK_FALSE(c.viewsToSave().has_value());
+}
+
+TEST_CASE("the range is kept for the next run") {
+    Controller c = connected();
+    c.command(console::SetRange{*session::Range::nauticalMiles(7.5)}, kT0);
+    Controller next = connected();
+    next.load(c.viewsToSave().value());
+    CHECK(next.command(console::SetRange{*session::Range::nauticalMiles(7.5)}, kT0) ==
+          Lines{"range already 7.5 NM"});
 }
 
 TEST_CASE("an arrival tracked beyond the range is followed while it closes in") {
@@ -502,7 +534,7 @@ TEST_CASE("status shows the camera, view, target and link") {
     CHECK(c.command(console::Status{}, kT0) ==
           Lines{"camera: held", "view: 51.154355, -0.183988, 106.1 m, heading 269, pitch -5, zoom 2.0",
                 "auto-zoom: off", "cinematic: on, at up to 30 degrees a second", "framing: centred",
-                "labels: off", "target: following EZY41PR, 2.3 km away, size unknown",
+                "labels: off", "target: following EZY41PR, 2.3 km away, size unknown", "range: 5 NM",
                 "sim: X-Plane, connected", "airport: none: name one, as position list EGCC"});
 }
 
@@ -511,7 +543,7 @@ TEST_CASE("status before anything is known says so") {
     CHECK(c.command(console::Status{}, kT0) == Lines{"camera: not held", "view: MSFS's own", "auto-zoom: off",
                                                      "cinematic: on, at up to 30 degrees a second",
                                                      "framing: centred", "labels: off", "target: none",
-                                                     "sim: MSFS, not connected",
+                                                     "range: 5 NM", "sim: MSFS, not connected",
                                                      "airport: none: name one, as position list EGCC"});
 }
 
@@ -533,7 +565,7 @@ console::ViewRef ref(const char* icao, const char* name) {
 }
 
 protocol::SavedViews saved(std::vector<protocol::AirportViews> airports) {
-    return protocol::SavedViews{std::move(airports), std::nullopt, std::nullopt};
+    return protocol::SavedViews{std::move(airports), std::nullopt, std::nullopt, std::nullopt};
 }
 
 protocol::AirportViews at(const char* icao, std::vector<protocol::NamedView> views,
@@ -1039,6 +1071,12 @@ TEST_CASE("views saved before cinematic existed leave it on, at the usual speed"
     c.load(saved({}));
     CHECK(c.outgoing(kT0)->cutToTarget == false);
     CHECK(c.outgoing(kT0 + 2s)->panDegPerSecond == rig::kPanDegPerSecond);
+}
+
+TEST_CASE("views saved before the range could be set leave it at 5 NM") {
+    Controller c = connected();
+    c.load(saved({}));
+    CHECK(c.command(console::SetRange{session::Range::standard()}, kT0) == Lines{"range already 5 NM"});
 }
 
 // --- Auto-zoom

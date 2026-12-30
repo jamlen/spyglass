@@ -91,9 +91,16 @@ export const groups = [
         form: "track <callsign>",
         what: "Points the camera at that aircraft and keeps it there.",
         examples: [["track BAW31A", "Follow BAW31A"]],
-        note: "Spyglass stops following an aircraft once it is more than 5 NM from the camera and moving away.",
+        note: "Spyglass stops following an aircraft once it is more than 5 NM from the camera and moving away. <code>range</code> changes that distance.",
       },
       { id: "none", form: "none", what: "Stops following. The camera goes back to the view it had." },
+      {
+        id: "range",
+        form: "range <NM>",
+        what: "Sets how far an aircraft can fly from the camera before Spyglass stops following it, from 1 to 20 NM. It starts at 5, and Spyglass remembers your choice.",
+        examples: [["range 10", "Follow aircraft out to 10 NM"]],
+        note: "An aircraft beyond the range is still followed while it is coming towards the camera.",
+      },
       {
         id: "cinematic",
         form: "cinematic on|off",

@@ -240,6 +240,15 @@ TEST_CASE("cinematic with a speed from EuroScope is carried out, and named as ty
     CHECK(c.outgoing(kT0)->panDegPerSecond == 60);
 }
 
+TEST_CASE("range from EuroScope is carried out") {
+    Controller c = connected();
+    withPlugin(c);
+    CHECK(c.received(
+              esRequest(kFirstId, protocol::EsCommand{.kind = protocol::EsRequestKind::RANGE, .rangeNm = 10}),
+              kT0) ==
+          Lines{"EuroScope: range 10", "range 10 NM: an aircraft beyond it is followed until it moves away"});
+}
+
 TEST_CASE("status from EuroScope is answered in EuroScope") {
     Controller c = following();
     withPlugin(c);
@@ -635,6 +644,7 @@ TEST_CASE("saved views far from the camera aren't sent") {
         {protocol::AirportViews{
             std::nullopt, "EGCC", {{"tower", protocol::View{124.9, 240, 53.361379, -2.271891, -3, 4}}}}},
         std::nullopt,
+        std::nullopt,
         std::nullopt});
     withPlugin(c);
     CHECK_FALSE(c.esStatus(kT0 + 2s)->views.has_value());
@@ -647,7 +657,7 @@ TEST_CASE("at most 16 saved views are sent, the nearest") {
         views.push_back(
             {"v" + std::to_string(i), protocol::View{100, 0, 51.154355 + i * 0.001, -0.183988, 0, 1}});
     c.load(protocol::SavedViews{
-        {protocol::AirportViews{std::nullopt, "EGKK", views}}, std::nullopt, std::nullopt});
+        {protocol::AirportViews{std::nullopt, "EGKK", views}}, std::nullopt, std::nullopt, std::nullopt});
     withPlugin(c);
     const auto sent = *c.esStatus(kT0 + 2s)->views;
     CHECK((sent.size() == app::kEsMaxViews && sent.back().name == "v15"));

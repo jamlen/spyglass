@@ -563,11 +563,51 @@ TEST_CASE("a range of 5 NM is allowed") {
     CHECK(Range::nauticalMiles(5).value_or(Range::standard()).metres() == doctest::Approx(9260));
 }
 
-TEST_CASE("a range under 1 NM is allowed") {
-    CHECK(Range::nauticalMiles(0.25).value_or(Range::standard()).metres() == doctest::Approx(463));
+TEST_CASE("a range is allowed from 1 to 20 NM") {
+    CHECK(Range::nauticalMiles(1).value_or(Range::standard()).metres() == doctest::Approx(1852));
+    CHECK(Range::nauticalMiles(20).value_or(Range::standard()).metres() == doctest::Approx(37040));
+    CHECK_FALSE(Range::nauticalMiles(0.99).has_value());
+    CHECK_FALSE(Range::nauticalMiles(20.01).has_value());
 }
 
-TEST_CASE("a range over 5 NM is rejected") { CHECK_FALSE(Range::nauticalMiles(5.01).has_value()); }
+namespace {
+
+// A session with a 1 NM range that has dropped EZY41PR at 2000 m.
+Session dropped() {
+    Session s(kHome, *Range::nauticalMiles(1));
+    s.select(Source::EuroScope, cs("EZY41PR"));
+    s.targetRange(cs("EZY41PR"), 1900, kT0);
+    s.targetRange(cs("EZY41PR"), 2000, kT0 + kRangeTrendWindow);
+    return s;
+}
+
+}  // namespace
+
+TEST_CASE("a longer range follows a dropped target again, and drops it beyond the new range") {
+    Session s = dropped();
+    CHECK(s.setRange(*Range::nauticalMiles(2)));
+    CHECK(s.followed() == cs("EZY41PR"));
+    s.targetRange(cs("EZY41PR"), 3600, kT0 + 2 * kRangeTrendWindow);
+    CHECK(s.followed() == cs("EZY41PR"));
+    s.targetRange(cs("EZY41PR"), 3800, kT0 + 3 * kRangeTrendWindow);
+    CHECK_FALSE(s.followed().has_value());
+}
+
+TEST_CASE("a range that isn't longer leaves a dropped target dropped") {
+    Session s = dropped();
+    CHECK_FALSE(s.setRange(*Range::nauticalMiles(1)));
+    CHECK_FALSE(s.followed().has_value());
+}
+
+TEST_CASE("a shorter range drops a target beyond it once it moves away") {
+    Session s = session();
+    s.select(Source::EuroScope, cs("EZY41PR"));
+    s.targetRange(cs("EZY41PR"), 1900, kT0);
+    CHECK_FALSE(s.setRange(*Range::nauticalMiles(1)));
+    CHECK(s.followed() == cs("EZY41PR"));
+    s.targetRange(cs("EZY41PR"), 2000, kT0 + kRangeTrendWindow);
+    CHECK_FALSE(s.followed().has_value());
+}
 
 TEST_CASE("a range of 0 is rejected") { CHECK_FALSE(Range::nauticalMiles(0).has_value()); }
 

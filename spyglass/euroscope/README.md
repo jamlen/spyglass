@@ -20,6 +20,9 @@ in its own EuroScope message tab.
   `.spyglass cinematic 60` swings at up to 60 degrees a second, twice as fast
   as usual, and zooms faster too. It takes 10 to 120.
   Spyglass remembers both.
+- `.spyglass range 10` keeps following an aircraft that flies away until it is
+  10 NM from the camera, instead of 5. It takes 1 to 20, and Spyglass
+  remembers it.
 - In the Spyglass message tab, type the command alone, as `track BAW31A`.
 - `.spyglass labels on` shows a label on the aircraft followed, in the sim's
   picture: callsign, airline, route, type, altitude and distance (ADR 0015).

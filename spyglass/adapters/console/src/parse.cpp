@@ -206,6 +206,16 @@ Parsed cinematic(const std::vector<std::string>& w) {
     return Command{Cinematic{true, speed}};
 }
 
+Parsed range(const std::vector<std::string>& w) {
+    const auto nm = w.size() == 2 ? number(w[1]) : std::nullopt;
+    if (!nm) return Usage{"usage: range <NM>"};
+    const auto range = session::Range::nauticalMiles(*nm);
+    if (!range)
+        return Usage{"the range must be from " + whole(session::kShortestRangeNm) + " to " +
+                     whole(session::kLongestRangeNm) + " NM"};
+    return Command{SetRange{*range}};
+}
+
 Parsed label(const std::vector<std::string>& w) {
     const std::string setting = w.size() == 2 ? lower(w[1]) : "";
     if (setting == "off") return Command{Label{LabelMode::Off}};
@@ -244,6 +254,7 @@ Parsed parse(std::string_view line) {
         return position(w);
     }
     if (name == "track") return track(w);
+    if (name == "range") return range(w);
     if (name == "autozoom") return autoZoom(w);
     if (name == "cinematic") return cinematic(w);
     // `label` is its old name.
@@ -277,6 +288,9 @@ std::string helpText(Front front) {
         {"position delete [ICAO] <view>", "remove a saved view"},
         {"track <callsign>", "aim at that aircraft"},
         {"none", "stop aiming at an aircraft"},
+        {"range <NM>", "stop aiming at an aircraft that flies off beyond this: " +
+                           whole(session::kShortestRangeNm) + " to " + whole(session::kLongestRangeNm) +
+                           ", " + whole(session::kStandardRangeNm) + " to start with"},
         {"autozoom off|on|spotter", "zoom with the target's distance (spotter: close up), or stop"},
         {"cinematic on|off", "swing the camera to a new aircraft, or jump straight to it"},
         {"cinematic <deg/s>", "swing no faster than this: " + whole(rig::kSlowestPanDegPerSecond) + " to " +

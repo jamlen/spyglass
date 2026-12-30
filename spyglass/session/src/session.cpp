@@ -7,7 +7,6 @@ namespace spyglass::session {
 namespace {
 
 constexpr double kMetresPerNm = 1852.0;
-constexpr double kMaxNm = 5.0;
 
 // Each check is written so that NaN fails it.
 bool within(double value, double low, double high) { return value >= low && value <= high; }
@@ -27,12 +26,14 @@ std::optional<View> View::make(rig::GeoPoint camera, rig::Aim aim, double zoom) 
     return View(camera, aim, zoom);
 }
 
-Range Range::standard() { return Range(kMaxNm * kMetresPerNm); }
+Range Range::standard() { return Range(kStandardRangeNm); }
 
 std::optional<Range> Range::nauticalMiles(double nm) {
-    if (!(nm > 0 && nm <= kMaxNm)) return std::nullopt;
-    return Range(nm * kMetresPerNm);
+    if (!within(nm, kShortestRangeNm, kLongestRangeNm)) return std::nullopt;
+    return Range(nm);
 }
+
+double Range::metres() const { return nm_ * kMetresPerNm; }
 
 void Session::select(Source source, std::optional<rig::Callsign> callsign) {
     auto& last = lastReport_[indexOf(source)];
@@ -76,6 +77,15 @@ void Session::targetRange(const rig::Callsign& callsign, double rangeM, ownershi
     const bool movingAway = trendFrom_ && rangeM - trendFrom_->metres > kMovingAwayM;
     trendFrom_ = RangeReading{rangeM, now};
     if (movingAway && rangeM > range_.metres()) target.outOfRange = true;
+}
+
+bool Session::setRange(Range range) {
+    const bool longer = range.nm() > range_.nm();
+    range_ = range;
+    if (!longer || !selection_ || !selection_->target || !selection_->target->outOfRange) return false;
+    selection_->target->outOfRange = false;
+    trendFrom_.reset();
+    return true;
 }
 
 std::optional<rig::Callsign> Session::followed() const {
