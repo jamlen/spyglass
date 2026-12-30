@@ -391,6 +391,378 @@ inline constexpr const char* browserView = R"schema({
 }
 )schema";
 
+/// `deck-request.schema.json`, for validating messages against it.
+inline constexpr const char* deckRequest = R"schema({
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "deck-request.schema.json",
+  "title": "DeckRequest",
+  "description": "Stream Deck plugin to app: what the user pressed, sent once, or neither as the heartbeat (ADR 0022).",
+  "type": "object",
+  "properties": {
+    "v": {
+      "type": "integer",
+      "const": 2
+    },
+    "type": {
+      "type": "string",
+      "const": "deckRequest"
+    },
+    "seq": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "nearby": {
+      "type": "boolean",
+      "description": "Whether a key or dial shows the aircraft near the camera, so the sim is to be asked for them."
+    },
+    "command": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "minLength": 1,
+      "maxLength": 100,
+      "description": "A console command, but quit."
+    },
+    "press": {
+      "description": "Presses of the look and zoom keys, as in the sim (ADR 0012).",
+      "anyOf": [
+        {
+          "type": "object",
+          "title": "DeckPress",
+          "properties": {
+            "lookRight": {
+              "type": "integer",
+              "minimum": -50,
+              "maximum": 50,
+              "description": "Presses of look right; negative is left."
+            },
+            "lookUp": {
+              "type": "integer",
+              "minimum": -50,
+              "maximum": 50,
+              "description": "Presses of look up; negative is down."
+            },
+            "zoomIn": {
+              "type": "integer",
+              "minimum": -50,
+              "maximum": 50,
+              "description": "Presses of zoom in; negative is out."
+            }
+          },
+          "required": [
+            "lookRight",
+            "lookUp",
+            "zoomIn"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "null"
+        }
+      ]
+    }
+  },
+  "required": [
+    "v",
+    "type",
+    "seq",
+    "nearby",
+    "command",
+    "press"
+  ],
+  "additionalProperties": false
+}
+)schema";
+
+/// `deck-status.schema.json`, for validating messages against it.
+inline constexpr const char* deckStatus = R"schema({
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "deck-status.schema.json",
+  "title": "DeckStatus",
+  "description": "App to Stream Deck plugin: everything its keys show (ADR 0022).",
+  "type": "object",
+  "properties": {
+    "v": {
+      "type": "integer",
+      "const": 2
+    },
+    "type": {
+      "type": "string",
+      "const": "deckStatus"
+    },
+    "seq": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "sim": {
+      "type": "boolean",
+      "description": "Whether a sim is connected."
+    },
+    "camera": {
+      "type": "string",
+      "enum": [
+        "free",
+        "asking",
+        "held"
+      ],
+      "title": "BrowserCamera",
+      "description": "Whether Spyglass holds the sim's camera, or is asking for it."
+    },
+    "following": {
+      "description": "The aircraft Spyglass is told to follow, or null.",
+      "anyOf": [
+        {
+          "type": "object",
+          "title": "DeckFollowing",
+          "properties": {
+            "callsign": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 16
+            },
+            "aircraftType": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "maxLength": 4,
+              "description": "Its ICAO type designator, or null if not known."
+            },
+            "distanceNm": {
+              "type": [
+                "number",
+                "null"
+              ],
+              "minimum": 0,
+              "description": "From the camera, or null until the sim finds it."
+            },
+            "found": {
+              "type": "boolean",
+              "description": "Whether the camera is on it now."
+            },
+            "phase": {
+              "description": "Where it is in its flight, as in `nearby`, at any distance. Absent or null if not known.",
+              "anyOf": [
+                {
+                  "title": "AircraftPhase",
+                  "type": "string",
+                  "enum": [
+                    "stand",
+                    "taxi",
+                    "departing",
+                    "approach",
+                    "flying"
+                  ]
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          },
+          "required": [
+            "callsign",
+            "aircraftType",
+            "distanceNm",
+            "found"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "autoZoom": {
+      "type": "string",
+      "enum": [
+        "off",
+        "on",
+        "spotter"
+      ],
+      "title": "EsAutoZoom"
+    },
+    "zoom": {
+      "type": [
+        "number",
+        "null"
+      ],
+      "minimum": 0,
+      "description": "The zoom the camera shows, to 0.1, or null until it is held."
+    },
+    "label": {
+      "type": "string",
+      "enum": [
+        "off",
+        "on",
+        "active",
+        "all"
+      ],
+      "title": "BrowserLabel"
+    },
+    "labelLook": {
+      "type": "string",
+      "enum": [
+        "auto",
+        "day",
+        "night"
+      ],
+      "title": "DeckLabelLook"
+    },
+    "labelStyle": {
+      "type": "string",
+      "enum": [
+        "card",
+        "radar"
+      ],
+      "title": "DeckLabelStyle"
+    },
+    "cinematic": {
+      "type": "boolean",
+      "description": "Whether the camera swings to a new aircraft, instead of jumping."
+    },
+    "moved": {
+      "type": "boolean",
+      "description": "Whether the look keys moved the aircraft off the centre."
+    },
+    "airport": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "pattern": "^[A-Z]{4}$",
+      "description": "The airport the camera is at, or null if that isn't known: the keys offer its views, and save there."
+    },
+    "at": {
+      "description": "The saved view the held camera is at, or null.",
+      "anyOf": [
+        {
+          "$ref": "browser-view.schema.json"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "views": {
+      "type": "array",
+      "maxItems": 200,
+      "description": "The saved views, of every airport.",
+      "items": {
+        "type": "object",
+        "title": "DeckView",
+        "properties": {
+          "icao": {
+            "type": "string",
+            "pattern": "^[A-Z]{4}$"
+          },
+          "name": {
+            "type": "string",
+            "pattern": "^[a-z0-9_-]{1,32}$"
+          },
+          "headingDeg": {
+            "type": "number",
+            "minimum": 0,
+            "exclusiveMaximum": 360
+          }
+        },
+        "required": [
+          "icao",
+          "name",
+          "headingDeg"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "nearby": {
+      "type": "array",
+      "maxItems": 60,
+      "description": "The aircraft near the held camera, in any direction, the nearest first. Empty unless asked for.",
+      "items": {
+        "type": "object",
+        "title": "DeckAircraft",
+        "properties": {
+          "callsign": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 16
+          },
+          "aircraftType": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 4,
+            "description": "Its ICAO type designator, or null if not known."
+          },
+          "distanceNm": {
+            "type": "number",
+            "minimum": 0
+          },
+          "headingDeg": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "minimum": 0,
+            "maximum": 360,
+            "description": "Its true heading, or null if not known."
+          },
+          "phase": {
+            "description": "taxi: on the ground, and has moved in the last 5 minutes. stand: on the ground otherwise. departing: on the ground, faster than 30 kt, and hasn't just landed. approach: coming down below 4,000 ft above the ground, or levelled off since, and until it slows down once landed. flying: any other in the air. Absent or null if its height isn't known.",
+            "anyOf": [
+              {
+                "title": "AircraftPhase",
+                "type": "string",
+                "enum": [
+                  "stand",
+                  "taxi",
+                  "departing",
+                  "approach",
+                  "flying"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "callsign",
+          "aircraftType",
+          "distanceNm",
+          "headingDeg",
+          "phase"
+        ],
+        "additionalProperties": false
+      }
+    }
+  },
+  "required": [
+    "v",
+    "type",
+    "seq",
+    "sim",
+    "camera",
+    "following",
+    "autoZoom",
+    "zoom",
+    "label",
+    "labelLook",
+    "labelStyle",
+    "cinematic",
+    "moved",
+    "airport",
+    "at",
+    "views",
+    "nearby"
+  ],
+  "additionalProperties": false
+}
+)schema";
+
 /// `es-request.schema.json`, for validating messages against it.
 inline constexpr const char* esRequest = R"schema({
   "$schema": "http://json-schema.org/draft-07/schema#",
@@ -429,6 +801,7 @@ inline constexpr const char* esRequest = R"schema({
                 "release",
                 "none",
                 "track",
+                "range",
                 "autozoom",
                 "cinematic",
                 "position",
@@ -481,6 +854,15 @@ inline constexpr const char* esRequest = R"schema({
               "minimum": 10,
               "maximum": 120,
               "description": "The fastest the camera swings to a new target, in degrees a second: may be given for cinematic, and only for cinematic; null leaves it as it is."
+            },
+            "rangeNm": {
+              "type": [
+                "number",
+                "null"
+              ],
+              "minimum": 1,
+              "maximum": 20,
+              "description": "How far away an aircraft can be and still be followed, in nautical miles: given for range, and only for range."
             },
             "latDeg": {
               "type": [
@@ -595,6 +977,32 @@ inline constexpr const char* esRequest = R"schema({
               "else": {
                 "properties": {
                   "autoZoom": {
+                    "type": "null"
+                  }
+                }
+              }
+            },
+            {
+              "if": {
+                "properties": {
+                  "kind": {
+                    "const": "range"
+                  }
+                }
+              },
+              "then": {
+                "required": [
+                  "rangeNm"
+                ],
+                "properties": {
+                  "rangeNm": {
+                    "type": "number"
+                  }
+                }
+              },
+              "else": {
+                "properties": {
+                  "rangeNm": {
                     "type": "null"
                   }
                 }
@@ -1107,6 +1515,13 @@ inline constexpr const char* intent = R"schema({
       ],
       "title": "Others",
       "description": "Which other aircraft near the camera to report, for their labels: those not parked, or all; absent: none (ADR 0015)."
+    },
+    "nearby": {
+      "type": [
+        "boolean",
+        "null"
+      ],
+      "description": "Whether to report the aircraft near the camera in any direction, for the Stream Deck (ADR 0022); absent: no."
     }
   },
   "required": [
@@ -1121,12 +1536,69 @@ inline constexpr const char* intent = R"schema({
 }
 )schema";
 
+/// `label-flight.schema.json`, for validating messages against it.
+inline constexpr const char* labelFlight = R"schema({
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "label-flight.schema.json",
+  "title": "LabelFlight",
+  "description": "What a label says of an aircraft's flight, beyond what X-Plane knows. Empty where not known.",
+  "type": "object",
+  "properties": {
+    "callsign": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 16
+    },
+    "origin": {
+      "type": "string",
+      "maxLength": 8,
+      "description": "The ICAO code of the airport it left."
+    },
+    "destination": {
+      "type": "string",
+      "maxLength": 8,
+      "description": "The ICAO code of the airport it flies to."
+    },
+    "aircraftType": {
+      "type": "string",
+      "maxLength": 8,
+      "description": "The ICAO type designator in its flight plan."
+    },
+    "radioCallsign": {
+      "type": "string",
+      "maxLength": 64,
+      "description": "What the pilot says on the radio, for an airline that isn't known."
+    },
+    "operatorCode": {
+      "type": "string",
+      "maxLength": 8,
+      "description": "The ICAO designator of the airline operating the flight, for when neither is known."
+    },
+    "wake": {
+      "type": "string",
+      "maxLength": 1,
+      "description": "The wake turbulence category."
+    }
+  },
+  "required": [
+    "callsign",
+    "origin",
+    "destination",
+    "aircraftType",
+    "radioCallsign",
+    "operatorCode",
+    "wake"
+  ],
+  "additionalProperties": false
+}
+)schema";
+
 /// `saved-views.schema.json`, for validating messages against it.
 inline constexpr const char* savedViews = R"schema({
   "$schema": "http://json-schema.org/draft-07/schema#",
   "$id": "saved-views.schema.json",
   "title": "SavedViews",
-  "description": "What the app keeps between runs: named camera views by airport (issue #44), and how the camera goes to a new target.",
+  "description": "What the app keeps between runs: named camera views by airport (issue #44), how the camera goes to a new target, and how far away it follows one.",
   "type": "object",
   "properties": {
     "cinematic": {
@@ -1138,6 +1610,12 @@ inline constexpr const char* savedViews = R"schema({
       "minimum": 10,
       "maximum": 120,
       "description": "The fastest it swings there, in degrees a second; absent: the usual speed."
+    },
+    "rangeNm": {
+      "type": ["number", "null"],
+      "minimum": 1,
+      "maximum": 20,
+      "description": "How far away a target can be and still be followed, in nautical miles; absent: the usual 5."
     },
     "airports": {
       "type": "array",
@@ -1194,6 +1672,62 @@ inline constexpr const char* view = R"schema({
     "zoom": { "type": "number", "exclusiveMinimum": 0, "description": "1 is normal; 2 magnifies twice." }
   },
   "required": ["latDeg", "lonDeg", "altM", "headingDeg", "pitchDeg", "zoom"]
+}
+)schema";
+
+/// `xplane-labels.schema.json`, for validating messages against it.
+inline constexpr const char* xplaneLabels = R"schema({
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "xplane-labels.schema.json",
+  "title": "XplaneLabels",
+  "description": "App to X-Plane plugin: the labels to draw while the camera is held (ADR 0015 rule 15). Only for a plugin whose xplaneState says it drawsLabels.",
+  "type": "object",
+  "properties": {
+    "v": {
+      "type": "integer",
+      "const": 2
+    },
+    "type": {
+      "type": "string",
+      "const": "xplaneLabels"
+    },
+    "seq": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "style": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "enum": [
+        "card",
+        "radar",
+        null
+      ],
+      "title": "XplaneLabelStyle",
+      "description": "How they look; absent: no labels. Which aircraft have one is up to the intent's target and others."
+    },
+    "night": {
+      "type": "boolean",
+      "description": "Whether they are dark."
+    },
+    "flights": {
+      "type": "array",
+      "maxItems": 41,
+      "items": {
+        "$ref": "label-flight.schema.json"
+      },
+      "description": "The flights of the aircraft with a label. One that isn't here has a label with what X-Plane knows."
+    }
+  },
+  "required": [
+    "v",
+    "type",
+    "seq",
+    "night",
+    "flights"
+  ]
 }
 )schema";
 
@@ -1271,6 +1805,25 @@ inline constexpr const char* xplaneState = R"schema({
                 "badPosition"
               ],
               "title": "TargetState"
+            },
+            "phase": {
+              "description": "Where it is in its flight, as in `nearby`, at any distance. Absent or null if not known.",
+              "anyOf": [
+                {
+                  "title": "AircraftPhase",
+                  "type": "string",
+                  "enum": [
+                    "stand",
+                    "taxi",
+                    "departing",
+                    "approach",
+                    "flying"
+                  ]
+                },
+                {
+                  "type": "null"
+                }
+              ]
             },
             "rangeM": {
               "type": [
@@ -1374,6 +1927,13 @@ inline constexpr const char* xplaneState = R"schema({
       ],
       "additionalProperties": false
     },
+    "drawsLabels": {
+      "type": [
+        "boolean",
+        "null"
+      ],
+      "description": "Whether the plugin can draw the labels in X-Plane's picture, and so takes xplaneLabels; absent, from an older plugin: it can't (ADR 0015 rule 15)."
+    },
     "others": {
       "description": "The other aircraft near the camera and in its view, when the intent asks for them and the camera is held; empty while the camera moves to a new target (ADR 0015).",
       "anyOf": [
@@ -1453,6 +2013,69 @@ inline constexpr const char* xplaneState = R"schema({
           "type": "null"
         }
       ]
+    },
+    "nearby": {
+      "type": [
+        "array",
+        "null"
+      ],
+      "maxItems": 20,
+      "description": "The aircraft near the camera in any direction, when the intent asks for them and the camera is held, the nearest first (ADR 0022).",
+      "items": {
+        "type": "object",
+        "title": "NearbyAircraft",
+        "properties": {
+          "callsign": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 16
+          },
+          "aircraftType": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "minLength": 2,
+            "maxLength": 4,
+            "description": "Its ICAO type designator; absent if the sim doesn't give it."
+          },
+          "headingDeg": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "description": "Its true heading; absent if not known."
+          },
+          "rangeM": {
+            "type": "number",
+            "minimum": 0,
+            "description": "From the camera."
+          },
+          "phase": {
+            "description": "taxi: on the ground, and has moved in the last 5 minutes. stand: on the ground otherwise. departing: on the ground, faster than 30 kt, and hasn't just landed. approach: coming down below 4,000 ft above the ground, or levelled off since, and until it slows down once landed. flying: any other in the air. Absent or null if its height isn't known.",
+            "anyOf": [
+              {
+                "title": "AircraftPhase",
+                "type": "string",
+                "enum": [
+                  "stand",
+                  "taxi",
+                  "departing",
+                  "approach",
+                  "flying"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "callsign",
+          "rangeM"
+        ]
+      }
     }
   },
   "required": [

@@ -81,6 +81,18 @@ enum class SaveResult {
     Full,
 };
 
+/// What `SavedViews::merge` did with an airport's views.
+struct Merged {
+    /// The names of those added, as they are saved now.
+    std::vector<ViewName> added;
+    /// How many of `added` were renamed, as another view has their name.
+    std::size_t renamed = 0;
+    /// How many were there already, the same under the same name.
+    std::size_t already = 0;
+    /// How many didn't fit: the airport, or the file, is full.
+    std::size_t full = 0;
+};
+
 /// Every airport's named views. Single-threaded.
 class SavedViews {
   public:
@@ -92,6 +104,10 @@ class SavedViews {
 
     /// Saves `view` under `name` at `icao`.
     SaveResult save(const Icao& icao, const ViewName& name, const View& view);
+
+    /// Adds someone else's views of an airport, changing none already saved. One whose name another view has
+    /// is saved as `<name>-2`, or the next number free. Their default is kept only if the airport is new.
+    Merged merge(const AirportViews& theirs);
 
     /// The view saved as `name` at `icao`, if there is one.
     std::optional<View> find(const Icao& icao, const ViewName& name) const;
@@ -108,6 +124,9 @@ class SavedViews {
 
     /// `icao`'s views, or nothing if it has none.
     const AirportViews* at(const Icao& icao) const;
+
+    /// Whether `icao` has a saved view within `kNearbyM` of `camera` over the ground.
+    bool isNear(const Icao& icao, rig::GeoPoint camera) const;
 
     /// The only airport with a saved view within `kNearbyM` of `camera` over the ground; nothing if no
     /// airport has one, or several do.

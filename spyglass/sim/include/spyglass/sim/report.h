@@ -37,6 +37,8 @@ struct Neighbour {
     /// Its type and size, as far as the sim knows them.
     rig::Airframe airframe;
     double altM = 0;
+    /// The middle of its fuselage; X-Plane's plugin doesn't report it.
+    rig::GeoPoint middle{};
     /// It is fast enough to be in the air (`kFlyingMps`); X-Plane's plugin doesn't report it.
     bool flying = false;
     /// It has moved lately, so it isn't parked.
@@ -46,6 +48,22 @@ struct Neighbour {
     /// Where it is in the view, and the zoom it was shown at.
     rig::Nudge seenAt;
     double zoom = 1;
+};
+
+/// Where an aircraft is in its flight, as far as its height, climb and speed tell.
+enum class Phase { Stand, Taxi, Departing, Approach, Flying };
+
+/// An aircraft near the camera in any direction, to pick one to follow (ADR 0022).
+struct Nearby {
+    std::string callsign;
+    /// Its ICAO type, if the sim gives it.
+    std::optional<std::string> type;
+    /// Its true heading, if known.
+    std::optional<double> headingDeg;
+    /// Metres from the camera.
+    double rangeM = 0;
+    /// Nothing if its height above the ground isn't known.
+    std::optional<Phase> phase;
 };
 
 /// One snapshot from a sim. A newer one replaces it.
@@ -63,6 +81,8 @@ struct Report {
     /// The other aircraft near the camera and in front of it, nearest first; none unless asked for, or
     /// while the camera moves to a new target.
     std::vector<Neighbour> neighbours;
+    /// The aircraft near the camera in any direction (`Neighbours::around`); none unless asked for.
+    std::vector<Nearby> nearby;
     /// Look and zoom key presses counted while the camera was held (ADR 0012).
     protocol::Keys keys{};
     /// The time in the sim, UTC, if it says (MSFS).
@@ -77,5 +97,7 @@ protocol::View wireView(rig::GeoPoint camera, double headingDeg, double pitchDeg
 
 /// The rig's target state as reported, or nothing when there is no target.
 std::optional<protocol::TargetState> wireState(rig::TargetState state);
+
+std::optional<protocol::AircraftPhase> wirePhase(std::optional<Phase> phase);
 
 }  // namespace spyglass::sim

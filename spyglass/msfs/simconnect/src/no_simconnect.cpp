@@ -10,7 +10,7 @@ SimConnectLink::~SimConnectLink() = default;
 void SimConnectLink::poll(Clock::time_point) {}
 void SimConnectLink::send(const protocol::Intent&) {}
 std::optional<sim::Report> SimConnectLink::report(Clock::time_point) { return std::nullopt; }
-void SimConnectLink::wantNeighbours(bool) {}
+void SimConnectLink::wantNeighbours(bool, bool) {}
 void SimConnectLink::wantPanel(bool, Clock::time_point) {}
 bool SimConnectLink::panelOpening(Clock::time_point) const { return false; }
 bool SimConnectLink::showLabels(const std::optional<label::Label>&, const std::vector<label::Tag>&, bool,

@@ -187,6 +187,7 @@ std::optional<Pose> Core::frame(Clock::time_point now) {
     const rig::Shot shot = rig_.step(wanted, now);
     const rig::Shot soon = rig_.soon(wanted, kNeighbourTuning.leadSeconds);
     const double viewWidth = viewWidthPerRangeAt(soon.zoom);
+    neighbours_.reach(shot.rangeM);
     neighbours_.framed(position(*view_), soon, viewWidth);
     // The rig frames for `rig::kViewWidthPerRange`; the label needs where MSFS shows the aircraft.
     std::optional<rig::Nudge> seenAt = soon.seenAt;
@@ -200,6 +201,7 @@ std::optional<Pose> Core::frame(Clock::time_point now) {
             protocol::TargetReport{.aircraftType = shot.airframe.type,
                                    .altM = shot.altM,
                                    .callsign = target->value(),
+                                   .phase = sim::wirePhase(neighbours_.phaseOf(target->value())),
                                    .rangeM = shot.rangeM,
                                    .rightShare = seenAt ? std::optional(seenAt->rightShare) : std::nullopt,
                                    .spanM = shot.airframe.spanM,
@@ -232,8 +234,10 @@ sim::Report Core::report() const {
     if (intent_ && intent_->target && lastTarget_ && lastTarget_->callsign == *intent_->target)
         r.target = lastTarget_;
     r.time = time_;
-    if (r.camera == sim::Camera::Acquired)
+    if (r.camera == sim::Camera::Acquired) {
         r.neighbours = neighbours_.seen(intent_ ? intent_->target : std::nullopt);
+        r.nearby = neighbours_.around();
+    }
     return r;
 }
 

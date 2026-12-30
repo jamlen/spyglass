@@ -6,14 +6,19 @@
 #include <XPLMDisplay.h>
 #include <XPLMGraphics.h>
 #include <XPLMProcessing.h>
+#include <XPLMScenery.h>
 #include <XPLMUtilities.h>
 
+#include <array>
+#include <chrono>
 #include <cstdint>
 #include <cstring>
+#include <map>
 #include <optional>
 #include <string>
 #include <vector>
 
+#include "label_drawer.h"
 #include "spyglass/link/link.h"
 #include "spyglass/sim/keys.h"
 #include "spyglass/sim/report.h"
@@ -35,6 +40,54 @@ XPLMDataRef gModeS, gFlightId, gX, gY, gZ;
 XPLMDataRef gIcaoType, gPsi;
 XPLMDataRef gFieldOfView;
 bool gFieldOfViewLogged = false;
+// What the labels are placed with: X-Plane's 3-D matrices, its picture in 2-D drawing coordinates and in
+// pixels, and whether it is in VR, which 2-D drawing isn't for.
+XPLMDataRef gWorldMatrix, gProjectionMatrix, gWindowWidth, gWindowHeight, gViewport, gVr;
+
+// The terrain under each aircraft, asked of X-Plane once a second: TCAS has `weight_on_wheels`, but the
+// library most VATSIM traffic comes through, XPMP2, leaves it empty.
+class Heights {
+  public:
+    void start() { probe_ = XPLMCreateProbe(xplm_ProbeY); }
+    void stop() {
+        if (probe_) XPLMDestroyProbe(probe_);
+        probe_ = nullptr;
+    }
+
+    void addTo(std::vector<xplane::TcasAircraft>& aircraft, xplane::Clock::time_point now) {
+        if (now - probedAt_ >= std::chrono::seconds(1)) {
+            probedAt_ = now;
+            groundM_.clear();
+        }
+        for (xplane::TcasAircraft& a : aircraft) {
+            if (!groundM_.contains(a.modeS)) groundM_[a.modeS] = terrainUnder(a.position);
+            if (const auto& ground = groundM_[a.modeS]) a.aboveGroundM = a.position.altM - *ground;
+        }
+    }
+
+  private:
+    std::optional<double> terrainUnder(const rig::GeoPoint& p) const {
+        if (!probe_) return std::nullopt;
+        double x = 0, y = 0, z = 0;
+        XPLMWorldToLocal(p.latDeg, p.lonDeg, p.altM, &x, &y, &z);
+        XPLMProbeInfo_t hit{};
+        hit.structSize = sizeof hit;
+        if (XPLMProbeTerrainXYZ(probe_, static_cast<float>(x), static_cast<float>(y), static_cast<float>(z),
+                                &hit) != xplm_ProbeHitTerrain)
+            return std::nullopt;
+        rig::GeoPoint ground{};
+        XPLMLocalToWorld(hit.locationX, hit.locationY, hit.locationZ, &ground.latDeg, &ground.lonDeg,
+                         &ground.altM);
+        return ground.altM;
+    }
+
+    XPLMProbeRef probe_ = nullptr;
+    xplane::Clock::time_point probedAt_{};
+    // By Mode S id; nothing where X-Plane has no terrain.
+    std::map<std::uint32_t, std::optional<double>> groundM_;
+};
+
+Heights gHeights;
 
 // TCAS targets as the rig's traffic port. Slot 0 is the user's own aircraft; a slot is in use when
 // its Mode S id is non-zero (X-Plane spike findings X2, X3).
@@ -130,6 +183,8 @@ std::optional<xplane::PluginCore> gCore;
 udp::Loopback gSocket;
 std::optional<udp::Peer> gApp;
 XPLMFlightLoopID gLoop = nullptr;
+xplane::LabelDrawer gLabels(log);
+bool gDrawing = false;
 xplane::Clock::time_point gLastReport{};
 
 xplane::Local worldToLocal(rig::GeoPoint p) {
@@ -166,6 +221,34 @@ double viewWidthPerRange() {
     return rig::kViewWidthPerRange;
 }
 
+// Draws the labels in X-Plane's 2-D picture, under its windows.
+int onDraw(XPLMDrawingPhase, int, void*) {
+    const int width = XPLMGetDatai(gWindowWidth), height = XPLMGetDatai(gWindowHeight);
+    if (width <= 0 || height <= 0 || (gVr && XPLMGetDatai(gVr) != 0)) return 1;
+    // Left, bottom, right and top, in pixels: more than the width where the user interface is scaled up.
+    std::array<int, 4> viewport{};
+    if (gViewport) XPLMGetDatavi(gViewport, viewport.data(), 0, 4);
+    label::Pixels picture{viewport[2] - viewport[0], viewport[3] - viewport[1]};
+    if (picture.x <= 0 || picture.y <= 0) picture = {width, height};
+    xplane::Screen screen{.world = {}, .projection = {}, .picture = picture};
+    XPLMGetDatavf(gWorldMatrix, screen.world.data(), 0, 16);
+    XPLMGetDatavf(gProjectionMatrix, screen.projection.data(), 0, 16);
+    gLabels.draw(gCore->labels(screen, worldToLocal, xplane::Clock::now()),
+                 {.height = static_cast<float>(height),
+                  .pixels = static_cast<float>(picture.x) / static_cast<float>(width)});
+    return 1;
+}
+
+// Draws while there are labels, and no longer: a drawing callback costs X-Plane time each frame.
+void drawWhile(bool wanted) {
+    if (wanted == gDrawing) return;
+    if (wanted)
+        XPLMRegisterDrawCallback(onDraw, xplm_Phase_Window, 1, nullptr);
+    else
+        XPLMUnregisterDrawCallback(onDraw, xplm_Phase_Window, 1, nullptr);
+    gDrawing = wanted;
+}
+
 int cameraControl(XPLMCameraPosition_t* pos, int losingControl, void*) {
     if (losingControl || !pos) {
         // After our own release the core no longer holds, and this isn't a loss.
@@ -177,7 +260,11 @@ int cameraControl(XPLMCameraPosition_t* pos, int losingControl, void*) {
         return 0;
     }
     const auto now = xplane::Clock::now();
-    if (gCore->othersWanted()) gCore->traffic(TcasTraffic::all(), now);
+    if (gCore->trafficWanted()) {
+        auto aircraft = TcasTraffic::all();
+        if (gCore->nearbyWanted()) gHeights.addTo(aircraft, now);
+        gCore->traffic(aircraft, now);
+    }
     const xplane::Pose pose = gCore->frame(now, viewWidthPerRange());
     const xplane::Local at = worldToLocal(pose.camera);
     const rig::Aim aim = xplane::localAim(pose.camera, pose.aim, worldToLocal);
@@ -216,7 +303,7 @@ void receive() {
             return;
         }
         const auto& [text, from] = std::get<udp::Datagram>(received);
-        const auto parsed = link::parseIntent(text);
+        const auto parsed = link::parseToXplane(text);
         if (const auto* e = std::get_if<link::LinkError>(&parsed)) {
             log(std::string(link::errorId(e->error)) + " dropped a datagram: " + e->detail);
             // Answer anyway, so the app sees this plugin's version and can tell the user (ADR 0011).
@@ -227,7 +314,12 @@ void receive() {
             continue;
         }
         gApp = from;
-        make(gCore->received(std::get<protocol::Intent>(parsed), xplaneView(), xplane::Clock::now()));
+        const auto& message = std::get<link::ToXplane>(parsed);
+        if (const auto* labels = std::get_if<protocol::XplaneLabels>(&message)) {
+            gCore->received(*labels);
+            continue;
+        }
+        make(gCore->received(std::get<protocol::Intent>(message), xplaneView(), xplane::Clock::now()));
         sendReport();
     }
 }
@@ -239,6 +331,7 @@ float onFlightLoop(float, float, int, void*) {
         log("[XPL-APPGONE] no intent from Spyglass for 3 s: letting go of the camera");
         make(call);
     }
+    drawWhile(gCore->labelsShown());
     if (now - gLastReport >= gCore->reportEvery()) sendReport();
     return -1.0f;  // every frame
 }
@@ -285,6 +378,12 @@ PLUGIN_API int XPluginStart(char* name, char* sig, char* desc) {
     gIcaoType = XPLMFindDataRef("sim/cockpit2/tcas/targets/icao_type");
     if (!gIcaoType) log("[XPL-NO-TYPE] TCAS has no aircraft types: auto-zoom frames all traffic as 40 m");
     gFieldOfView = XPLMFindDataRef("sim/graphics/view/field_of_view_deg");
+    gWorldMatrix = XPLMFindDataRef("sim/graphics/view/world_matrix");
+    gProjectionMatrix = XPLMFindDataRef("sim/graphics/view/projection_matrix_3d");
+    gWindowWidth = XPLMFindDataRef("sim/graphics/view/window_width");
+    gWindowHeight = XPLMFindDataRef("sim/graphics/view/window_height");
+    gViewport = XPLMFindDataRef("sim/graphics/view/viewport");
+    gVr = XPLMFindDataRef("sim/graphics/VR/enabled");
     gPsi = XPLMFindDataRef("sim/cockpit2/tcas/targets/position/psi");
     if (!gPsi) log("[XPL-NO-HEADING] TCAS has no headings: the camera aims at each aircraft's position");
     gCore.emplace(gTraffic);
@@ -300,15 +399,21 @@ PLUGIN_API int XPluginEnable() {
     XPLMScheduleFlightLoop(gLoop, -1.0f, 1);
     if (!XPLMRegisterKeySniffer(onKey, 0, nullptr))
         log("[XPL-NO-KEYS] X-Plane refused the key sniffer: the look and zoom keys won't work");
+    const bool viewKnown = gWorldMatrix && gProjectionMatrix && gWindowWidth && gWindowHeight;
+    gCore->drawsLabels(viewKnown && gLabels.start());
+    gHeights.start();
     log("enabled");
     return 1;
 }
 
 PLUGIN_API void XPluginDisable() {
     make(gCore->disable());
+    drawWhile(false);
+    gLabels.stop();
     XPLMUnregisterKeySniffer(onKey, 0, nullptr);
     if (gLoop) XPLMDestroyFlightLoop(gLoop);
     gLoop = nullptr;
+    gHeights.stop();
     gSocket.close();
     gApp.reset();
     log("disabled");

@@ -37,7 +37,10 @@ TEST_CASE("a callsign with letters after its number has its airline") {
 }
 TEST_CASE("a registration has no airline") { CHECK_FALSE(airlineOf("BAWXY").has_value()); }
 TEST_CASE("a short callsign has no airline") { CHECK_FALSE(airlineOf("BAW").has_value()); }
-TEST_CASE("a virtual airline has its name") { CHECK(airlineOf("VCP613") == "Alpaca Airways"); }
+TEST_CASE("a virtual airline has its name") {
+    CHECK(airlineOf("VCP613") == "Alpaca Airways");
+    CHECK(airlineOf("BVX21") == "Osprey Airways");
+}
 TEST_CASE("an airline not listed is left out") { CHECK_FALSE(airlineOf("QQQ12").has_value()); }
 
 TEST_CASE("the airline's code is upper case") { CHECK(airlineCodeOf("thy1995") == "THY"); }

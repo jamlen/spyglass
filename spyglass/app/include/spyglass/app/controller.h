@@ -58,6 +58,19 @@ inline constexpr Clock::duration kBrowserStatusEvery = std::chrono::milliseconds
 /// How long the browser is told the answer to a request from its menu.
 inline constexpr Clock::duration kBrowserAnswerFor = std::chrono::seconds(10);
 
+/// Which of the plugins for controllers with keys is speaking: Elgato's Stream Deck, or the ones Mirabox's
+/// software runs, SOOMFON's among them. Both can be connected at once (ADR 0022 rule 2).
+enum class DeckKind { StreamDeck, StreamDock };
+
+/// How long the Stream Deck plugin may go quiet before it counts as gone, the longest an unchanged status
+/// waits before it is sent to it again, and the shortest gap between statuses: Elgato asks plugins to change
+/// a key at most ten times a second (ADR 0022).
+inline constexpr Clock::duration kDeckSilence = std::chrono::seconds(3);
+inline constexpr Clock::duration kDeckStatusResend = std::chrono::seconds(1);
+inline constexpr Clock::duration kDeckStatusEvery = std::chrono::milliseconds(100);
+/// The most aircraft it is told of: the schema's limit.
+inline constexpr std::size_t kDeckMaxNearby = 60;
+
 /// The most saved views the browser is told of: the schema's limit.
 inline constexpr std::size_t kBrowserMaxViews = 200;
 
@@ -102,7 +115,8 @@ class Controller {
     explicit Controller(session::Range range, std::int64_t lastAcquireId = 0,
                         sim::Sim idleSim = sim::Sim::Msfs);
 
-    /// Carries out `command`, and returns what to show for it now.
+    /// Carries out `command`, and returns what to show for it now. `position import` and `position export`
+    /// need files, so `carryOut` (share_views.h) does those.
     std::vector<std::string> command(const console::Command& command, Clock::time_point now);
 
     /// Takes in the X-Plane plugin's report, and returns the notices it causes.
@@ -136,6 +150,17 @@ class Controller {
     /// `kBrowserStatusEvery`, and after `kBrowserStatusResend` unchanged (ADR 0014 rule 3).
     std::optional<protocol::BrowserStatus> browserStatus(Clock::time_point now);
 
+    /// Carries out what was pressed on the Stream Deck (ADR 0022). Returns what to show in the console.
+    std::vector<std::string> received(const protocol::DeckRequest& request, Clock::time_point now,
+                                      DeckKind from = DeckKind::StreamDeck);
+
+    /// The plugin's connection closed. What it chose stays.
+    void deckClosed(DeckKind which);
+
+    /// The status to send the Stream Deck plugins now, if one was heard: on a change, at most every
+    /// `kDeckStatusEvery`, and after `kDeckStatusResend` unchanged.
+    std::optional<protocol::DeckStatus> deckStatus(Clock::time_point now);
+
     /// Time passed: returns the notices for a sim, the EuroScope plugin or the browser that went quiet, or a
     /// command the sim never confirmed.
     std::vector<std::string> tick(Clock::time_point now);
@@ -153,11 +178,17 @@ class Controller {
     /// The intent to send now, if it changed or `kIntentResend` passed since it was last sent.
     std::optional<protocol::Intent> outgoing(Clock::time_point now);
 
-    /// The named views saved by earlier runs (issue #44), and the `cinematic` settings. Returns what to
-    /// show.
+    /// The named views saved by earlier runs (issue #44), and the `cinematic` and `range` settings. Returns
+    /// what to show.
     std::vector<std::string> load(const protocol::SavedViews& saved);
 
-    /// Every named view and the `cinematic` settings, if they changed since `viewsSaved`.
+    /// Adds the views someone shared (ADR 0020), changing none of the user's own. Returns what to show.
+    std::vector<std::string> importViews(const protocol::SavedViews& shared);
+
+    /// The views `wanted` names, to share, without the user's settings; or why there are none.
+    std::variant<protocol::SavedViews, std::string> viewsToShare(const console::ExportViews& wanted) const;
+
+    /// Every named view and the `cinematic` and `range` settings, if they changed since `viewsSaved`.
     std::optional<protocol::SavedViews> viewsToSave() const;
 
     /// What `viewsToSave` returned was written: it isn't offered again until one changes. A failed
@@ -188,6 +219,10 @@ class Controller {
     /// held.
     bool neighboursWanted() const;
 
+    /// Whether the sim is to look for the aircraft near the camera in any direction: while the camera is held
+    /// and the Stream Deck shows them.
+    bool nearbyWanted() const;
+
     /// Gives an aircraft's flight plan from VATSIM's data, or null.
     using PlanOf = std::function<const vatsim::Plan*(const std::string& callsign)>;
 
@@ -198,13 +233,23 @@ class Controller {
     /// Whether the labels are a controller's, given by `radarTags`, and not `label` and `tags`.
     bool labelsRadar() const { return style_ == console::LabelStyle::Radar; }
 
-    /// The labels' style by name, to keep between runs, and the one kept: a name that isn't one is ignored.
-    std::string labelStyle() const;
-    void restoreLabelStyle(const std::string& name);
+    /// The labels' style, which aircraft have one, and their look, as in "radar all night", to keep between
+    /// runs, and the ones kept: a word that is none of them is ignored. The style is first, as 0.2.1 and
+    /// earlier read only that.
+    std::string labelSettings() const;
+    void restoreLabels(const std::string& settings);
 
     /// The boxes to show in the radar style, on the same aircraft as `label` and `tags`: the one followed
     /// first, then the nearest.
     std::vector<label::RadarTag> radarTags(const PlanOf& plan) const;
+
+    /// Whether X-Plane is the sim in use and its plugin draws the labels in X-Plane's picture (ADR 0015 rule
+    /// 15): then there is nothing to draw here.
+    bool xplaneDrawsLabels() const { return active_ == sim::Sim::XPlane && pluginDrawsLabels_; }
+
+    /// The labels for X-Plane's plugin to draw now, if it does and they changed or `kIntentResend` passed
+    /// since they were last sent. Dark for `night`.
+    std::optional<protocol::XplaneLabels> xplaneLabels(const PlanOf& plan, bool night, Clock::time_point now);
 
     /// The aircraft whose route the label needs and EuroScope doesn't give, to look up in VATSIM's data.
     /// Nothing while the label is off, so nothing is downloaded for it.
@@ -250,6 +295,9 @@ class Controller {
     // The airport a command means (issue #44): the one typed, else the last named, else the only one
     // with views near the camera.
     std::optional<session::Icao> airport(const std::optional<session::Icao>& typed) const;
+    // The airport the camera is at (ADR 0022 rule 6): unlike `airport`, never one named before the camera
+    // went elsewhere.
+    std::optional<session::Icao> airportAtCamera() const;
     // What `airport` gives when none is typed, and why, for `status`.
     std::string airportText() const;
     // Moves the camera to `view`, and returns what to show now.
@@ -281,6 +329,7 @@ class Controller {
     // Queues `lines` for every EuroScope plugin heard.
     void tellEuroScope(const std::vector<std::string>& lines);
     std::vector<std::string> autoZoom(console::AutoZoomMode mode, Clock::time_point now);
+    std::vector<std::string> setRange(session::Range range);
     std::vector<std::string> cinematic(const console::Cinematic& wanted, Clock::time_point now);
     std::vector<std::string> showLabel(console::LabelMode mode);
     std::vector<std::string> setLook(console::LabelLook look);
@@ -362,6 +411,8 @@ class Controller {
     std::optional<label::Utc> simTime_;
     // The other aircraft near the camera, from the sim's last report.
     std::vector<sim::Neighbour> neighbours_;
+    // The aircraft near the camera in any direction, likewise.
+    std::vector<sim::Nearby> nearby_;
     // The look and zoom keys' framing, kept across targets until `reset`. The nudge is counted in
     // `kNudgeStep`s.
     int nudgeRightSteps_ = 0;
@@ -400,9 +451,26 @@ class Controller {
     std::optional<std::string> labelNote_;
     // The X-Plane plugin reports the other aircraft when asked: false once it is seen not to.
     bool pluginListsOthers_ = true;
+    // It draws the labels itself, as its last report says.
+    bool pluginDrawsLabels_ = false;
+    // The labels it was last sent, and when.
+    std::optional<protocol::XplaneLabels> labelsSent_;
+    Clock::time_point labelsSentAt_{};
     std::optional<std::string> browserAnswer_;
     Clock::time_point browserAnsweredAt_{};
     Clock::time_point browserCheckedAt_{};
+    // The Stream Deck plugins, by `DeckKind` (ADR 0022).
+    struct Deck {
+        bool alive = false;
+        bool greeted = false;
+        bool nearby = false;
+        Clock::time_point heardAt{};
+    };
+    std::array<Deck, 2> decks_{};
+    bool deckAlive() const;
+    Clock::time_point deckCheckedAt_{};
+    std::optional<protocol::DeckStatus> deckSent_;
+    Clock::time_point deckSentAt_{};
     std::optional<protocol::BrowserStatus> browserSent_;
     Clock::time_point browserSentAt_{};
 };

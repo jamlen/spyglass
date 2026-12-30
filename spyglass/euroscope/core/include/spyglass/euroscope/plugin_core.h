@@ -46,6 +46,10 @@ class StallWatch {
 inline constexpr const char* kUsage =
     "Spyglass: .spyglass help lists the commands; or Ctrl+click an aircraft to follow it, and again to stop";
 
+/// What `.spyglass position import` and `position export` answer: their files are the app's.
+inline constexpr const char* kShareInConsole =
+    "Spyglass: position import and position export only work in Spyglass's own window";
+
 /// What `.spyglass quit` answers: EuroScope doesn't close Spyglass.
 inline constexpr const char* kQuitInConsole = "Spyglass: quit only works in Spyglass's own window";
 

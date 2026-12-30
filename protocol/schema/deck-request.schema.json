@@ -1,0 +1,81 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "deck-request.schema.json",
+  "title": "DeckRequest",
+  "description": "Stream Deck plugin to app: what the user pressed, sent once, or neither as the heartbeat (ADR 0022).",
+  "type": "object",
+  "properties": {
+    "v": {
+      "type": "integer",
+      "const": 2
+    },
+    "type": {
+      "type": "string",
+      "const": "deckRequest"
+    },
+    "seq": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "nearby": {
+      "type": "boolean",
+      "description": "Whether a key or dial shows the aircraft near the camera, so the sim is to be asked for them."
+    },
+    "command": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "minLength": 1,
+      "maxLength": 100,
+      "description": "A console command, but quit."
+    },
+    "press": {
+      "description": "Presses of the look and zoom keys, as in the sim (ADR 0012).",
+      "anyOf": [
+        {
+          "type": "object",
+          "title": "DeckPress",
+          "properties": {
+            "lookRight": {
+              "type": "integer",
+              "minimum": -50,
+              "maximum": 50,
+              "description": "Presses of look right; negative is left."
+            },
+            "lookUp": {
+              "type": "integer",
+              "minimum": -50,
+              "maximum": 50,
+              "description": "Presses of look up; negative is down."
+            },
+            "zoomIn": {
+              "type": "integer",
+              "minimum": -50,
+              "maximum": 50,
+              "description": "Presses of zoom in; negative is out."
+            }
+          },
+          "required": [
+            "lookRight",
+            "lookUp",
+            "zoomIn"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "null"
+        }
+      ]
+    }
+  },
+  "required": [
+    "v",
+    "type",
+    "seq",
+    "nearby",
+    "command",
+    "press"
+  ],
+  "additionalProperties": false
+}

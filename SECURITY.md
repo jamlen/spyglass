@@ -14,11 +14,12 @@ supported.
 ## What to expect of Spyglass
 
 - **It listens only on your own computer**, `127.0.0.1`: port 52701 for the
-  browser extension, and 52702 and 52703 for the X-Plane and EuroScope
-  plugins. A connection from another computer is a bug.
+  browser extension, 52702 and 52703 for the X-Plane and EuroScope plugins, and
+  52704 and 52705 for the Stream Deck plugins. A connection from another computer is a bug.
 - **The browser port accepts only the Spyglass extension**, by its origin
   (ADR 0014).
-- **The X-Plane and EuroScope links have no password.** Another program on
+- **The Stream Deck ports accept no web page**, by the origin (ADR 0022).
+- **The X-Plane, EuroScope and Stream Deck links have no password.** Another program on
   the same computer could send them commands, which can move the sim's camera.
 - **It downloads VATSIM's public flight plans** for the labels, and sends
   nothing about you.
