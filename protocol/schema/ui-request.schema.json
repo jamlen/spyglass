@@ -1,0 +1,77 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "ui-request.schema.json",
+  "title": "UiRequest",
+  "description": "Window to app: one choice the user made there (ADR 0021 rule 4).",
+  "type": "object",
+  "properties": {
+    "v": {
+      "type": "integer",
+      "const": 2
+    },
+    "type": {
+      "type": "string",
+      "const": "uiRequest"
+    },
+    "id": {
+      "type": "integer",
+      "minimum": 1,
+      "description": "One more than the last, for its answer to name."
+    },
+    "command": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "minLength": 1,
+      "maxLength": 100,
+      "description": "A console command."
+    },
+    "press": {
+      "description": "Presses of the look and zoom keys, as in the sim (ADR 0012).",
+      "anyOf": [
+        {
+          "type": "object",
+          "title": "UiPress",
+          "properties": {
+            "lookRight": {
+              "type": "integer",
+              "minimum": -50,
+              "maximum": 50,
+              "description": "Presses of look right; negative is left."
+            },
+            "lookUp": {
+              "type": "integer",
+              "minimum": -50,
+              "maximum": 50,
+              "description": "Presses of look up; negative is down."
+            },
+            "zoomIn": {
+              "type": "integer",
+              "minimum": -50,
+              "maximum": 50,
+              "description": "Presses of zoom in; negative is out."
+            }
+          },
+          "required": [
+            "lookRight",
+            "lookUp",
+            "zoomIn"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "null"
+        }
+      ]
+    }
+  },
+  "required": [
+    "v",
+    "type",
+    "id",
+    "command",
+    "press"
+  ],
+  "additionalProperties": false
+}

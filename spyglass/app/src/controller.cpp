@@ -344,6 +344,9 @@ protocol::DeckLabelLook toDeck(console::LabelLook look) {
     throw std::invalid_argument("[APP-LABEL-LOOK] unknown label look");
 }
 
+// To the 0.1 NM a deck's key or the window shows, so that neither is drawn again for less.
+double shownNm(double metres) { return std::round(metres / kMetresPerNm * 10) / 10; }
+
 // A true heading to 5 degrees, from 0 to 355: a small icon shows no less.
 double wholeHeading(double deg) {
     const double turned = std::fmod(std::round(deg / 5) * 5, 360);
@@ -1058,8 +1061,10 @@ const protocol::EsFlight* Controller::euroScopeRoute(const std::string& callsign
 
 std::optional<std::string> Controller::planWanted() const {
     const auto followed = session_.followed();
-    if (label_ == console::LabelMode::Off || !followed) return std::nullopt;
+    const bool labels = label_ != console::LabelMode::Off;
+    if (!followed || (!labels && !windowShown_)) return std::nullopt;
     if (euroScopeRoute(followed->value())) {
+        if (!labels) return std::nullopt;  // The window shows only the route.
         // The radar style shows the wake category, and neither the route nor the airline.
         if (labelsRadar() &&
             euroScopePlan(followed->value(), [](const protocol::EsFlight& f) { return f.wake.has_value(); }))
@@ -1154,7 +1159,8 @@ bool Controller::labelsWanted() const {
 }
 
 bool Controller::nearbyWanted() const {
-    return std::any_of(decks_.begin(), decks_.end(), [](const Deck& d) { return d.alive && d.nearby; }) &&
+    return (windowShown_ ||
+            std::any_of(decks_.begin(), decks_.end(), [](const Deck& d) { return d.alive && d.nearby; })) &&
            std::holds_alternative<own::Tracking>(ownership_);
 }
 
@@ -1392,6 +1398,18 @@ std::vector<std::string> Controller::received(const protocol::BrowserRequest& r,
     return out;
 }
 
+void Controller::turn(std::int64_t right, std::int64_t up, std::int64_t in, std::vector<std::string>& out) {
+    if (!held(ownership_)) return;
+    const auto presses = [](std::int64_t n) { return std::max<std::int64_t>(n, 0); };
+    press({.lookDown = presses(-up),
+           .lookLeft = presses(-right),
+           .lookRight = presses(right),
+           .lookUp = presses(up),
+           .zoomIn = presses(in),
+           .zoomOut = presses(-in)},
+          lastTarget_ ? lastTarget_->zoom : std::nullopt, out);
+}
+
 std::vector<std::string> Controller::received(const protocol::DeckRequest& r, Clock::time_point now,
                                               DeckKind from) {
     std::vector<std::string> out;
@@ -1412,17 +1430,7 @@ std::vector<std::string> Controller::received(const protocol::DeckRequest& r, Cl
             out.insert(out.end(), answer.begin(), answer.end());
         }
     }
-    if (r.press && held(ownership_)) {
-        const protocol::DeckPress& p = *r.press;
-        const auto presses = [](std::int64_t n) { return std::max<std::int64_t>(n, 0); };
-        press({.lookDown = presses(-p.lookUp),
-               .lookLeft = presses(-p.lookRight),
-               .lookRight = presses(p.lookRight),
-               .lookUp = presses(p.lookUp),
-               .zoomIn = presses(p.zoomIn),
-               .zoomOut = presses(-p.zoomIn)},
-              lastTarget_ ? lastTarget_->zoom : std::nullopt, out);
-    }
+    if (r.press) turn(r.press->lookRight, r.press->lookUp, r.press->zoomIn, out);
     return out;
 }
 
@@ -1437,20 +1445,44 @@ bool Controller::deckAlive() const {
     return std::any_of(decks_.begin(), decks_.end(), [](const Deck& d) { return d.alive; });
 }
 
+protocol::BrowserCamera Controller::cameraState() const {
+    if (held(ownership_)) return protocol::BrowserCamera::HELD;
+    return holding() ? protocol::BrowserCamera::ASKING : protocol::BrowserCamera::FREE;
+}
+
+std::optional<protocol::DeckFollowing> Controller::deckFollowing() const {
+    const auto followed = session_.followed();
+    if (!followed) return std::nullopt;
+    protocol::DeckFollowing f{.aircraftType = std::nullopt,
+                              .callsign = followed->value(),
+                              .distanceNm = std::nullopt,
+                              .found = false};
+    if (lastTarget_ && lastTarget_->callsign == f.callsign) {
+        f.aircraftType = lastTarget_->aircraftType;
+        if (lastTarget_->rangeM) f.distanceNm = shownNm(*lastTarget_->rangeM);
+        f.found = held(ownership_) && lastTarget_->state == protocol::TargetState::TRACKING;
+    }
+    return f;
+}
+
+std::optional<double> Controller::shownZoom() const {
+    std::optional<double> zoom;
+    if (held(ownership_) && session_.view()) zoom = session_.view()->zoom();
+    const auto f = deckFollowing();
+    if (f && f->found && lastTarget_->zoom) zoom = lastTarget_->zoom;
+    return zoom ? std::optional(std::round(*zoom * 10) / 10) : std::nullopt;
+}
+
 std::optional<protocol::DeckStatus> Controller::deckStatus(Clock::time_point now) {
     if (!deckAlive()) return std::nullopt;
     if (deckSent_ && now - deckCheckedAt_ < kDeckStatusEvery) return std::nullopt;
     deckCheckedAt_ = now;
-    // To the 0.1 NM a key shows, so that a key isn't drawn again for less.
-    const auto shownNm = [](double metres) { return std::round(metres / kMetresPerNm * 10) / 10; };
     const auto here = airportAtCamera();
     protocol::DeckStatus next{
         .airport = here ? std::optional(here->value()) : std::nullopt,
         .at = viewHeld(),
         .autoZoom = toBrowser(autoZoom_),
-        .camera = held(ownership_) ? protocol::BrowserCamera::HELD
-                  : holding()      ? protocol::BrowserCamera::ASKING
-                                   : protocol::BrowserCamera::FREE,
+        .camera = cameraState(),
         .cinematic = cinematic_,
         .following = std::nullopt,
         .label = toBrowser(label_),
@@ -1464,21 +1496,8 @@ std::optional<protocol::DeckStatus> Controller::deckStatus(Clock::time_point now
         .v = protocol::schema::kLinkVersion,
         .views = {},
         .zoom = std::nullopt};
-    if (held(ownership_) && session_.view()) next.zoom = session_.view()->zoom();
-    if (const auto followed = session_.followed()) {
-        protocol::DeckFollowing f{.aircraftType = std::nullopt,
-                                  .callsign = followed->value(),
-                                  .distanceNm = std::nullopt,
-                                  .found = false};
-        if (lastTarget_ && lastTarget_->callsign == f.callsign) {
-            f.aircraftType = lastTarget_->aircraftType;
-            if (lastTarget_->rangeM) f.distanceNm = shownNm(*lastTarget_->rangeM);
-            f.found = held(ownership_) && lastTarget_->state == protocol::TargetState::TRACKING;
-            if (f.found && lastTarget_->zoom) next.zoom = lastTarget_->zoom;
-        }
-        next.following = std::move(f);
-    }
-    if (next.zoom) next.zoom = std::round(*next.zoom * 10) / 10;
+    next.following = deckFollowing();
+    next.zoom = shownZoom();
     for (const auto& v : browserViews())
         next.views.push_back({.headingDeg = v.headingDeg, .icao = v.icao, .name = v.name});
     if (nearbyWanted())
@@ -1496,6 +1515,98 @@ std::optional<protocol::DeckStatus> Controller::deckStatus(Clock::time_point now
     deckSentAt_ = now;
     deckSent_ = std::move(next);
     return deckSent_;
+}
+
+void Controller::windowShown(bool shown) {
+    if (shown && !windowShown_) uiSent_.reset();
+    windowShown_ = shown;
+}
+
+std::vector<std::string> Controller::received(const protocol::UiRequest& r, Clock::time_point now) {
+    std::vector<std::string> out;
+    if (r.command) {
+        const auto parsed = console::parse(*r.command);
+        if (const auto* usage = std::get_if<console::Usage>(&parsed)) out.push_back(usage->message);
+        if (const auto* wanted = std::get_if<console::Command>(&parsed)) out = command(*wanted, now);
+    }
+    if (r.press) turn(r.press->lookRight, r.press->lookUp, r.press->zoomIn, out);
+    uiAnswer_ = protocol::UiAnswer{.id = r.id, .lines = out};
+    if (r.command) out.insert(out.begin(), "Window: " + *r.command);
+    return out;
+}
+
+std::optional<protocol::UiState> Controller::uiState(Clock::time_point now) {
+    if (!windowShown_ || (uiSent_ && now - uiCheckedAt_ < kUiStateEvery)) return std::nullopt;
+    uiCheckedAt_ = now;
+    const auto here = airportAtCamera();
+    const auto at = esCamera();
+    protocol::UiState next{
+        .airport = here ? std::optional(here->value()) : std::nullopt,
+        .answer = uiAnswer_,
+        .at = viewHeld(),
+        .autoZoom = toBrowser(autoZoom_),
+        .camera = cameraState(),
+        .cameraAt = std::nullopt,
+        .cinematic = cinematic_,
+        .euroScope = !euroScopes().empty(),
+        .following = std::nullopt,
+        .label = toBrowser(label_),
+        .labelLook = toDeck(look_),
+        .labelNote = labelNote_,
+        .labelStyle = labelsRadar() ? protocol::DeckLabelStyle::RADAR : protocol::DeckLabelStyle::CARD,
+        .moved = nudgeRightSteps_ != 0 || nudgeUpSteps_ != 0,
+        .nearby = {},
+        .panDegPerSecond = panDegPerSecond_,
+        .seq = uiSent_ ? uiSent_->seq : 0,
+        .sim = std::nullopt,
+        .type = protocol::UiStateType::UI_STATE,
+        .v = protocol::schema::kLinkVersion,
+        .views = {},
+        .zoom = shownZoom()};
+    if (alive()) next.sim = active_ == Sim::Msfs ? protocol::UiSim::MSFS : protocol::UiSim::XPLANE;
+    if (at)
+        next.cameraAt =
+            protocol::UiCameraAt{.headingDeg = at->headingDeg, .latDeg = at->latDeg, .lonDeg = at->lonDeg};
+    if (const auto f = deckFollowing()) {
+        next.following = protocol::UiFollowing{.aircraftType = f->aircraftType,
+                                               .callsign = f->callsign,
+                                               .destination = std::nullopt,
+                                               .distanceNm = f->distanceNm,
+                                               .found = f->found,
+                                               .origin = std::nullopt};
+        if (lastTarget_ && lastTarget_->callsign == f->callsign) {
+            const auto known = [](std::string_view code) {
+                return code.empty() ? std::nullopt : std::optional(std::string(code));
+            };
+            const label::Flight flight = flightOf(*lastTarget_);
+            next.following->aircraftType = known(flight.aircraftType);
+            next.following->origin = known(flight.origin);
+            next.following->destination = known(flight.destination);
+        }
+    }
+    for (const auto& v : browserViews()) {
+        const auto icao = session::Icao::parse(v.icao);
+        const auto byDefault = icao ? views_.defaultView(*icao) : std::nullopt;
+        next.views.push_back({.headingDeg = v.headingDeg,
+                              .icao = v.icao,
+                              .isDefault = byDefault && byDefault->value() == v.name,
+                              .latDeg = v.latDeg,
+                              .lonDeg = v.lonDeg,
+                              .name = v.name});
+    }
+    if (nearbyWanted())
+        for (const sim::Nearby& n : nearby_)
+            if (next.nearby.size() < kDeckMaxNearby)
+                next.nearby.push_back(
+                    {.aircraftType = n.type,
+                     .callsign = n.callsign,
+                     .distanceNm = shownNm(n.rangeM),
+                     .headingDeg = n.headingDeg ? std::optional(wholeHeading(*n.headingDeg)) : std::nullopt,
+                     .phase = toDeck(n.phase)});
+    if (uiSent_ && link::encode(next) == link::encode(*uiSent_)) return std::nullopt;
+    if (uiSent_) ++next.seq;
+    uiSent_ = std::move(next);
+    return uiSent_;
 }
 
 std::vector<protocol::BrowserSavedView> Controller::browserViews() const {

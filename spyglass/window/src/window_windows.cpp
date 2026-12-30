@@ -23,6 +23,7 @@ constexpr const wchar_t* kTitle = L"Spyglass";
 constexpr int kWidth = 1200;
 constexpr int kHeight = 860;
 constexpr UINT kCloseMessage = WM_APP + 1;
+constexpr UINT kPokeMessage = WM_APP + 2;
 constexpr UINT_PTR kTimer = 1;
 constexpr UINT kSecondMs = 1000;
 // IDI_ICON1 in app/src/icon.rc.
@@ -115,6 +116,14 @@ std::wstring wide(const std::string& text) {
     return out;
 }
 
+std::string narrow(std::wstring_view text) {
+    const int from = static_cast<int>(text.size());
+    const int size = WideCharToMultiByte(CP_UTF8, 0, text.data(), from, nullptr, 0, nullptr, nullptr);
+    std::string out(static_cast<std::size_t>(size), '\0');
+    WideCharToMultiByte(CP_UTF8, 0, text.data(), from, out.data(), size, nullptr, nullptr);
+    return out;
+}
+
 std::string hex(HRESULT result) {
     constexpr const char* kDigits = "0123456789abcdef";
     std::string text = "0x";
@@ -142,11 +151,12 @@ struct Window::Impl {
     Events events;
     std::atomic<HWND> window{nullptr};
     std::atomic<bool> closing{false};
+    // A `kPokeMessage` is on its way, so another isn't needed.
+    std::atomic<bool> poked{false};
     std::optional<Failure> failure;
     Com<ICoreWebView2Environment> environment;
     Com<ICoreWebView2Controller> controller;
     Com<ICoreWebView2> page;
-    bool ready = false;
 
     std::optional<Failure> run();
     static LRESULT CALLBACK received(HWND window, UINT message, WPARAM w, LPARAM l);
@@ -165,6 +175,8 @@ struct Window::Impl {
     void fit();
     void setShown();
     void second();
+    bool shown() const { return !IsIconic(window) && IsWindowVisible(window); }
+    void pass();
     std::optional<std::uint64_t> pageBytes() const;
 };
 
@@ -307,8 +319,9 @@ void Window::Impl::setUp() {
             [this](ICoreWebView2*, ICoreWebView2WebMessageReceivedEventArgs* message) {
                 LPWSTR text = nullptr;
                 message->TryGetWebMessageAsString(&text);
-                if (text && std::wstring_view(text) == L"ready") ready = true;
+                if (text) events.received(narrow(text));
                 CoTaskMemFree(text);
+                pass();
             })
             .get(),
         &token);
@@ -321,10 +334,7 @@ void Window::Impl::setUp() {
             if (kind == COREWEBVIEW2_PROCESS_FAILED_KIND_BROWSER_PROCESS_EXITED)
                 return fail("WebView2 stopped", E_FAIL);
             // WebView2 starts its other processes again by itself, but the page's comes back empty.
-            if (kind == COREWEBVIEW2_PROCESS_FAILED_KIND_RENDER_PROCESS_EXITED) {
-                ready = false;
-                show();
-            }
+            if (kind == COREWEBVIEW2_PROCESS_FAILED_KIND_RENDER_PROCESS_EXITED) show();
         }).get(),
         &token);
 }
@@ -339,9 +349,10 @@ void Window::Impl::fit() {
 // A minimised window's page is put to sleep, so that it costs the sim next to nothing.
 void Window::Impl::setShown() {
     if (!controller || !page) return;
-    const bool shown = !IsIconic(window);
-    controller->put_IsVisible(shown ? TRUE : FALSE);  // which also wakes it
-    if (shown) return;
+    const bool open = !IsIconic(window);
+    controller->put_IsVisible(open ? TRUE : FALSE);  // which also wakes it
+    pass();
+    if (open) return;
     const auto asleep =
         callback<ICoreWebView2TrySuspendCompletedHandler, HRESULT, BOOL>([](HRESULT, BOOL) {});
     if (const auto sleeper = page.as<ICoreWebView2_3>()) sleeper->TrySuspend(asleep.get());
@@ -363,11 +374,12 @@ std::optional<std::uint64_t> Window::Impl::pageBytes() const {
     return bytes;
 }
 
-void Window::Impl::second() {
-    if (!ready) return;
-    const bool shown = !IsIconic(window) && IsWindowVisible(window);
-    const std::string news = events.everySecond({.shown = shown, .pageBytes = pageBytes()});
-    if (shown) page->PostWebMessageAsJson(wide(news).c_str());
+void Window::Impl::second() { events.everySecond({.shown = shown(), .pageBytes = pageBytes()}); }
+
+void Window::Impl::pass() {
+    poked = false;
+    if (!page) return;
+    for (const std::string& message : events.take(shown())) page->PostWebMessageAsJson(wide(message).c_str());
 }
 
 LRESULT Window::Impl::handle(HWND from, UINT message, WPARAM w, LPARAM l) {
@@ -394,7 +406,11 @@ LRESULT Window::Impl::handle(HWND from, UINT message, WPARAM w, LPARAM l) {
         case WM_CLOSE:
             // The app gives the camera back first, then calls `close`.
             ShowWindow(from, SW_HIDE);
+            pass();
             events.closed();
+            return 0;
+        case kPokeMessage:
+            pass();
             return 0;
         case kCloseMessage:
             PostQuitMessage(0);
@@ -412,6 +428,11 @@ Window::Window(std::filesystem::path dataFolder, Events events) : impl_(std::mak
 Window::~Window() = default;
 
 std::optional<Failure> Window::run() { return impl_->run(); }
+
+void Window::poke() {
+    const HWND window = impl_->window;
+    if (window && !impl_->poked.exchange(true)) PostMessageW(window, kPokeMessage, 0, 0);
+}
 
 void Window::close() {
     impl_->closing = true;
