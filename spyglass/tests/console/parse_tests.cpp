@@ -117,6 +117,8 @@ TEST_CASE("help lists every command") {
           "position delete [ICAO] <view>   remove a saved view\n"
           "track <callsign>                aim at that aircraft\n"
           "none                            stop aiming at an aircraft\n"
+          "range <NM>                      stop aiming at an aircraft that flies off beyond this: 1 to 20, 5 "
+          "to start with\n"
           "autozoom off|on|spotter         zoom with the target's distance (spotter: close up), or stop\n"
           "cinematic on|off                swing the camera to a new aircraft, or jump straight to it\n"
           "cinematic <deg/s>               swing no faster than this: 10 to 120, 30 to start with\n"
@@ -209,6 +211,24 @@ TEST_CASE("cinematic takes speeds from 10 to 120") {
     CHECK(usage(parse("cinematic 9.9")) == expected);
     CHECK(usage(parse("cinematic 121")) == expected);
     CHECK(usage(parse("cinematic -30")) == expected);
+}
+
+TEST_CASE("range parses as a distance from 1 to 20 NM") {
+    const auto parsed = parse("Range 7.5");
+    REQUIRE(is<SetRange>(parsed));
+    CHECK(std::get<SetRange>(std::get<Command>(parsed)).range.nm() == 7.5);
+    CHECK(is<SetRange>(parse("range 1")));
+    CHECK(is<SetRange>(parse("range 20")));
+    const std::string expected = "the range must be from 1 to 20 NM";
+    CHECK(usage(parse("range 0.5")) == expected);
+    CHECK(usage(parse("range 21")) == expected);
+    CHECK(usage(parse("range -5")) == expected);
+}
+
+TEST_CASE("range with anything else shows its usage") {
+    CHECK(usage(parse("range")) == "usage: range <NM>");
+    CHECK(usage(parse("range far")) == "usage: range <NM>");
+    CHECK(usage(parse("range 10 NM")) == "usage: range <NM>");
 }
 
 TEST_CASE("autozoom without a mode shows its usage") {

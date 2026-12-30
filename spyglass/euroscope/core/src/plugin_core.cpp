@@ -92,6 +92,7 @@ protocol::EsCommand ask(protocol::EsRequestKind kind) {
             .latDeg = std::nullopt,
             .lonDeg = std::nullopt,
             .panDegPerSecond = std::nullopt,
+            .rangeNm = std::nullopt,
             .view = std::nullopt};
 }
 
@@ -134,6 +135,11 @@ protocol::EsCommand requestFor(const console::Command& command) {
     if (std::holds_alternative<console::Reset>(command)) return ask(EsRequestKind::RESET);
     if (std::holds_alternative<console::Status>(command)) return ask(EsRequestKind::STATUS);
     if (const auto* t = std::get_if<console::Track>(&command)) return trackRequest(t->callsign);
+    if (const auto* s = std::get_if<console::SetRange>(&command)) {
+        auto r = ask(EsRequestKind::RANGE);
+        r.rangeNm = s->range.nm();
+        return r;
+    }
     if (const auto* z = std::get_if<console::AutoZoom>(&command)) {
         auto r = ask(EsRequestKind::AUTOZOOM);
         r.autoZoom = settingFor(z->mode);

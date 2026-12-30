@@ -153,11 +153,11 @@ class Controller {
     /// The intent to send now, if it changed or `kIntentResend` passed since it was last sent.
     std::optional<protocol::Intent> outgoing(Clock::time_point now);
 
-    /// The named views saved by earlier runs (issue #44), and the `cinematic` settings. Returns what to
-    /// show.
+    /// The named views saved by earlier runs (issue #44), and the `cinematic` and `range` settings. Returns
+    /// what to show.
     std::vector<std::string> load(const protocol::SavedViews& saved);
 
-    /// Every named view and the `cinematic` settings, if they changed since `viewsSaved`.
+    /// Every named view and the `cinematic` and `range` settings, if they changed since `viewsSaved`.
     std::optional<protocol::SavedViews> viewsToSave() const;
 
     /// What `viewsToSave` returned was written: it isn't offered again until one changes. A failed
@@ -281,6 +281,7 @@ class Controller {
     // Queues `lines` for every EuroScope plugin heard.
     void tellEuroScope(const std::vector<std::string>& lines);
     std::vector<std::string> autoZoom(console::AutoZoomMode mode, Clock::time_point now);
+    std::vector<std::string> setRange(session::Range range);
     std::vector<std::string> cinematic(const console::Cinematic& wanted, Clock::time_point now);
     std::vector<std::string> showLabel(console::LabelMode mode);
     std::vector<std::string> setLook(console::LabelLook look);

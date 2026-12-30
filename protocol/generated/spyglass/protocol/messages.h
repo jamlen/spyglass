@@ -22,6 +22,8 @@
 #include <optional>
 #include <nlohmann/json.hpp>
 
+#include <unordered_map>
+
 #ifndef NLOHMANN_OPT_HELPER
 #define NLOHMANN_OPT_HELPER
 namespace nlohmann {
@@ -354,8 +356,8 @@ namespace protocol {
     };
 
     /**
-     * What the app keeps between runs: named camera views by airport (issue #44), and how the
-     * camera goes to a new target.
+     * What the app keeps between runs: named camera views by airport (issue #44), how the
+     * camera goes to a new target, and how far away it follows one.
      */
     struct SavedViews {
         std::vector<AirportViews> airports;
@@ -367,6 +369,11 @@ namespace protocol {
          * The fastest it swings there, in degrees a second; absent: the usual speed.
          */
         std::optional<double> panDegPerSecond;
+        /**
+         * How far away a target can be and still be followed, in nautical miles; absent: the usual
+         * 5.
+         */
+        std::optional<double> rangeNm;
     };
 
     struct EsFlight {
@@ -397,7 +404,7 @@ namespace protocol {
      */
     enum class EsAutoZoom : int { OFF, ON, SPOTTER };
 
-    enum class EsRequestKind : int { ACQUIRE, RELEASE, NONE, TRACK, AUTOZOOM, CINEMATIC, POSITION, POSITION_SAVE, POSITION_LOAD, POSITION_LIST, POSITION_DEFAULT, POSITION_DELETE, LABEL, RESET, STATUS };
+    enum class EsRequestKind : int { ACQUIRE, RELEASE, NONE, TRACK, RANGE, AUTOZOOM, CINEMATIC, POSITION, POSITION_SAVE, POSITION_LOAD, POSITION_LIST, POSITION_DEFAULT, POSITION_DELETE, LABEL, RESET, STATUS };
 
     enum class EsLabel : int { OFF, ON, ACTIVE, ALL, AUTO, DAY, NIGHT, CARD, RADAR };
 
@@ -445,6 +452,11 @@ namespace protocol {
          * cinematic, and only for cinematic; null leaves it as it is.
          */
         std::optional<double> panDegPerSecond;
+        /**
+         * How far away an aircraft can be and still be followed, in nautical miles: given for
+         * range, and only for range.
+         */
+        std::optional<double> rangeNm;
         /**
          * A saved view's name: given for positionSave, positionLoad, positionDefault and
          * positionDelete, may be for acquire, and is null for any other kind.
@@ -1039,6 +1051,7 @@ namespace protocol {
         x.airports = j.at("airports").get<std::vector<AirportViews>>();
         x.cinematic = get_stack_optional<bool>(j, "cinematic");
         x.panDegPerSecond = get_stack_optional<double>(j, "panDegPerSecond");
+        x.rangeNm = get_stack_optional<double>(j, "rangeNm");
     }
 
     inline void to_json(json & j, const SavedViews & x) {
@@ -1046,6 +1059,7 @@ namespace protocol {
         j["airports"] = x.airports;
         j["cinematic"] = x.cinematic;
         j["panDegPerSecond"] = x.panDegPerSecond;
+        j["rangeNm"] = x.rangeNm;
     }
 
     inline void from_json(const json & j, EsFlight& x) {
@@ -1078,6 +1092,7 @@ namespace protocol {
         x.latDeg = get_stack_optional<double>(j, "latDeg");
         x.lonDeg = get_stack_optional<double>(j, "lonDeg");
         x.panDegPerSecond = get_stack_optional<double>(j, "panDegPerSecond");
+        x.rangeNm = get_stack_optional<double>(j, "rangeNm");
         x.view = get_stack_optional<std::string>(j, "view");
     }
 
@@ -1093,6 +1108,7 @@ namespace protocol {
         j["latDeg"] = x.latDeg;
         j["lonDeg"] = x.lonDeg;
         j["panDegPerSecond"] = x.panDegPerSecond;
+        j["rangeNm"] = x.rangeNm;
         j["view"] = x.view;
     }
 
@@ -1419,21 +1435,28 @@ namespace protocol {
     }
 
     inline void from_json(const json & j, EsRequestKind & x) {
-        if (j == "acquire") x = EsRequestKind::ACQUIRE;
-        else if (j == "release") x = EsRequestKind::RELEASE;
-        else if (j == "none") x = EsRequestKind::NONE;
-        else if (j == "track") x = EsRequestKind::TRACK;
-        else if (j == "autozoom") x = EsRequestKind::AUTOZOOM;
-        else if (j == "cinematic") x = EsRequestKind::CINEMATIC;
-        else if (j == "position") x = EsRequestKind::POSITION;
-        else if (j == "positionSave") x = EsRequestKind::POSITION_SAVE;
-        else if (j == "positionLoad") x = EsRequestKind::POSITION_LOAD;
-        else if (j == "positionList") x = EsRequestKind::POSITION_LIST;
-        else if (j == "positionDefault") x = EsRequestKind::POSITION_DEFAULT;
-        else if (j == "positionDelete") x = EsRequestKind::POSITION_DELETE;
-        else if (j == "label") x = EsRequestKind::LABEL;
-        else if (j == "reset") x = EsRequestKind::RESET;
-        else if (j == "status") x = EsRequestKind::STATUS;
+        static std::unordered_map<std::string, EsRequestKind> enumValues {
+            {"acquire", EsRequestKind::ACQUIRE},
+            {"release", EsRequestKind::RELEASE},
+            {"none", EsRequestKind::NONE},
+            {"track", EsRequestKind::TRACK},
+            {"range", EsRequestKind::RANGE},
+            {"autozoom", EsRequestKind::AUTOZOOM},
+            {"cinematic", EsRequestKind::CINEMATIC},
+            {"position", EsRequestKind::POSITION},
+            {"positionSave", EsRequestKind::POSITION_SAVE},
+            {"positionLoad", EsRequestKind::POSITION_LOAD},
+            {"positionList", EsRequestKind::POSITION_LIST},
+            {"positionDefault", EsRequestKind::POSITION_DEFAULT},
+            {"positionDelete", EsRequestKind::POSITION_DELETE},
+            {"label", EsRequestKind::LABEL},
+            {"reset", EsRequestKind::RESET},
+            {"status", EsRequestKind::STATUS},
+        };
+        auto iter = enumValues.find(j.get<std::string>());
+        if (iter != enumValues.end()) {
+            x = iter->second;
+        }
         else { throw std::runtime_error("Cannot deserialize to enumeration \"EsRequestKind\""); }
     }
 
@@ -1443,6 +1466,7 @@ namespace protocol {
             case EsRequestKind::RELEASE: j = "release"; break;
             case EsRequestKind::NONE: j = "none"; break;
             case EsRequestKind::TRACK: j = "track"; break;
+            case EsRequestKind::RANGE: j = "range"; break;
             case EsRequestKind::AUTOZOOM: j = "autozoom"; break;
             case EsRequestKind::CINEMATIC: j = "cinematic"; break;
             case EsRequestKind::POSITION: j = "position"; break;

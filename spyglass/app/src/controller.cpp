@@ -22,8 +22,6 @@ std::string simName(Sim s) { return s == Sim::XPlane ? "X-Plane" : "MSFS"; }
 // What answers for the sim: the plugin in X-Plane, SimConnect in MSFS.
 std::string linkName(Sim s) { return s == Sim::XPlane ? "X-Plane plugin" : "MSFS"; }
 
-constexpr double kMetresPerNm = 1852.0;
-
 template <class... Fs>
 struct Overloaded : Fs... {
     using Fs::operator()...;
@@ -407,6 +405,8 @@ std::string requestText(const protocol::EsCommand& r) {
         case protocol::EsRequestKind::CINEMATIC:
             if (r.panDegPerSecond) return "cinematic " + typed(*r.panDegPerSecond);
             return r.cinematic ? std::string("cinematic ") + (*r.cinematic ? "on" : "off") : "cinematic";
+        case protocol::EsRequestKind::RANGE:
+            return r.rangeNm ? "range " + typed(*r.rangeNm) : "range";
         case protocol::EsRequestKind::LABEL:
             return r.label ? "labels " + std::visit([](auto s) { return modeName(s); }, settingOf(*r.label))
                            : "labels";
@@ -525,6 +525,7 @@ std::vector<std::string> Controller::command(const console::Command& command, Cl
             [&](const console::Track& t) { return track(t.callsign, session::Source::Console, now); },
             [&](const console::ClearTarget&) { return clearTarget(session::Source::Console, now); },
             [&](const console::AutoZoom& z) { return autoZoom(z.mode, now); },
+            [&](const console::SetRange& r) { return setRange(r.range); },
             [&](const console::Cinematic& c) { return cinematic(c, now); },
             [&](const console::Label& l) { return showLabel(l.mode); },
             [&](const console::SetLabelLook& l) { return setLook(l.look); },
@@ -728,6 +729,18 @@ std::vector<std::string> Controller::autoZoom(console::AutoZoomMode mode, Clock:
     return {};
 }
 
+std::vector<std::string> Controller::setRange(session::Range range) {
+    if (range_.nm() == range.nm()) return {"range already " + rangeText()};
+    range_ = range;
+    viewsChanged_ = true;
+    const bool resumed = session_.setRange(range);
+    refresh();
+    std::vector<std::string> out{"range " + rangeText() +
+                                 ": an aircraft beyond it is followed until it moves away"};
+    if (resumed) out.push_back("following " + session_.followed()->value() + " again");
+    return out;
+}
+
 std::vector<std::string> Controller::cinematic(const console::Cinematic& wanted, Clock::time_point now) {
     const double speed = wanted.panDegPerSecond.value_or(panDegPerSecond_);
     if (cinematic_ == wanted.on && panDegPerSecond_ == speed)
@@ -760,6 +773,7 @@ std::vector<std::string> Controller::status(Clock::time_point) const {
             "labels: " + labelText() + (labelsRadar() ? "; in the radar style" : "") +
                 (look_ == console::LabelLook::Auto ? "" : "; always the " + modeName(look_) + " look"),
             "target: " + target,
+            "range: " + rangeText(),
             "sim: " + simName(active_) + (alive() ? ", connected" : ", not connected"),
             "airport: " + airportText()};
 }
@@ -827,6 +841,10 @@ std::vector<std::string> Controller::carryOut(const protocol::EsCommand& r, Cloc
             if (!r.cinematic)
                 return {"[APP-ES-CINEMATIC] EuroScope asked for cinematic without saying on or off"};
             return cinematic({*r.cinematic, r.panDegPerSecond}, now);
+        case protocol::EsRequestKind::RANGE:
+            if (const auto range = session::Range::nauticalMiles(r.rangeNm.value_or(0)))
+                return setRange(*range);
+            return {"[APP-ES-RANGE] EuroScope asked for a range without a usable distance"};
         case protocol::EsRequestKind::LABEL:
             if (!r.label) return {"[APP-ES-LABEL] EuroScope asked for the label without a setting"};
             return std::visit(Overloaded{[&](console::LabelMode mode) { return showLabel(mode); },
@@ -1548,6 +1566,9 @@ std::vector<std::string> Controller::load(const protocol::SavedViews& saved) {
     views_ = session::SavedViews(std::move(airports));
     cinematic_ = saved.cinematic.value_or(true);
     panDegPerSecond_ = saved.panDegPerSecond.value_or(rig::kPanDegPerSecond);
+    range_ = session::Range::nauticalMiles(saved.rangeNm.value_or(session::kStandardRangeNm))
+                 .value_or(session::Range::standard());
+    session_.setRange(range_);
     refresh();
     std::vector<std::string> out;
     if (unusable)
@@ -1567,6 +1588,7 @@ std::optional<protocol::SavedViews> Controller::viewsToSave() const {
     protocol::SavedViews out;
     out.cinematic = cinematic_;
     out.panDegPerSecond = panDegPerSecond_;
+    out.rangeNm = range_.nm();
     for (const auto& a : views_.airports()) {
         protocol::AirportViews wire{.defaultView = std::nullopt, .icao = a.icao.value(), .views = {}};
         if (a.marked) wire.defaultView = a.marked->value();
@@ -1713,7 +1735,7 @@ bool Controller::holding() const {
     return std::holds_alternative<own::Acquiring>(ownership_) || held(ownership_);
 }
 
-std::string Controller::rangeText() const { return format("%.1f NM", range_.metres() / kMetresPerNm); }
+std::string Controller::rangeText() const { return typed(range_.nm()) + " NM"; }
 
 void Controller::refresh() {
     protocol::Intent next = intent_;

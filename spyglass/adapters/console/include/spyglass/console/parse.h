@@ -7,6 +7,7 @@
 
 #include "spyglass/rig/callsign.h"
 #include "spyglass/session/saved_views.h"
+#include "spyglass/session/session.h"
 
 /// The console's typed commands (ADR 0007 rule 6, issue #19). Parsing is all this knows: what a
 /// command does is the app's.
@@ -60,6 +61,10 @@ struct Track {
 };
 /// Stop aiming at an aircraft.
 struct ClearTarget {};
+/// Set how far away an aircraft can be and still be followed.
+struct SetRange {
+    session::Range range;
+};
 /// How auto-zoom frames the target (issue #33).
 enum class AutoZoomMode {
     /// The view's own zoom.
@@ -134,8 +139,8 @@ struct Quit {};
 
 /// A command the user typed.
 using Command = std::variant<Acquire, Release, Position, SaveView, LoadView, ListViews, DefaultView,
-                             DeleteView, Track, ClearTarget, AutoZoom, Cinematic, Label, SetLabelLook,
-                             SetLabelStyle, Radar, Reset, Status, Help, Quit>;
+                             DeleteView, Track, ClearTarget, SetRange, AutoZoom, Cinematic, Label,
+                             SetLabelLook, SetLabelStyle, Radar, Reset, Status, Help, Quit>;
 
 /// A line that isn't a command, with the line to show the user.
 struct Usage {
