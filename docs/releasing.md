@@ -20,6 +20,12 @@
    and edit the notes. Then publish it. After that neither its files nor its tag
    can be changed, so a fix is a new version.
 
+5. If the browser extension changed, publishing also submits it to the
+   [Chrome Web Store](https://chromewebstore.google.com/detail/spyglass/lkjkfkbedllbpllgagpcmlhphldemonm).
+   See [Actions → Submit the extension](https://github.com/jamlen/spyglass/actions/workflows/store.yml).
+   If it fails because a version is still in review, run it again with the new
+   version's tag once that one is out.
+
 If a run fails for a reason outside the code, re-run it. If the code is wrong,
 delete the draft and the tag, fix it, and tag again.
 
@@ -48,3 +54,40 @@ These are in the repository's settings, not in its files:
 
 - **Ruleset for `release/**` branches**: the same rules as `main`.
 - **Ruleset for `v*` tags**: only admins create, update or delete them.
+
+### The Chrome Web Store
+
+Submitting the extension needs a Google service account that only this
+repository's `release` environment can use. Once, signed in to
+[Google Cloud Shell](https://shell.cloud.google.com) with any Google account:
+
+```bash
+project=spyglass-store-$RANDOM
+account=store@$project.iam.gserviceaccount.com
+gcloud projects create $project --name="Spyglass store"
+gcloud config set project $project
+gcloud services enable chromewebstore.googleapis.com iamcredentials.googleapis.com sts.googleapis.com
+gcloud iam service-accounts create store --display-name="Submits the extension"
+gcloud iam workload-identity-pools create github --location=global
+gcloud iam workload-identity-pools providers create-oidc spyglass \
+  --location=global --workload-identity-pool=github \
+  --issuer-uri=https://token.actions.githubusercontent.com \
+  --attribute-mapping=google.subject=assertion.sub,attribute.repository_id=assertion.repository_id \
+  --attribute-condition="assertion.repository_id == '1515569877' && assertion.environment == 'release'"
+pool=$(gcloud iam workload-identity-pools describe github --location=global --format='value(name)')
+gcloud iam service-accounts add-iam-policy-binding $account --role=roles/iam.workloadIdentityUser \
+  --member="principalSet://iam.googleapis.com/$pool/attribute.repository_id/1515569877"
+echo "STORE_SERVICE_ACCOUNT=$account"
+echo "STORE_IDENTITY_PROVIDER=$pool/providers/spyglass"
+```
+
+Then:
+
+1. In the [store's dashboard](https://chrome.google.com/webstore/devconsole),
+   under **Account**, add the service account's address. The publisher ID is
+   there too.
+2. In the repository's **Settings → Secrets and variables → Actions →
+   Variables**, add `STORE_SERVICE_ACCOUNT` and `STORE_IDENTITY_PROVIDER` as
+   printed, and `STORE_PUBLISHER_ID`. None of them is secret.
+3. Run **Submit the extension** from the Actions page with no tag. It only
+   reads what the store has, which shows that the setup works.
