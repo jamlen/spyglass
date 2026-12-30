@@ -7,7 +7,7 @@ namespace spyglass::app {
 
 namespace {
 
-constexpr std::string_view kUsage = "spyglass [--help | --version]";
+constexpr std::string_view kUsage = "spyglass [--window | --help | --version]";
 
 }  // namespace
 
@@ -16,6 +16,7 @@ Invocation parseArguments(std::span<const std::string_view> args) {
     if (args.size() > 1) return BadArguments{"give one option: " + std::string(kUsage)};
     const std::string_view arg = args.front();
     if (arg == "--help" || arg == "-h" || arg == "/?") return ShowHelp{};
+    if (arg == "--window") return RunWindow{};
     if (arg == "--version") return ShowVersion{};
     return BadArguments{"unknown option '" + std::string(arg) + "': " + std::string(kUsage)};
 }
@@ -25,6 +26,7 @@ std::string helpText() {
            "usage: " +
            std::string(kUsage) +
            "\n\n"
+           "--window also opens a window. It is a trial, and only measures itself so far.\n\n"
            "Run it without options, then type these commands:\n" +
            console::helpText();
 }

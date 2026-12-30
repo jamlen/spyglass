@@ -9,6 +9,8 @@ namespace spyglass::app {
 
 /// No options: start the console.
 struct RunConsole {};
+/// `--window`: start the console and, as a trial, Spyglass's window (ADR 0021).
+struct RunWindow {};
 /// `--help`, `-h` or `/?`: print `helpText()` and exit.
 struct ShowHelp {};
 /// `--version`: print `versionText()` and exit.
@@ -20,7 +22,7 @@ struct BadArguments {
 };
 
 /// What spyglass.exe was asked to do.
-using Invocation = std::variant<RunConsole, ShowHelp, ShowVersion, BadArguments>;
+using Invocation = std::variant<RunConsole, RunWindow, ShowHelp, ShowVersion, BadArguments>;
 
 /// Reads the command line, without the program name.
 Invocation parseArguments(std::span<const std::string_view> args);

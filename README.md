@@ -38,6 +38,7 @@ Logos don't come with Spyglass, as they are trademarks, but
 | [`spyglass/`](spyglass) | Spyglass, being rewritten in C++ ([ADR 0008](docs/adr/0008-cpp-core-and-rig.md)): `rig/` is the per-frame core, `session/` decides what it follows, `sim/` is the report both sims give it, `adapters/` holds the intent link, the console parser, the saved view and VATSIM's flight plans, `label/` and `overlay/` are the label on the followed aircraft ([ADR 0015](docs/adr/0015-label-overlay.md)), `app/` is the executable, [`msfs/`](spyglass/msfs/README.md) its MSFS side, [`xplane/`](spyglass/xplane/README.md) the X-Plane plugin, and [`euroscope/`](spyglass/euroscope/README.md) the EuroScope plugin. The C# `Spyglass.Core` stays until it is deleted. |
 | [`browser/`](browser/README.md) | The Chrome extension: follow the aircraft selected on vatsim-radar.com, or on another website you add ([ADR 0014](docs/adr/0014-browser-link.md)) |
 | [`protocol/`](protocol) | The JSON Schema for the app ↔ plugin and app ↔ browser messages and the generator for their C++ and TypeScript types ([ADR 0002](docs/adr/0002-plugin-companion-link.md), [ADR 0011](docs/adr/0011-xplane-intent-link.md), [ADR 0013](docs/adr/0013-euroscope-request-link.md)) |
+| [`ui/`](ui/index.html) | The page in Spyglass's window, a trial so far: `spyglass --window` |
 | [`spyglass/xplane/sdk/`](spyglass/xplane/sdk/README.md) | The X-Plane plugin SDK files the Spyglass plugin builds against |
 | [`site/`](site/README.md) | The website, [simspyglass.app](https://simspyglass.app), with the help |
 | [`installer/`](installer/README.md) | The installers for Windows, Mac and Linux, which ask which parts to install ([ADR 0016](docs/adr/0016-installer.md)) |
@@ -55,6 +56,9 @@ once from a PC that has them, or set the variable to the folder they are in:
 | Files | From | To | Variable |
 |---|---|---|---|
 | `EuroScopePlugIn.h`, `EuroScopePlugInDll.lib` | EuroScope's `PlugIn` folder, `%APPDATA%\EuroScope\PlugIn` | `~/.euroscope-sdk` | `EUROSCOPE_SDK_DIR` |
+
+The first Windows build also downloads Microsoft's WebView2 SDK, 10 MB, into
+`~/.webview2-sdk`, or the folder in `WEBVIEW2_SDK_DIR`.
 
 The Mac and Linux builds, and the tests, don't need them.
 

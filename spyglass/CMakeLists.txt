@@ -14,6 +14,12 @@ set(CMAKE_CXX_EXTENSIONS OFF)
 # Static CRT, so the PC needs no Visual C++ runtime installed.
 set(CMAKE_MSVC_RUNTIME_LIBRARY MultiThreaded)
 
+if(APPLE)
+  enable_language(OBJCXX)
+  set(CMAKE_OBJCXX_STANDARD 20)
+  set(CMAKE_OBJCXX_STANDARD_REQUIRED ON)
+endif()
+
 option(SPYGLASS_TESTS "Build the host tests" ON)
 option(SPYGLASS_SANITIZE "Build with AddressSanitizer and UndefinedBehaviorSanitizer" OFF)
 
@@ -53,6 +59,7 @@ add_subdirectory(adapters/websocket)
 add_subdirectory(msfs)
 add_subdirectory(label)
 add_subdirectory(overlay)
+add_subdirectory(window)
 add_subdirectory(app)
 add_subdirectory(xplane)
 

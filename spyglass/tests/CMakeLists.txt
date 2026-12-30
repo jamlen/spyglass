@@ -11,6 +11,7 @@ add_executable(spyglass_tests main.cpp rig/callsign_tests.cpp rig/geo_tests.cpp 
   app/euroscope_tests.cpp
   app/browser_tests.cpp
   app/arguments_tests.cpp
+  app/loop_gaps_tests.cpp
   udp/loopback_tests.cpp
   tcp/listener_tests.cpp
   websocket/connection_tests.cpp

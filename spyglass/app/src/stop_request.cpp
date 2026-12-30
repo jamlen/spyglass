@@ -45,6 +45,8 @@ bool watchForStop() {
 #endif
 }
 
+void requestStop() { gStop = true; }
+
 bool stopRequested() { return gStop; }
 
 }  // namespace spyglass::app

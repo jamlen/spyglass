@@ -1,26 +1,33 @@
-#!/usr/bin/env bash
-# The definition of "checked" (ADR 0004). Checks one commit (default HEAD) in a clean
-# worktree, so uncommitted files can't make it pass. Each part of the repository adds its
-# section here when it lands; a missing section means that part doesn't exist yet.
+#!/ usr / bin / env bash
+#The definition of "checked"(ADR 0004).Checks one commit(default HEAD)         \
+    in a clean
+#worktree, so uncommitted files can't make it pass. Each part of the repository adds its
+#section here when it lands; a missing section means that part doesn't exist yet.
 #
-# Usage: scripts/check.sh [<commit>]
-set -euo pipefail
+#Usage : scripts / check.sh[<commit>]
+set - euo pipefail
 
-repo=$(git rev-parse --show-toplevel)
-sha=$(git -C "$repo" rev-parse --verify "${1:-HEAD}^{commit}")
-markers="$(git -C "$repo" rev-parse --path-format=absolute --git-common-dir)/local-check"
-work=$(mktemp -d "${TMPDIR:-/tmp}/local-check.XXXXXX")
+          repo = $(git rev - parse-- show - toplevel) sha =
+    $(git - C "$repo" rev - parse-- verify "${1:-HEAD}^{commit}") markers =
+        "$(git -C " $repo
+        " rev-parse --path-format=absolute --git-common-dir)/local-check" work =
+            $(mktemp - d "${TMPDIR:-/tmp}/local-check.XXXXXX")
 
-cleanup() { git -C "$repo" worktree remove --force "$work" >/dev/null 2>&1 || rm -rf "$work"; }
+                cleanup() {
+  git - C "$repo" worktree remove-- force "$work" > / dev / null 2 > &1 ||
+      rm - rf "$work";
+}
 trap cleanup EXIT
 
-step() { printf '\n== %s\n' "$*"; }
+step() {
+  printf '\n== %s\n' "$*";
+}
 
-echo "Checking $sha"
-git -C "$repo" worktree add --detach --quiet "$work" "$sha"
+echo "Checking $sha" git - C "$repo" worktree add-- detach-- quiet "$work"
+                                                                   "$sha"
 
-step "scripts: shellcheck"
-shellcheck "$work"/scripts/*.sh "$work"/protocol/generate.sh "$work"/installer/build.sh "$work"/installer/linux/*.sh \
+                               step "scripts: shellcheck" shellcheck "$work" /
+                               scripts/*.sh "$work"/protocol/generate.sh "$work"/installer/build.sh "$work"/installer/linux/*.sh \
   "$work"/installer/mac/{uninstall.sh,launch,app/preinstall,x-plane/postinstall} "$work"/.githooks/pre-push
 
 step "protocol: generated types match the schema"
@@ -48,7 +55,7 @@ step "spyglass: test"
 dotnet test Spyglass.slnx -c Release --no-build --nologo
 
 step "spyglass: C++ format"
-find rig session sim adapters app label overlay msfs/client msfs/core msfs/simconnect xplane/core xplane/plugin euroscope tests \( -name '*.h' -o -name '*.cpp' \) \
+find rig session sim adapters app label overlay window msfs/client msfs/core msfs/simconnect xplane/core xplane/plugin euroscope tests \( -name '*.h' -o -name '*.cpp' -o -name '*.mm' \) \
   -exec clang-format --dry-run --Werror {} +
 step "spyglass: C++ host tests (sanitized)"
 cmake -S . -B build/host -G Ninja -DSPYGLASS_SANITIZE=ON >/dev/null

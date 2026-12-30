@@ -7,6 +7,9 @@ namespace spyglass::app {
 /// the camera can be held. Returns whether the system took it.
 bool watchForStop();
 
+/// Asks the app to stop, as closing the terminal does. For any thread.
+void requestStop();
+
 /// Whether the app was asked to stop.
 bool stopRequested();
 
