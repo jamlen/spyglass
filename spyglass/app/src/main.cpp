@@ -1,6 +1,8 @@
 // Spyglass (ADR 0007, ADR 0008): the console, the controller, SimConnect for MSFS, the intent link
 // to the X-Plane plugin on UDP 127.0.0.1:52702 (ADR 0011), and the EuroScope plugin's requests on
-// 127.0.0.1:52703 (ADR 0013), and the browser extension's WebSocket on 127.0.0.1:52701 (ADR 0014).
+// 127.0.0.1:52703 (ADR 0013), the browser extension's WebSocket on 127.0.0.1:52701
+// (ADR 0014), and the Stream Deck plugins' on 127.0.0.1:52704
+// and 52705 (ADR 0022).
 // The composition root: everything it wires is in the core libraries.
 // The log, spyglass.log, and the named views (issue #44), positions.json, are in dataDir().
 #include <spdlog/sinks/rotating_file_sink.h>
@@ -14,6 +16,7 @@
 #endif
 
 #include <algorithm>
+#include <array>
 #include <chrono>
 #include <cstdlib>
 #include <deque>
@@ -25,7 +28,6 @@
 #include <thread>
 #include <vector>
 
-#include "browser_server.h"
 #include "spyglass/app/arguments.h"
 #include "spyglass/app/controller.h"
 #include "spyglass/app/loop_gaps.h"
@@ -40,6 +42,7 @@
 #include "spyglass/vatsim/plans.h"
 #include "spyglass/window/window.h"
 #include "stop_request.h"
+#include "web_socket_server.h"
 
 using namespace spyglass;
 
@@ -207,7 +210,15 @@ int run(const std::shared_ptr<spdlog::logger>& log, app::LoopGaps& gaps) {
     Udp xplane(0, *log);
     constexpr udp::Peer xplanePlugin{kPluginPort};
     Udp euroScope(kEuroScopePort, *log);
-    app::BrowserServer browser(*log);
+    app::WebSocketServer browser(*log, app::kBrowserExtension);
+    struct DeckLink {
+        app::DeckKind kind;
+        const app::Client& client;
+        app::WebSocketServer server;
+        bool versionShown = false;
+    };
+    std::array<DeckLink, 2> decks{{{app::DeckKind::StreamDeck, app::kStreamDeck, {*log, app::kStreamDeck}},
+                                   {app::DeckKind::StreamDock, app::kStreamDock, {*log, app::kStreamDock}}}};
     msfs::SimConnectLink msfsLink(*log);
     overlay::Overlay overlay(*log, dataDir() / "logos");
     const TimerResolution timer;
@@ -240,6 +251,8 @@ int run(const std::shared_ptr<spdlog::logger>& log, app::LoopGaps& gaps) {
 
     std::cout << "Spyglass for MSFS and X-Plane. Type help for the commands." << std::endl;
     if (!browser.failure().empty()) show({browser.failure()}, *log);
+    for (const DeckLink& deck : decks)
+        if (!deck.server.failure().empty()) show({deck.server.failure()}, *log);
     const auto saved = viewFile.load();
     if (const auto* views = std::get_if<protocol::SavedViews>(&saved)) show(controller.load(*views), *log);
     // A file that can't be read is never written over: it may hold views the user wants back.
@@ -307,6 +320,25 @@ int run(const std::shared_ptr<spdlog::logger>& log, app::LoopGaps& gaps) {
             auto lines = controller.browserClosed();
             notices.insert(notices.end(), lines.begin(), lines.end());
         }
+        for (DeckLink& deck : decks) {
+            const auto fromDeck = deck.server.poll(now);
+            for (const auto& message : fromDeck.messages) {
+                const auto parsed = link::parseDeckRequest(message);
+                if (const auto* bad = std::get_if<link::LinkError>(&parsed)) {
+                    log->error("{} dropped a message from the {}: {}", link::errorId(bad->error),
+                               deck.client.name, bad->detail);
+                    if (bad->error == link::ParseError::Version && !deck.versionShown) {
+                        deck.versionShown = true;
+                        notices.push_back("the " + deck.client.name + " speaks another protocol version (" +
+                                          bad->detail + "): install the plugin that came with this Spyglass");
+                    }
+                    continue;
+                }
+                auto lines = controller.received(std::get<protocol::DeckRequest>(parsed), now, deck.kind);
+                notices.insert(notices.end(), lines.begin(), lines.end());
+            }
+            if (fromDeck.closed) controller.deckClosed(deck.kind);
+        }
         const auto ticked = controller.tick(now);
         notices.insert(notices.end(), ticked.begin(), ticked.end());
         show(notices, *log);
@@ -339,7 +371,7 @@ int run(const std::shared_ptr<spdlog::logger>& log, app::LoopGaps& gaps) {
         const bool msfs = controller.activeSim() == sim::Sim::Msfs;
         const bool night = controller.labelsNight(
             std::chrono::floor<std::chrono::seconds>(std::chrono::system_clock::now()));
-        msfsLink.wantNeighbours(msfs && controller.neighboursWanted());
+        msfsLink.wantNeighbours(msfs && controller.neighboursWanted(), msfs && controller.nearbyWanted());
         msfsLink.wantPanel(msfs && controller.labelsWanted(), now);
         const bool inPicture =
             controller.labelsRadar()
@@ -365,6 +397,8 @@ int run(const std::shared_ptr<spdlog::logger>& log, app::LoopGaps& gaps) {
         }
         show(controller.labelsMissing(), *log);
         if (const auto status = controller.browserStatus(now)) browser.send(link::encode(*status));
+        if (const auto status = controller.deckStatus(now))
+            for (DeckLink& deck : decks) deck.server.send(link::encode(*status));
         if (const auto views = controller.viewsToSave(); views && canSave && now >= saveRetryAt) {
             if (const auto error = viewFile.save(*views)) {
                 log->error("[APP-VIEW-SAVE] {}", error->detail);

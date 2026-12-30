@@ -75,6 +75,8 @@ struct ListingData {
     double wingspanM;
     char atcModel[32];
     double headingDeg;
+    // 1 or 0, and its height.
+    double onGround, aboveGroundM;
 };
 
 // kTimeDefine: the time in the sim, UTC.
@@ -246,6 +248,8 @@ struct SimConnectLink::Impl {
         define(kListingDefine, "WING SPAN", "meters");
         define(kListingDefine, "ATC MODEL", nullptr, client::DataType::String32);
         define(kListingDefine, "PLANE HEADING DEGREES TRUE", "degrees");
+        define(kListingDefine, "SIM ON GROUND", "bool");
+        define(kListingDefine, "PLANE ALT ABOVE GROUND", "meters");
         request("RequestData frame", kFrameRequest, kPositionDefine, client::kUserObject,
                 client::Period::VisualFrame);
         define(kTimeDefine, "ZULU TIME", "seconds");
@@ -423,7 +427,8 @@ struct SimConnectLink::Impl {
                 l.atcModel[sizeof l.atcModel - 1] = '\0';
                 if (d->request == kNeighbourListing) {
                     core.neighbours().listed(d->object, l.atcId, {l.latDeg, l.lonDeg, l.altM},
-                                             airframeFor(l.wingspanM, l.atcModel), l.headingDeg);
+                                             airframeFor(l.wingspanM, l.atcModel), l.headingDeg,
+                                             l.onGround != 0 ? 0 : l.aboveGroundM);
                     return;
                 }
                 // The raw values, to see what a model gives when the size comes out wrong (issue #33).
@@ -538,7 +543,7 @@ std::optional<sim::Report> SimConnectLink::report(Clock::time_point now) {
     return i.core.report();
 }
 
-void SimConnectLink::wantNeighbours(bool on) { impl_->core.neighbours().want(on); }
+void SimConnectLink::wantNeighbours(bool seen, bool around) { impl_->core.neighbours().want(seen, around); }
 
 void SimConnectLink::wantPanel(bool wanted, Clock::time_point now) {
     Impl& i = *impl_;

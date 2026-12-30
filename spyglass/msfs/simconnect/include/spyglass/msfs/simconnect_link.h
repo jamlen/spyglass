@@ -37,8 +37,9 @@ class SimConnectLink {
     /// The report for the controller, every `kReportEvery` and straight after an intent, while connected.
     std::optional<sim::Report> report(Clock::time_point now);
 
-    /// Whether to report the other aircraft near the camera, for `labels all`.
-    void wantNeighbours(bool on);
+    /// Whether to report the other aircraft near the camera: those in view for `labels all`, and those in any
+    /// direction for the Stream Deck.
+    void wantNeighbours(bool seen, bool around);
 
     /// Whether there are labels to show, so that MSFS is asked to open the label panel.
     void wantPanel(bool wanted, Clock::time_point now);

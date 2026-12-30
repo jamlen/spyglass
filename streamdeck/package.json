@@ -1,0 +1,20 @@
+{
+  "name": "spyglass-streamdeck",
+  "private": true,
+  "type": "module",
+  "description": "The Spyglass plugin for Elgato's Stream Deck (ADR 0022).",
+  "scripts": {
+    "build": "node build.mjs",
+    "typecheck": "tsc --noEmit",
+    "test": "node build.mjs --tests && node --test build/tests/*.mjs"
+  },
+  "devDependencies": {
+    "@resvg/resvg-js": "^2.6.2",
+    "@types/node": "^22.20.8",
+    "@types/ws": "^8.18.1",
+    "esbuild": "^0.28.2",
+    "fflate": "^0.8.2",
+    "typescript": "^5.9.3",
+    "ws": "^8.23.1"
+  }
+}

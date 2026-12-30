@@ -10,6 +10,7 @@ add_executable(spyglass_tests main.cpp rig/callsign_tests.cpp rig/geo_tests.cpp 
   app/controller_tests.cpp
   app/euroscope_tests.cpp
   app/browser_tests.cpp
+  app/deck_tests.cpp
   app/arguments_tests.cpp
   app/loop_gaps_tests.cpp
   udp/loopback_tests.cpp
@@ -17,6 +18,7 @@ add_executable(spyglass_tests main.cpp rig/callsign_tests.cpp rig/geo_tests.cpp 
   websocket/connection_tests.cpp
   xplane/plugin_core_tests.cpp
   euroscope/plugin_core_tests.cpp
+  sim/neighbours_tests.cpp
   sim/wire_view_tests.cpp
   sim/keys_tests.cpp
   msfs/client_tests.cpp

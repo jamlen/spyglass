@@ -58,6 +58,19 @@ inline constexpr Clock::duration kBrowserStatusEvery = std::chrono::milliseconds
 /// How long the browser is told the answer to a request from its menu.
 inline constexpr Clock::duration kBrowserAnswerFor = std::chrono::seconds(10);
 
+/// Which of the plugins for controllers with keys is speaking: Elgato's Stream Deck, or the ones Mirabox's
+/// software runs, SOOMFON's among them. Both can be connected at once (ADR 0022 rule 2).
+enum class DeckKind { StreamDeck, StreamDock };
+
+/// How long the Stream Deck plugin may go quiet before it counts as gone, the longest an unchanged status
+/// waits before it is sent to it again, and the shortest gap between statuses: Elgato asks plugins to change
+/// a key at most ten times a second (ADR 0022).
+inline constexpr Clock::duration kDeckSilence = std::chrono::seconds(3);
+inline constexpr Clock::duration kDeckStatusResend = std::chrono::seconds(1);
+inline constexpr Clock::duration kDeckStatusEvery = std::chrono::milliseconds(100);
+/// The most aircraft it is told of: the schema's limit.
+inline constexpr std::size_t kDeckMaxNearby = 60;
+
 /// The most saved views the browser is told of: the schema's limit.
 inline constexpr std::size_t kBrowserMaxViews = 200;
 
@@ -136,6 +149,17 @@ class Controller {
     /// `kBrowserStatusEvery`, and after `kBrowserStatusResend` unchanged (ADR 0014 rule 3).
     std::optional<protocol::BrowserStatus> browserStatus(Clock::time_point now);
 
+    /// Carries out what was pressed on the Stream Deck (ADR 0022). Returns what to show in the console.
+    std::vector<std::string> received(const protocol::DeckRequest& request, Clock::time_point now,
+                                      DeckKind from = DeckKind::StreamDeck);
+
+    /// The plugin's connection closed. What it chose stays.
+    void deckClosed(DeckKind which);
+
+    /// The status to send the Stream Deck plugins now, if one was heard: on a change, at most every
+    /// `kDeckStatusEvery`, and after `kDeckStatusResend` unchanged.
+    std::optional<protocol::DeckStatus> deckStatus(Clock::time_point now);
+
     /// Time passed: returns the notices for a sim, the EuroScope plugin or the browser that went quiet, or a
     /// command the sim never confirmed.
     std::vector<std::string> tick(Clock::time_point now);
@@ -187,6 +211,10 @@ class Controller {
     /// Whether the sim is to look for the other aircraft near the camera: for `labelsOthers`, while it is
     /// held.
     bool neighboursWanted() const;
+
+    /// Whether the sim is to look for the aircraft near the camera in any direction: while the camera is held
+    /// and the Stream Deck shows them.
+    bool nearbyWanted() const;
 
     /// Gives an aircraft's flight plan from VATSIM's data, or null.
     using PlanOf = std::function<const vatsim::Plan*(const std::string& callsign)>;
@@ -250,6 +278,9 @@ class Controller {
     // The airport a command means (issue #44): the one typed, else the last named, else the only one
     // with views near the camera.
     std::optional<session::Icao> airport(const std::optional<session::Icao>& typed) const;
+    // The airport the camera is at (ADR 0022 rule 6): unlike `airport`, never one named before the camera
+    // went elsewhere.
+    std::optional<session::Icao> airportAtCamera() const;
     // What `airport` gives when none is typed, and why, for `status`.
     std::string airportText() const;
     // Moves the camera to `view`, and returns what to show now.
@@ -362,6 +393,8 @@ class Controller {
     std::optional<label::Utc> simTime_;
     // The other aircraft near the camera, from the sim's last report.
     std::vector<sim::Neighbour> neighbours_;
+    // The aircraft near the camera in any direction, likewise.
+    std::vector<sim::Nearby> nearby_;
     // The look and zoom keys' framing, kept across targets until `reset`. The nudge is counted in
     // `kNudgeStep`s.
     int nudgeRightSteps_ = 0;
@@ -403,6 +436,18 @@ class Controller {
     std::optional<std::string> browserAnswer_;
     Clock::time_point browserAnsweredAt_{};
     Clock::time_point browserCheckedAt_{};
+    // The Stream Deck plugins, by `DeckKind` (ADR 0022).
+    struct Deck {
+        bool alive = false;
+        bool greeted = false;
+        bool nearby = false;
+        Clock::time_point heardAt{};
+    };
+    std::array<Deck, 2> decks_{};
+    bool deckAlive() const;
+    Clock::time_point deckCheckedAt_{};
+    std::optional<protocol::DeckStatus> deckSent_;
+    Clock::time_point deckSentAt_{};
     std::optional<protocol::BrowserStatus> browserSent_;
     Clock::time_point browserSentAt_{};
 };

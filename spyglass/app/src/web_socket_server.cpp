@@ -1,4 +1,4 @@
-#include "browser_server.h"
+#include "web_socket_server.h"
 
 #include <algorithm>
 #include <iterator>
@@ -18,27 +18,27 @@ constexpr std::size_t kReadBytes = 4096;
 
 }  // namespace
 
-BrowserServer::BrowserServer(spdlog::logger& log) : log_(log) {
-    const auto failed = listener_.open(kPort);
+WebSocketServer::WebSocketServer(spdlog::logger& log, Client client) : log_(log), client_(std::move(client)) {
+    const auto failed = listener_.open(client_.port);
     if (!failed) return;
-    log_.error("[BROWSER-LISTEN] can't listen on TCP port {}: {}", kPort, failed->error);
-    failure_ = "[BROWSER-LISTEN] the browser extension can't connect: TCP port " + std::to_string(kPort) +
-               " can't be used. Everything else works";
+    log_.error("[{}-LISTEN] can't listen on TCP port {}: {}", client_.id, client_.port, failed->error);
+    failure_ = "[" + client_.id + "-LISTEN] the " + client_.name + " can't connect: TCP port " +
+               std::to_string(client_.port) + " can't be used. Everything else works";
 }
 
-BrowserServer::Polled BrowserServer::poll(std::chrono::steady_clock::time_point now) {
+WebSocketServer::Polled WebSocketServer::poll(std::chrono::steady_clock::time_point now) {
     Polled polled;
     if (!listener_.isOpen()) return polled;
-    const auto isOpen = [](const Client& c) { return c.connection.state() == State::Open; };
+    const auto isOpen = [](const Peer& c) { return c.connection.state() == State::Open; };
     const bool wasOpen = std::any_of(clients_.begin(), clients_.end(), isOpen);
     acceptNew(now);
     for (std::size_t i = 0; i < clients_.size(); ++i) {
-        Client& client = clients_[i];
+        Peer& client = clients_[i];
         const State before = client.connection.state();
         auto messages = read(client);
         if (before == State::Handshake && client.connection.state() == State::Open) {
             // It takes over (ADR 0014 rule 1): what the one before said no longer counts.
-            for (Client& other : clients_)
+            for (Peer& other : clients_)
                 if (&other != &client && isOpen(other)) other.dead = true;
             polled.messages.clear();
         }
@@ -50,7 +50,7 @@ BrowserServer::Polled BrowserServer::poll(std::chrono::steady_clock::time_point 
             log_.error("{}", client.connection.failure());
         write(client);
     }
-    std::erase_if(clients_, [&](Client& client) {
+    std::erase_if(clients_, [&](Peer& client) {
         const State state = client.connection.state();
         return client.dead || (state == State::Closed && client.unsent.empty()) ||
                (state != State::Open && now - client.since > kHandshakeWait);
@@ -59,31 +59,30 @@ BrowserServer::Polled BrowserServer::poll(std::chrono::steady_clock::time_point 
     return polled;
 }
 
-void BrowserServer::send(const std::string& text) {
-    for (Client& client : clients_) {
+void WebSocketServer::send(const std::string& text) {
+    for (Peer& client : clients_) {
         client.connection.send(text);  // Only the open one takes it.
         write(client);
     }
 }
 
-void BrowserServer::acceptNew(std::chrono::steady_clock::time_point now) {
+void WebSocketServer::acceptNew(std::chrono::steady_clock::time_point now) {
     while (clients_.size() < kMaxClients) {
         auto accepted = listener_.accept();
         if (std::holds_alternative<tcp::Empty>(accepted)) return;
         if (const auto* failed = std::get_if<tcp::Failed>(&accepted)) {
-            log_.error("[BROWSER-ACCEPT] accept failed: {}", failed->error);
+            log_.error("[{}-ACCEPT] accept failed: {}", client_.id, failed->error);
             return;
         }
         clients_.push_back({std::move(std::get<tcp::Stream>(accepted)),
-                            websocket::Connection(
-                                std::vector<std::string>(kExtensionOrigins.begin(), kExtensionOrigins.end())),
+                            websocket::Connection(client_.origins),
                             now,
                             {},
                             false});
     }
 }
 
-std::vector<std::string> BrowserServer::read(Client& client) {
+std::vector<std::string> WebSocketServer::read(Peer& client) {
     std::vector<std::string> messages;
     while (!client.dead && client.connection.state() != State::Closed) {
         const auto arrived = client.stream.read(kReadBytes);
@@ -94,12 +93,12 @@ std::vector<std::string> BrowserServer::read(Client& client) {
                             std::make_move_iterator(more.end()));
             continue;
         }
-        client.dead = true;  // Closed or reset by the browser.
+        client.dead = true;  // Closed or reset by the other end.
     }
     return messages;
 }
 
-void BrowserServer::write(Client& client) {
+void WebSocketServer::write(Peer& client) {
     client.unsent += client.connection.takeOutput();
     while (!client.dead && !client.unsent.empty()) {
         const auto taken = client.stream.write(client.unsent);

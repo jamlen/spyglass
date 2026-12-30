@@ -106,6 +106,13 @@
       ],
       "title": "Others",
       "description": "Which other aircraft near the camera to report, for their labels: those not parked, or all; absent: none (ADR 0015)."
+    },
+    "nearby": {
+      "type": [
+        "boolean",
+        "null"
+      ],
+      "description": "Whether to report the aircraft near the camera in any direction, for the Stream Deck (ADR 0022); absent: no."
     }
   },
   "required": [
