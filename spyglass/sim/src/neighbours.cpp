@@ -51,13 +51,14 @@ std::uint32_t Neighbours::scanRadiusM() const {
 }
 
 void Neighbours::listed(std::uint32_t objectId, std::string_view name, rig::GeoPoint position,
-                        rig::Airframe airframe, double headingDeg) {
+                        rig::Airframe airframe, double headingDeg, std::optional<double> aboveGroundM) {
     const auto callsign = rig::Callsign::parse(name);
     if (!wanted() || !callsign) return;
     Aircraft& a = aircraft_[objectId];
     if (a.callsign != callsign->value()) a = Aircraft{};
     a.callsign = callsign->value();
     a.airframe = std::move(airframe);
+    a.aboveGroundM = aboveGroundM;
     put(a, position, headingDeg);
     if (camera_) a.rangeM = metresBetween(*camera_, position);
 }
@@ -88,6 +89,25 @@ void Neighbours::put(Aircraft& a, rig::GeoPoint position, double headingDeg) {
         a.timedFrom = position;
         a.timedAt = now_;
     }
+    if (!a.climbFromM || now_ - a.climbAt >= kClimbTimed) {
+        if (a.climbFromM) {
+            const double climb =
+                (position.altM - *a.climbFromM) / std::chrono::duration<double>(now_ - a.climbAt).count();
+            if (climb <= -kClimbMps)
+                a.approaching = a.aboveGroundM && *a.aboveGroundM < kApproachM;
+            else if (climb >= kClimbMps)
+                a.approaching = false;
+        }
+        a.climbFromM = position.altM;
+        a.climbAt = now_;
+    }
+    if (a.aboveGroundM && *a.aboveGroundM < kOnGroundM) a.approaching = false;
+}
+
+std::optional<Phase> Neighbours::phase(const Aircraft& a) {
+    if (!a.aboveGroundM) return std::nullopt;
+    if (*a.aboveGroundM < kOnGroundM) return Phase::Ground;
+    return a.approaching ? Phase::Approach : Phase::Flying;
 }
 
 bool Neighbours::own(const Aircraft& a) const {
@@ -170,7 +190,8 @@ std::vector<Nearby> Neighbours::around() const {
             {.callsign = a->callsign,
              .type = a->airframe.type,
              .headingDeg = std::isfinite(a->headingDeg) ? std::optional(a->headingDeg) : std::nullopt,
-             .rangeM = range});
+             .rangeM = range,
+             .phase = phase(*a)});
     }
     return out;
 }

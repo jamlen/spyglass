@@ -43,6 +43,11 @@ The knobs and the screen beside the keys aren't used.
   aircraft nearby, or hold it to stop following.
 - **All nearby** and **All views** take over all of Spyglass's keys until you
   choose. The followed aircraft has an amber ring; the view you are at is green.
+- **Aircraft** within 10 NM say if they are on the ground or on approach. No sim
+  gives the second: it means coming down below 4,000 ft above the ground, so an
+  aircraft landing at another airport nearby says it too.
+- **Views** have a folder for each airport. Outside the folders, the keys only
+  offer views at the airport the camera is at.
 - **Save view** saves under the next free name, such as `view-7`. To
   remove one, type `position delete EGLL view-7` in Spyglass.
 - **Look** and **Zoom** keep going while you hold them.

@@ -613,7 +613,7 @@ inline constexpr const char* deckStatus = R"schema({
         "null"
       ],
       "pattern": "^[A-Z]{4}$",
-      "description": "The airport in context, for saving a view."
+      "description": "The airport the camera is at, or null if that isn't known: the keys offer its views, and save there."
     },
     "at": {
       "description": "The saved view the held camera is at, or null.",
@@ -629,7 +629,7 @@ inline constexpr const char* deckStatus = R"schema({
     "views": {
       "type": "array",
       "maxItems": 200,
-      "description": "The saved views, those of the airport in context first.",
+      "description": "The saved views, of every airport.",
       "items": {
         "type": "object",
         "title": "DeckView",
@@ -689,13 +689,31 @@ inline constexpr const char* deckStatus = R"schema({
             "minimum": 0,
             "maximum": 360,
             "description": "Its true heading, or null if not known."
+          },
+          "phase": {
+            "description": "approach: coming down below 4,000 ft above the ground, or levelled off since. flying: any other in the air. Absent or null if its height isn't known.",
+            "anyOf": [
+              {
+                "title": "AircraftPhase",
+                "type": "string",
+                "enum": [
+                  "ground",
+                  "approach",
+                  "flying"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "required": [
           "callsign",
           "aircraftType",
           "distanceNm",
-          "headingDeg"
+          "headingDeg",
+          "phase"
         ],
         "additionalProperties": false
       }
@@ -1830,6 +1848,23 @@ inline constexpr const char* xplaneState = R"schema({
             "type": "number",
             "minimum": 0,
             "description": "From the camera."
+          },
+          "phase": {
+            "description": "approach: coming down below 4,000 ft above the ground, or levelled off since. flying: any other in the air. Absent or null if its height isn't known.",
+            "anyOf": [
+              {
+                "title": "AircraftPhase",
+                "type": "string",
+                "enum": [
+                  "ground",
+                  "approach",
+                  "flying"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "required": [

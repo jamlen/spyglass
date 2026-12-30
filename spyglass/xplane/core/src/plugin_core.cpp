@@ -112,7 +112,7 @@ void PluginCore::traffic(const std::vector<TcasAircraft>& aircraft, Clock::time_
     neighbours_.at(now);
     for (const TcasAircraft& a : aircraft)
         neighbours_.listed(a.modeS, a.flightId, a.position, tcasAirframe(a.icaoType),
-                           a.headingDeg.value_or(std::numeric_limits<double>::quiet_NaN()));
+                           a.headingDeg.value_or(std::numeric_limits<double>::quiet_NaN()), a.aboveGroundM);
 }
 
 protocol::OthersReport PluginCore::others() const {
@@ -142,6 +142,23 @@ protocol::OthersReport PluginCore::others() const {
     return out;
 }
 
+namespace {
+
+std::optional<protocol::AircraftPhase> toWire(std::optional<sim::Phase> phase) {
+    if (!phase) return std::nullopt;
+    switch (*phase) {
+        case sim::Phase::Ground:
+            return protocol::AircraftPhase::GROUND;
+        case sim::Phase::Approach:
+            return protocol::AircraftPhase::APPROACH;
+        case sim::Phase::Flying:
+            return protocol::AircraftPhase::FLYING;
+    }
+    return std::nullopt;
+}
+
+}  // namespace
+
 std::vector<protocol::NearbyAircraft> PluginCore::nearby() const {
     std::vector<protocol::NearbyAircraft> out;
     for (const sim::Nearby& n : neighbours_.around()) {
@@ -149,6 +166,7 @@ std::vector<protocol::NearbyAircraft> PluginCore::nearby() const {
         out.push_back({.aircraftType = n.type,
                        .callsign = n.callsign,
                        .headingDeg = n.headingDeg ? std::optional(std::round(*n.headingDeg)) : std::nullopt,
+                       .phase = toWire(n.phase),
                        .rangeM = std::round(n.rangeM)});
     }
     return out;

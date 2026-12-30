@@ -27,6 +27,15 @@ inline constexpr double kNearFlyingM = 10 * 1852.0;
 /// An aircraft is flying once it is this fast, in metres a second, and until it is slower than the second:
 /// faster than any taxis, and about as slow as an airliner lands or takes off.
 inline constexpr double kFlyingMps = 40, kLandedMps = 30;
+/// An aircraft lower than this above the ground is on it, in metres: its position is some metres above its
+/// wheels, and the sim's ground needn't be quite where the pilot's is.
+inline constexpr double kOnGroundM = 10;
+/// One is on approach once it comes down below this height above the ground, in metres (4,000 ft), and until
+/// it climbs or lands. No sim says which are: an arrival levels off on the way, and a departure only climbs.
+inline constexpr double kApproachM = 1200;
+/// It comes down or climbs at this rate or more, in metres a second (300 ft/min), over `kClimbTimed`.
+inline constexpr double kClimbMps = 1.5;
+inline constexpr Clock::duration kClimbTimed = std::chrono::seconds(4);
 /// An aircraft within this many times its distance above is followed every frame, so it is known when it
 /// comes near.
 inline constexpr double kNearMargin = 1.2;
@@ -78,9 +87,9 @@ class Neighbours {
     std::uint32_t scanRadiusM() const;
 
     /// One aircraft from a listing, its true heading NaN when not known. One whose `name` isn't a callsign is
-    /// left out.
+    /// left out. `aboveGroundM` is its height, 0 when the sim says that it is on the ground.
     void listed(std::uint32_t objectId, std::string_view name, rig::GeoPoint position, rig::Airframe airframe,
-                double headingDeg);
+                double headingDeg, std::optional<double> aboveGroundM = std::nullopt);
 
     /// This frame's position and true heading of `objectId`.
     void moved(std::uint32_t objectId, rig::GeoPoint position, double headingDeg);
@@ -119,6 +128,11 @@ class Neighbours {
         std::optional<rig::GeoPoint> timedFrom;
         Clock::time_point timedAt;
         bool flying = false;
+        // Its height when its climb was last worked out, and when; and whether it is on approach.
+        std::optional<double> climbFromM;
+        Clock::time_point climbAt;
+        bool approaching = false;
+        std::optional<double> aboveGroundM;
         // Where its middle was in the last frame, and how fast it moves, in metres a second.
         std::optional<rig::GeoPoint> middle;
         rig::Enu velocity{};
@@ -131,6 +145,7 @@ class Neighbours {
     // Within `kOwnWithinM` of the user's aircraft.
     bool own(const Aircraft& a) const;
     bool active(const Aircraft& a) const;
+    static std::optional<Phase> phase(const Aircraft& a);
     static double nearM(const Aircraft& a) { return a.flying ? kNearFlyingM : kNearM; }
 
     NeighbourTuning tuning_;

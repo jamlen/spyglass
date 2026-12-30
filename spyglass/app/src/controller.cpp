@@ -298,6 +298,32 @@ protocol::BrowserLabel toBrowser(console::LabelMode mode) {
     throw std::invalid_argument("[APP-LABEL] unknown label mode");
 }
 
+std::optional<protocol::AircraftPhase> toDeck(std::optional<sim::Phase> phase) {
+    if (!phase) return std::nullopt;
+    switch (*phase) {
+        case sim::Phase::Ground:
+            return protocol::AircraftPhase::GROUND;
+        case sim::Phase::Approach:
+            return protocol::AircraftPhase::APPROACH;
+        case sim::Phase::Flying:
+            return protocol::AircraftPhase::FLYING;
+    }
+    return std::nullopt;
+}
+
+std::optional<sim::Phase> fromWire(std::optional<protocol::AircraftPhase> phase) {
+    if (!phase) return std::nullopt;
+    switch (*phase) {
+        case protocol::AircraftPhase::GROUND:
+            return sim::Phase::Ground;
+        case protocol::AircraftPhase::APPROACH:
+            return sim::Phase::Approach;
+        case protocol::AircraftPhase::FLYING:
+            return sim::Phase::Flying;
+    }
+    return std::nullopt;
+}
+
 protocol::DeckLabelLook toDeck(console::LabelLook look) {
     switch (look) {
         case console::LabelLook::Auto:
@@ -631,6 +657,14 @@ std::optional<session::Icao> Controller::airport(const std::optional<session::Ic
     if (lastAirport_) return lastAirport_;
     if (const auto at = cameraPoint()) return views_.nearby(*at);
     return std::nullopt;
+}
+
+std::optional<session::Icao> Controller::airportAtCamera() const {
+    const auto at = cameraPoint();
+    if (!at || (lastAirport_ && views_.isNear(*lastAirport_, *at))) return lastAirport_;
+    if (const auto near = views_.nearby(*at)) return near;
+    // One named that has no views yet can't be told from its views' places.
+    return lastAirport_ && !views_.at(*lastAirport_) ? lastAirport_ : std::nullopt;
 }
 
 std::optional<rig::GeoPoint> Controller::cameraPoint() const {
@@ -1401,7 +1435,7 @@ std::optional<protocol::DeckStatus> Controller::deckStatus(Clock::time_point now
     deckCheckedAt_ = now;
     // To the 0.1 NM a key shows, so that a key isn't drawn again for less.
     const auto shownNm = [](double metres) { return std::round(metres / kMetresPerNm * 10) / 10; };
-    const auto here = airport(std::nullopt);
+    const auto here = airportAtCamera();
     protocol::DeckStatus next{
         .airport = here ? std::optional(here->value()) : std::nullopt,
         .at = viewHeld(),
@@ -1446,7 +1480,8 @@ std::optional<protocol::DeckStatus> Controller::deckStatus(Clock::time_point now
                     {.aircraftType = n.type,
                      .callsign = n.callsign,
                      .distanceNm = shownNm(n.rangeM),
-                     .headingDeg = n.headingDeg ? std::optional(wholeHeading(*n.headingDeg)) : std::nullopt});
+                     .headingDeg = n.headingDeg ? std::optional(wholeHeading(*n.headingDeg)) : std::nullopt,
+                     .phase = toDeck(n.phase)});
     if (deckSent_ && now - deckSentAt_ < kDeckStatusResend && link::encode(next) == link::encode(*deckSent_))
         return std::nullopt;
     if (deckSent_) ++next.seq;
@@ -1848,7 +1883,8 @@ sim::Report fromXplane(const protocol::XplaneState& state) {
             r.nearby.push_back({.callsign = a.callsign,
                                 .type = a.aircraftType,
                                 .headingDeg = a.headingDeg,
-                                .rangeM = a.rangeM});
+                                .rangeM = a.rangeM,
+                                .phase = fromWire(a.phase)});
     return r;
 }
 

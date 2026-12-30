@@ -77,6 +77,43 @@ TEST_CASE("a heading that isn't known is left out") {
     CHECK_FALSE(a.n.around().at(0).headingDeg);
 }
 
+namespace {
+
+// One aircraft at each of these heights in metres above the ground, 5 s apart; gives where it is in its
+// flight.
+std::optional<sim::Phase> after(std::initializer_list<double> heightsM) {
+    Around a;
+    for (const double height : heightsM) {
+        auto at = north(9000);
+        at.altM = 100 + height;
+        a.now += 4s;
+        a.frame();
+        a.n.listed(1, "BAW1", at, {"A320", 34}, 90, height);
+    }
+    return a.n.around().at(0).phase;
+}
+
+}  // namespace
+
+TEST_CASE("an aircraft is on the ground, on approach or flying otherwise") {
+    using enum sim::Phase;
+    CHECK(after({3, 3}) == Ground);
+    CHECK(after({900, 885}) == Approach);
+    CHECK(after({900, 915}) == Flying);         // Taking off.
+    CHECK(after({900, 900}) == Flying);         // Not known to be coming down.
+    CHECK(after({3000, 2980}) == Flying);       // Too high to be near landing.
+    CHECK(after({900, 885, 885}) == Approach);  // Levelled off on the way.
+    CHECK(after({200, 185, 215}) == Flying);    // Went around.
+    CHECK(after({30, 15, 3}) == Ground);        // Landed.
+    CHECK(after({30, 15, 3, 60}) == Flying);    // And took off again.
+}
+
+TEST_CASE("an aircraft whose height isn't known is in no phase") {
+    Around a;
+    a.list(1, "BAW1", north(500));
+    CHECK_FALSE(a.n.around().at(0).phase);
+}
+
 TEST_CASE("no aircraft is followed every frame only to list those near") {
     Around listing;
     listing.list(1, "BAW1", north(500));

@@ -6,6 +6,7 @@ export const AMBER = '#ffaa00';
 export const GREEN = '#5fd38a';
 export const WHITE = '#ffffff';
 export const MIST = '#9fb0cc';
+export const SKY = '#7cc8ff';
 
 type Weight = keyof typeof glyphs;
 type Glyph = [advance: number, path: string];

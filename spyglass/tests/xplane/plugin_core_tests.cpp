@@ -717,7 +717,9 @@ TEST_CASE("a report with as many aircraft as there can be fits a datagram") {
     for (int i = 0; i < 63; ++i)
         o.place("ABC" + std::to_string(1000 + i), 3333.3333 + i * 11.111, 500.123 - i * 15.777);
     for (int i = 0; i < 600; ++i) o.step();
-    const auto report = o.core.report(kXplaneView);
+    auto report = o.core.report(kXplaneView);
+    // The longest there is.
+    for (auto& a : *report.nearby) a.phase = protocol::AircraftPhase::APPROACH;
     CHECK(report.others->aircraft.size() == xplane::kMostOthers);
     CHECK(report.nearby->size() == xplane::kMostNearby);
     const std::string datagram = link::encode(report);

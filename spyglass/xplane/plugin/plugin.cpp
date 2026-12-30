@@ -6,10 +6,13 @@
 #include <XPLMDisplay.h>
 #include <XPLMGraphics.h>
 #include <XPLMProcessing.h>
+#include <XPLMScenery.h>
 #include <XPLMUtilities.h>
 
+#include <chrono>
 #include <cstdint>
 #include <cstring>
+#include <map>
 #include <optional>
 #include <string>
 #include <vector>
@@ -35,6 +38,51 @@ XPLMDataRef gModeS, gFlightId, gX, gY, gZ;
 XPLMDataRef gIcaoType, gPsi;
 XPLMDataRef gFieldOfView;
 bool gFieldOfViewLogged = false;
+
+// The terrain under each aircraft, asked of X-Plane once a second: TCAS has `weight_on_wheels`, but the
+// library most VATSIM traffic comes through, XPMP2, leaves it empty.
+class Heights {
+  public:
+    void start() { probe_ = XPLMCreateProbe(xplm_ProbeY); }
+    void stop() {
+        if (probe_) XPLMDestroyProbe(probe_);
+        probe_ = nullptr;
+    }
+
+    void addTo(std::vector<xplane::TcasAircraft>& aircraft, xplane::Clock::time_point now) {
+        if (now - probedAt_ >= std::chrono::seconds(1)) {
+            probedAt_ = now;
+            groundM_.clear();
+        }
+        for (xplane::TcasAircraft& a : aircraft) {
+            if (!groundM_.contains(a.modeS)) groundM_[a.modeS] = terrainUnder(a.position);
+            if (const auto& ground = groundM_[a.modeS]) a.aboveGroundM = a.position.altM - *ground;
+        }
+    }
+
+  private:
+    std::optional<double> terrainUnder(const rig::GeoPoint& p) const {
+        if (!probe_) return std::nullopt;
+        double x = 0, y = 0, z = 0;
+        XPLMWorldToLocal(p.latDeg, p.lonDeg, p.altM, &x, &y, &z);
+        XPLMProbeInfo_t hit{};
+        hit.structSize = sizeof hit;
+        if (XPLMProbeTerrainXYZ(probe_, static_cast<float>(x), static_cast<float>(y), static_cast<float>(z),
+                                &hit) != xplm_ProbeHitTerrain)
+            return std::nullopt;
+        rig::GeoPoint ground{};
+        XPLMLocalToWorld(hit.locationX, hit.locationY, hit.locationZ, &ground.latDeg, &ground.lonDeg,
+                         &ground.altM);
+        return ground.altM;
+    }
+
+    XPLMProbeRef probe_ = nullptr;
+    xplane::Clock::time_point probedAt_{};
+    // By Mode S id; nothing where X-Plane has no terrain.
+    std::map<std::uint32_t, std::optional<double>> groundM_;
+};
+
+Heights gHeights;
 
 // TCAS targets as the rig's traffic port. Slot 0 is the user's own aircraft; a slot is in use when
 // its Mode S id is non-zero (X-Plane spike findings X2, X3).
@@ -177,7 +225,11 @@ int cameraControl(XPLMCameraPosition_t* pos, int losingControl, void*) {
         return 0;
     }
     const auto now = xplane::Clock::now();
-    if (gCore->trafficWanted()) gCore->traffic(TcasTraffic::all(), now);
+    if (gCore->trafficWanted()) {
+        auto aircraft = TcasTraffic::all();
+        if (gCore->nearbyWanted()) gHeights.addTo(aircraft, now);
+        gCore->traffic(aircraft, now);
+    }
     const xplane::Pose pose = gCore->frame(now, viewWidthPerRange());
     const xplane::Local at = worldToLocal(pose.camera);
     const rig::Aim aim = xplane::localAim(pose.camera, pose.aim, worldToLocal);
@@ -300,6 +352,7 @@ PLUGIN_API int XPluginEnable() {
     XPLMScheduleFlightLoop(gLoop, -1.0f, 1);
     if (!XPLMRegisterKeySniffer(onKey, 0, nullptr))
         log("[XPL-NO-KEYS] X-Plane refused the key sniffer: the look and zoom keys won't work");
+    gHeights.start();
     log("enabled");
     return 1;
 }
@@ -309,6 +362,7 @@ PLUGIN_API void XPluginDisable() {
     XPLMUnregisterKeySniffer(onKey, 0, nullptr);
     if (gLoop) XPLMDestroyFlightLoop(gLoop);
     gLoop = nullptr;
+    gHeights.stop();
     gSocket.close();
     gApp.reset();
     log("disabled");

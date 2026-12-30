@@ -41,14 +41,23 @@ model of Stream Deck.
 5. **Views and Nearby are drawn over Spyglass's own keys**, not in another
    profile. So they work on every model and in the user's own profiles, and use
    as many keys as there are. With fewer than four keys there are none.
-6. **Nearby aircraft are asked of the sim only while a key or dial shows
+6. **Keys offer another airport's views only inside its folder** (jamlen,
+   30-Dec: a view elsewhere takes the camera away by mistake). The current
+   airport is the one whose saved views the camera is near, not the one last
+   named in a command, which can be elsewhere.
+7. **Nearby aircraft are asked of the sim only while a key or dial shows
    them**: within 10 NM in any direction, those that move or fly first, then the
    nearest. An aircraft keeps its key while it is among the nearest, so that it
    can't move under a finger.
-7. **A ready-made profile for each Stream Deck** whose model number is known:
+   Each says if it is on the ground, on approach or flying otherwise. In X-Plane
+   its height comes from a probe of the terrain, as XPMP2, the library most
+   VATSIM traffic comes through, doesn't fill `weight_on_wheels`. No sim says
+   which aircraft are on approach: it is one that comes down below 4,000 ft above
+   the ground, until it climbs or lands.
+8. **A ready-made profile for each Stream Deck** whose model number is known:
    the 15-key ones, Mini, XL, Mobile, Pedal, +, Neo and + XL. Elgato doesn't
    document the file, so it is made to match what its app exports.
-8. **Text on the keys is drawn as outlines** of the website's font, as Stream
+9. **Text on the keys is drawn as outlines** of the website's font, as Stream
    Deck draws an SVG's text only with fonts the PC has.
 
 ## Consequences

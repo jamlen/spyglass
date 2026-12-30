@@ -48,6 +48,9 @@ struct Neighbour {
     double zoom = 1;
 };
 
+/// Where an aircraft is in its flight, as far as its height and climb tell.
+enum class Phase { Ground, Approach, Flying };
+
 /// An aircraft near the camera in any direction, to pick one to follow (ADR 0022).
 struct Nearby {
     std::string callsign;
@@ -57,6 +60,8 @@ struct Nearby {
     std::optional<double> headingDeg;
     /// Metres from the camera.
     double rangeM = 0;
+    /// Nothing if its height above the ground isn't known.
+    std::optional<Phase> phase;
 };
 
 /// One snapshot from a sim. A newer one replaces it.

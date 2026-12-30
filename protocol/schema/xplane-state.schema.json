@@ -290,6 +290,23 @@
             "type": "number",
             "minimum": 0,
             "description": "From the camera."
+          },
+          "phase": {
+            "description": "approach: coming down below 4,000 ft above the ground, or levelled off since. flying: any other in the air. Absent or null if its height isn't known.",
+            "anyOf": [
+              {
+                "title": "AircraftPhase",
+                "type": "string",
+                "enum": [
+                  "ground",
+                  "approach",
+                  "flying"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "required": [

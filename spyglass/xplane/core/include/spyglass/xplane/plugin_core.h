@@ -102,6 +102,8 @@ struct TcasAircraft {
     rig::GeoPoint position;
     /// Its true heading, if X-Plane gives it.
     std::optional<double> headingDeg;
+    /// Its height above the terrain, if asked for (`PluginCore::nearbyWanted`).
+    std::optional<double> aboveGroundM = std::nullopt;
 };
 
 /// X-Plane lists its aircraft every frame, so one that isn't listed is soon gone. A label glides to
@@ -114,7 +116,7 @@ inline constexpr sim::NeighbourTuning kNeighbourTuning{
 inline constexpr std::size_t kMostOthers = 40;
 
 /// The most aircraft in any direction in a report: with `kMostOthers`, as many as a datagram holds.
-inline constexpr std::size_t kMostNearby = 20;
+inline constexpr std::size_t kMostNearby = 18;
 
 /// How often to report (ADR 0011 rule 5), and how often while the other aircraft are wanted: their labels
 /// cross the picture, and the app redraws them this often.
@@ -154,6 +156,7 @@ class PluginCore {
 
     /// Whether the app wants the other aircraft near the camera, which is held: `traffic` is then to be
     /// called before each `frame`.
+    bool nearbyWanted() const { return holding_ && intent_ && intent_->nearby.value_or(false); }
     bool trafficWanted() const { return othersWanted() || nearbyWanted(); }
 
     /// All of X-Plane's aircraft this frame, but the user's own.
@@ -194,7 +197,6 @@ class PluginCore {
 
     // They are wanted for their labels, and for the Stream Deck.
     bool othersWanted() const { return holding_ && intent_ && intent_->others; }
-    bool nearbyWanted() const { return holding_ && intent_ && intent_->nearby.value_or(false); }
     // The aircraft in any direction.
     std::vector<protocol::NearbyAircraft> nearby() const;
     // The other aircraft in the view, as `intent_` asks for them.

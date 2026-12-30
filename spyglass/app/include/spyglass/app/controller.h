@@ -278,6 +278,9 @@ class Controller {
     // The airport a command means (issue #44): the one typed, else the last named, else the only one
     // with views near the camera.
     std::optional<session::Icao> airport(const std::optional<session::Icao>& typed) const;
+    // The airport the camera is at (ADR 0022 rule 6): unlike `airport`, never one named before the camera
+    // went elsewhere.
+    std::optional<session::Icao> airportAtCamera() const;
     // What `airport` gives when none is typed, and why, for `status`.
     std::string airportText() const;
     // Moves the camera to `view`, and returns what to show now.

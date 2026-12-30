@@ -228,6 +228,8 @@ namespace protocol {
         int64_t zoomOut;
     };
 
+    enum class AircraftPhase : int { GROUND, APPROACH, FLYING };
+
     struct NearbyAircraft {
         /**
          * Its ICAO type designator; absent if the sim doesn't give it.
@@ -238,6 +240,11 @@ namespace protocol {
          * Its true heading; absent if not known.
          */
         std::optional<double> headingDeg;
+        /**
+         * approach: coming down below 4,000 ft above the ground, or levelled off since. flying: any
+         * other in the air. Absent or null if its height isn't known.
+         */
+        std::optional<AircraftPhase> phase;
         /**
          * From the camera.
          */
@@ -799,6 +806,11 @@ namespace protocol {
          * Its true heading, or null if not known.
          */
         std::optional<double> headingDeg;
+        /**
+         * approach: coming down below 4,000 ft above the ground, or levelled off since. flying: any
+         * other in the air. Absent or null if its height isn't known.
+         */
+        std::optional<AircraftPhase> phase;
     };
 
     enum class DeckStatusType : int { DECK_STATUS };
@@ -814,7 +826,8 @@ namespace protocol {
      */
     struct DeckStatus {
         /**
-         * The airport in context, for saving a view.
+         * The airport the camera is at, or null if that isn't known: the keys offer its views, and
+         * save there.
          */
         std::optional<std::string> airport;
         /**
@@ -854,7 +867,7 @@ namespace protocol {
         DeckStatusType type;
         int64_t v;
         /**
-         * The saved views, those of the airport in context first.
+         * The saved views, of every airport.
          */
         std::vector<DeckView> views;
         /**
@@ -965,6 +978,9 @@ namespace protocol {
 
     void from_json(const json & j, CameraHold & x);
     void to_json(json & j, const CameraHold & x);
+
+    void from_json(const json & j, AircraftPhase & x);
+    void to_json(json & j, const AircraftPhase & x);
 
     void from_json(const json & j, TargetState & x);
     void to_json(json & j, const TargetState & x);
@@ -1118,6 +1134,7 @@ namespace protocol {
         x.aircraftType = get_stack_optional<std::string>(j, "aircraftType");
         x.callsign = j.at("callsign").get<std::string>();
         x.headingDeg = get_stack_optional<double>(j, "headingDeg");
+        x.phase = get_stack_optional<AircraftPhase>(j, "phase");
         x.rangeM = j.at("rangeM").get<double>();
     }
 
@@ -1126,6 +1143,7 @@ namespace protocol {
         j["aircraftType"] = x.aircraftType;
         j["callsign"] = x.callsign;
         j["headingDeg"] = x.headingDeg;
+        j["phase"] = x.phase;
         j["rangeM"] = x.rangeM;
     }
 
@@ -1617,6 +1635,8 @@ namespace protocol {
         x.distanceNm = j.at("distanceNm").get<double>();
         j.at("headingDeg");
         x.headingDeg = get_stack_optional<double>(j, "headingDeg");
+        j.at("phase");
+        x.phase = get_stack_optional<AircraftPhase>(j, "phase");
     }
 
     inline void to_json(json & j, const DeckAircraft & x) {
@@ -1625,6 +1645,7 @@ namespace protocol {
         j["callsign"] = x.callsign;
         j["distanceNm"] = x.distanceNm;
         j["headingDeg"] = x.headingDeg;
+        j["phase"] = x.phase;
     }
 
     inline void from_json(const json & j, DeckView& x) {
@@ -1730,6 +1751,22 @@ namespace protocol {
             case CameraHold::HELD: j = "held"; break;
             case CameraHold::LOST: j = "lost"; break;
             default: throw std::runtime_error("Unexpected value in enumeration \"CameraHold\": " + std::to_string(static_cast<int>(x)));
+        }
+    }
+
+    inline void from_json(const json & j, AircraftPhase & x) {
+        if (j == "ground") x = AircraftPhase::GROUND;
+        else if (j == "approach") x = AircraftPhase::APPROACH;
+        else if (j == "flying") x = AircraftPhase::FLYING;
+        else { throw std::runtime_error("Cannot deserialize to enumeration \"AircraftPhase\""); }
+    }
+
+    inline void to_json(json & j, const AircraftPhase & x) {
+        switch (x) {
+            case AircraftPhase::GROUND: j = "ground"; break;
+            case AircraftPhase::APPROACH: j = "approach"; break;
+            case AircraftPhase::FLYING: j = "flying"; break;
+            default: throw std::runtime_error("Unexpected value in enumeration \"AircraftPhase\": " + std::to_string(static_cast<int>(x)));
         }
     }
 

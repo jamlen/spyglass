@@ -84,12 +84,76 @@ test('on the XL the last view and aircraft keys open the rest', () => {
   assert.deepEqual(faces.get('7,3')!.act, { page: 'nearby' });
 });
 
+const TWO_AIRPORTS = () => {
+  const s = status({ airport: 'EGCC', at: null });
+  s.views = [
+    ...s.views.slice(0, 3),
+    ...['tower', 'pier-1'].map((name) => ({ icao: 'EGCC', name, headingDeg: 0 })),
+    { icao: 'EGSS', name: 'tower', headingDeg: 0 },
+  ];
+  return s;
+};
+
+test('the main page has only the views of the airport the camera is at', () => {
+  const faces = new Deck().draw(XL, TWO_AIRPORTS());
+  const acts = ['4,0', '5,0', '6,0', '7,0', '4,1', '5,1', '6,1', '7,1'].map((id) => faces.get(id)!.act);
+  assert.deepEqual(acts, [{ command: 'acquire EGCC tower' }, { command: 'acquire EGCC pier-1' }, null, null, null, null, null, { page: 'views' }]);
+});
+
+test('away from every airport the main page offers no view, only All views', () => {
+  const faces = new Deck().draw(XL, { ...TWO_AIRPORTS(), airport: null });
+  assert.equal(faces.get('4,0')!.act, null);
+  assert.deepEqual(faces.get('7,1')!.act, { page: 'views' });
+});
+
+test('All views has a folder for each airport, the one the camera is at first', () => {
+  const deck = new Deck();
+  const s = TWO_AIRPORTS();
+  const act = (id: string) => deck.draw(XL, s).get(id)!.act;
+  deck.draw(XL, s);
+  deck.press('7,1', false, 32);
+  assert.deepEqual([act('2,0'), act('3,0'), act('4,0'), act('5,0')], [
+    { page: 'views', airport: 'EGCC' },
+    { page: 'views', airport: 'EGLL' },
+    { page: 'views', airport: 'EGSS' },
+    null,
+  ]);
+  deck.press('4,0', false, 32);
+  assert.deepEqual(act('2,0'), { command: 'acquire EGSS tower' });
+  assert.equal(act('3,0'), null);
+  assert.equal(act('1,0'), null); // Save view is for the airport the camera is at.
+  deck.press('0,0', false, 32);
+  assert.deepEqual(act('2,0'), { page: 'views', airport: 'EGCC' });
+  deck.press('0,0', false, 32);
+  assert.deepEqual(act('0,0'), { command: 'release' });
+});
+
+test("the Views key opens this airport's folder, and Next view stays there", () => {
+  const deck = new Deck();
+  const s = TWO_AIRPORTS();
+  deck.draw(FIFTEEN, s);
+  deck.press('4,0', false, 15);
+  assert.deepEqual(deck.draw(FIFTEEN, s).get('2,0')!.act, { command: 'acquire EGCC tower' });
+  assert.deepEqual(deck.once('next-view', { ...s, at: { icao: 'EGCC', name: 'pier-1' } }), { ask: { command: 'acquire EGCC tower' } });
+  assert.deepEqual(deck.once('next-view', { ...s, airport: null }), { refused: true });
+});
+
 test('an aircraft keeps its key as others come nearer', () => {
   const deck = new Deck();
   deck.draw(XL, status());
   const s = status();
   s.nearby.unshift(s.nearby.splice(5, 1)[0]!);
   assert.deepEqual(deck.draw(XL, s).get('4,2')!.act, { command: 'track BAW31A' });
+});
+
+test("an aircraft's key and Following say if it is on the ground or on approach", () => {
+  const art = (phase: 'ground' | 'approach' | 'flying' | null) => {
+    const s = status();
+    s.nearby[0]!.phase = phase;
+    const faces = new Deck().draw(XL, s);
+    return [faces.get('4,2')!.art, faces.get('1,0')!.art];
+  };
+  for (const key of [0, 1]) assert.equal(new Set((['ground', 'approach', 'flying', null] as const).map((p) => art(p)[key])).size, 4);
 });
 
 test('a pedal has too few keys for a page', () => {
@@ -119,10 +183,11 @@ test('a dial picks an aircraft, and a push follows it', () => {
 test('aircraft are asked for only while something shows them', () => {
   const deck = new Deck();
   assert.ok(deck.showsNearby(XL, []));
-  assert.ok(!deck.showsNearby(FIFTEEN, []));
-  deck.draw(FIFTEEN, status());
-  deck.press('0,1', false, 15);
-  assert.ok(deck.showsNearby(FIFTEEN, []));
+  const others = FIFTEEN.filter((k) => k.key !== 'following');
+  assert.ok(!deck.showsNearby(others, []));
+  deck.draw(others, status());
+  deck.press('0,1', false, 14);
+  assert.ok(deck.showsNearby(others, []));
 });
 
 test('a multi-action runs a command but opens no page', () => {

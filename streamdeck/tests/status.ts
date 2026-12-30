@@ -25,7 +25,7 @@ export function status(change: Partial<DeckStatus> = {}): DeckStatus {
     airport: 'EGLL',
     at: { icao: 'EGLL', name: 'tower' },
     views: views.map((name, i) => ({ icao: 'EGLL', name, headingDeg: i * 40 })),
-    nearby: aircraft.map((callsign, i) => ({ callsign, aircraftType: 'A20N', distanceNm: 0.4 + i / 2, headingDeg: i * 40 })),
+    nearby: aircraft.map((callsign, i) => ({ callsign, aircraftType: 'A20N', distanceNm: 0.4 + i / 2, headingDeg: i * 40, phase: (['ground', 'approach', 'flying'] as const)[i % 3] })),
     ...change,
   } as DeckStatus;
 }

@@ -49,7 +49,8 @@ export interface DeckPress {
  */
 export interface DeckStatus {
     /**
-     * The airport in context, for saving a view.
+     * The airport the camera is at, or null if that isn't known: the keys offer its views, and
+     * save there.
      */
     airport: null | string;
     /**
@@ -89,7 +90,7 @@ export interface DeckStatus {
     type: "deckStatus";
     v:    number;
     /**
-     * The saved views, those of the airport in context first.
+     * The saved views, of every airport.
      */
     views: DeckView[];
     /**
@@ -146,7 +147,14 @@ export interface DeckAircraft {
      * Its true heading, or null if not known.
      */
     headingDeg: number | null;
+    /**
+     * approach: coming down below 4,000 ft above the ground, or levelled off since. flying: any
+     * other in the air. Absent or null if its height isn't known.
+     */
+    phase: AircraftPhase | null;
 }
+
+export type AircraftPhase = "ground" | "approach" | "flying";
 
 export interface DeckView {
     headingDeg: number;
@@ -405,6 +413,7 @@ const typeMap: any = {
         { json: "callsign", js: "callsign", typ: s("", 1, 16) },
         { json: "distanceNm", js: "distanceNm", typ: n(3.14, 0, undefined) },
         { json: "headingDeg", js: "headingDeg", typ: u(n(3.14, 0, 360), null) },
+        { json: "phase", js: "phase", typ: u(r("AircraftPhase"), null) },
     ], false),
     "DeckView": o([
         { json: "headingDeg", js: "headingDeg", typ: n(3.14, 0, undefined) },
@@ -438,6 +447,11 @@ const typeMap: any = {
     "DeckLabelStyle": [
         "card",
         "radar",
+    ],
+    "AircraftPhase": [
+        "ground",
+        "approach",
+        "flying",
     ],
     "DeckStatusType": [
         "deckStatus",

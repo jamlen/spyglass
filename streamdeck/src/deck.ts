@@ -6,7 +6,7 @@ import * as art from './art';
 import type { Ask } from './connection';
 import { keep } from './slots';
 
-const { AMBER, GREEN, MIST, WHITE } = art;
+const { AMBER, GREEN, MIST, SKY, WHITE } = art;
 
 /** One of Spyglass's keys on the deck. `id` names it to Stream Deck. */
 export interface Key {
@@ -29,7 +29,8 @@ export interface Face {
   repeats?: boolean;
 }
 
-type Act = Ask | { page: Page } | { more: true } | null;
+/** `airport` is whose views the page shows; without it, a folder for each airport. */
+type Act = Ask | { page: Page; airport?: string } | { more: true } | null;
 
 /** What came of a press. */
 export interface Outcome {
@@ -74,6 +75,16 @@ function lines(name: string): string[] {
   return words.length < 2 ? words : [words.slice(0, half).join(' '), words.slice(half).join(' ')];
 }
 
+/** The views at the airport the camera is at. Keys never offer another's unasked: it would take the user away. */
+const viewsHere = (s: DeckStatus): DeckView[] => s.views.filter((v) => v.icao === s.airport);
+
+/** The airports with views: the camera's first, then by name. */
+function airports(s: DeckStatus): string[] {
+  const others = new Set(s.views.map((v) => v.icao));
+  const here = s.airport !== null && s.airport !== undefined && others.delete(s.airport) ? [s.airport] : [];
+  return [...here, ...[...others].sort()];
+}
+
 /** The name `Save view` gives: the first `view-<n>` the airport hasn't got. */
 export function freeName(views: readonly DeckView[], icao: string): string {
   const taken = new Set(views.filter((v) => v.icao === icao).map((v) => v.name));
@@ -84,6 +95,7 @@ export function freeName(views: readonly DeckView[], icao: string): string {
 
 export class Deck {
   private page: Page = 'main';
+  private airport: string | undefined;
   private part = 0;
   // The callsigns on the main page's aircraft keys, and on the page of them, in the keys' order.
   private near: (string | null)[] = [];
@@ -95,13 +107,14 @@ export class Deck {
   /** Back to the user's own keys. */
   home(): void {
     this.page = 'main';
+    this.airport = undefined;
     this.part = 0;
     this.listed = [];
   }
 
   /** Whether the keys or dials show aircraft near the camera. */
   showsNearby(keys: readonly Key[], dials: readonly DialId[]): boolean {
-    return this.page === 'nearby' || dials.includes('dial-aircraft') || keys.some((k) => k.key === 'aircraft' || k.key === 'next-aircraft');
+    return this.page === 'nearby' || dials.includes('dial-aircraft') || keys.some((k) => ['aircraft', 'next-aircraft', 'following'].includes(k.key));
   }
 
   /** Each key's face now, by its `id`. A press does what the face last drawn says, even if things have changed. */
@@ -128,6 +141,7 @@ export class Deck {
       if (keys < LEAST_KEYS) return { refused: true };
       this.home();
       this.page = act.page;
+      this.airport = act.airport;
       return {};
     }
     if ('more' in act) {
@@ -155,12 +169,14 @@ export class Deck {
     });
   }
 
-  // The saved views on `room` keys; if there are more, the last key opens the page of them.
+  // This airport's views on `room` keys; if there are more, here or elsewhere, the last key opens the page of them.
   private viewFaces(status: DeckStatus | null, room: number): Face[] {
-    const views = status?.views ?? [];
-    const shown = views.length > room ? room - 1 : room;
+    const views = status ? viewsHere(status) : [];
+    const all = status?.views.length ?? 0;
+    const more = views.length > room || all > views.length;
+    const shown = more ? room - 1 : room;
     const faces = Array.from({ length: room }, (_, i) => (i < shown && views[i] ? viewFace(views[i], status!) : empty()));
-    if (views.length > room && room > 0) faces[room - 1] = countFace('All views', `${views.length} saved`, 'views');
+    if (more && room > 0) faces[room - 1] = countFace('All views', `${all} saved`, 'views');
     return faces;
   }
 
@@ -175,12 +191,18 @@ export class Deck {
   }
 
   private pageFaces(room: number, status: DeckStatus): Face[] {
-    const back: Face = { art: art.line('M62 24L36 46L62 68') + art.text('Back', 90), dim: false, act: { page: 'main' } };
+    const names = airports(status);
+    // With one airport there is nothing to choose between.
+    const shown = this.airport !== undefined && names.includes(this.airport) ? this.airport : names.length === 1 ? names[0] : undefined;
+    const up: Page = this.page === 'views' && shown !== undefined && names.length > 1 ? 'views' : 'main';
+    const back: Face = { art: art.line('M62 24L36 46L62 68') + art.text('Back', 90), dim: false, act: { page: up } };
     let second: Face;
     let items: Face[];
     if (this.page === 'views') {
-      second = this.keyFace('save', status);
-      items = status.views.map((v) => viewFace(v, status));
+      const views = status.views.filter((v) => v.icao === shown);
+      // Saving is always at the airport the camera is at, so it isn't offered among another's views.
+      second = shown === undefined || shown === status.airport ? this.keyFace('save', status) : noteFace('Views at', shown);
+      items = shown === undefined ? names.map((icao) => folderFace(icao, status)) : views.map((v) => viewFace(v, status));
       if (items.length === 0) items = [noteFace('No views', 'saved yet')];
     } else {
       second = this.keyFace('stop', status);
@@ -222,9 +244,8 @@ export class Deck {
         const about = [f.aircraftType, f.distanceNm === null ? null : `${f.distanceNm.toFixed(1)} NM`].filter(Boolean).join('  ');
         return {
           ...always(
-            art.aircraft(50, 26, 0.17, 45, f.found ? AMBER : MIST) +
-              art.text(f.callsign, 62, { size: 21 }) +
-              art.text(f.found ? about : held ? 'not found' : 'waiting', 84, { size: 13, colour: MIST, weight: 'plain' }),
+            art.aircraft(50, 21, 0.14, 45, f.found ? AMBER : MIST) +
+              tag(f.callsign, s.nearby.find((a) => a.callsign === f.callsign)?.phase, f.found ? about : held ? 'not found' : 'waiting'),
             { page: 'nearby' },
           ),
           held: { command: 'none' },
@@ -274,7 +295,7 @@ export class Deck {
         return always(art.setting('New aircraft', on ? 'Swing' : 'Jump', false), { command: `cinematic ${on ? 'off' : 'on'}` });
       }
       case 'views':
-        return always(art.line('M50 66C50 66 28 46 28 32A22 22 0 0 1 72 32C72 46 50 66 50 66Z') + art.text('Views', 90), { page: 'views' });
+        return always(art.line('M50 66C50 66 28 46 28 32A22 22 0 0 1 72 32C72 46 50 66 50 66Z') + art.text('Views', 90), { page: 'views', airport: s?.airport ?? undefined });
       case 'nearby':
         return always(
           art.aircraft(32, 30, 0.13, 20) + art.aircraft(66, 28, 0.13, 80) + art.aircraft(50, 54, 0.13, -30) + art.text('Nearby', 90),
@@ -297,7 +318,7 @@ export class Deck {
       }
       // Alone, as in a multi-action or an icon: the first of them.
       case 'view':
-        return s?.views[0] ? viewFace(s.views[0], s) : { art: art.viewMark(45, WHITE) + art.text('Saved', 62) + art.text('view', 82), dim: true, act: null };
+        return s && viewsHere(s)[0] ? viewFace(viewsHere(s)[0]!, s) : { art: art.viewMark(45, WHITE) + art.text('Saved', 62) + art.text('view', 82), dim: true, act: null };
       case 'aircraft':
         return s?.nearby[0]
           ? aircraftFace(s.nearby, s.nearby[0].callsign, s)
@@ -305,10 +326,11 @@ export class Deck {
     }
   }
 
-  // The view `by` places from `from`, or the first if that isn't one.
+  // This airport's view `by` places from `from`, or the first if that isn't one.
   private viewBy(s: DeckStatus, by: number, from: { icao: string; name: string } | null): DeckView | null {
-    const at = s.views.findIndex((v) => sameView(v, from));
-    return s.views[at < 0 ? 0 : step(at, by, s.views.length)] ?? null;
+    const views = viewsHere(s);
+    const at = views.findIndex((v) => sameView(v, from));
+    return views[at < 0 ? 0 : step(at, by, views.length)] ?? null;
   }
 
   private aircraftBy(s: DeckStatus, by: number, from: string | null): string | null {
@@ -333,7 +355,7 @@ export class Deck {
         return art.dialSvg(dial === 'dial-look' ? 'Look' : 'Tilt', s?.moved ? 'Moved' : 'Centred', s?.moved ? AMBER : WHITE, !held);
       case 'dial-view': {
         const pick = this.pickedView ?? s?.at ?? null;
-        return art.dialSvg('View', pick ? spoken(pick.name) : '-', pick && sameView(pick, s?.at ?? null) ? GREEN : WHITE, !s || s.views.length === 0);
+        return art.dialSvg('View', pick ? spoken(pick.name) : '-', pick && sameView(pick, s?.at ?? null) ? GREEN : WHITE, !s || viewsHere(s).length === 0);
       }
       case 'dial-labels': {
         const now = s?.label ?? 'off';
@@ -393,6 +415,14 @@ export class Deck {
   }
 }
 
+const PHASES = { ground: ['On ground', MIST], approach: ['Approach', SKY], flying: ['Flying', WHITE] } as const;
+
+/** What an aircraft's key says of it: its callsign, where it is in its flight if that is known, and `about`. */
+function tag(callsign: string, phase: DeckAircraft['phase'] | undefined, about: string): string {
+  const [words, colour] = phase ? PHASES[phase] : ['', MIST];
+  return art.text(callsign, 57, { size: 20 }) + art.text(words, 74, { size: 15, colour }) + art.text(about, 91, { size: 13, colour: MIST, weight: 'plain' });
+}
+
 const empty = (): Face => ({ art: '', dim: false, act: null });
 
 const noteFace = (first: string, second: string): Face => ({
@@ -406,6 +436,20 @@ const countFace = (name: string, count: string, page: Page): Face => ({
   dim: false,
   act: { page },
 });
+
+/** An airport's folder of views; the camera's is green. */
+function folderFace(icao: string, s: DeckStatus): Face {
+  const count = s.views.filter((v) => v.icao === icao).length;
+  const colour = icao === s.airport ? GREEN : WHITE;
+  return {
+    art:
+      art.line('M28 18H44L50 25H72V46H28Z', colour) +
+      art.text(icao, 72, { size: 20, colour }) +
+      art.text(count === 1 ? '1 view' : `${count} views`, 90, { size: 13, colour: MIST, weight: 'plain' }),
+    dim: false,
+    act: { page: 'views', airport: icao },
+  };
+}
 
 function viewFace(v: DeckView, s: DeckStatus): Face {
   const colour = sameView(v, s.at) ? GREEN : WHITE;
@@ -423,10 +467,9 @@ function aircraftFace(all: readonly DeckAircraft[], callsign: string | null, s: 
   const colour = followed ? AMBER : WHITE;
   return {
     art:
-      (followed ? art.ring(26, 20, AMBER) : '') +
-      art.aircraft(50, 26, 0.13, a.headingDeg ?? 45, colour) +
-      art.text(a.callsign, 66, { size: 20 }) +
-      art.text([a.aircraftType, `${a.distanceNm.toFixed(1)} NM`].filter(Boolean).join('  '), 86, { size: 13, colour: MIST, weight: 'plain' }),
+      (followed ? art.ring(21, 17, AMBER) : '') +
+      art.aircraft(50, 21, 0.11, a.headingDeg ?? 45, colour) +
+      tag(a.callsign, a.phase, [a.aircraftType, `${a.distanceNm.toFixed(1)} NM`].filter(Boolean).join('  ')),
     dim: false,
     act: { command: `track ${a.callsign}` },
   };

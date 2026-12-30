@@ -134,18 +134,51 @@ TEST_CASE("the aircraft near the camera are passed on in the sim's order") {
     Controller c = holding();
     c.received(beats(), kT0);
     c.tick(kT0);
-    c.received(
-        withNearby(
-            c,
-            {{.aircraftType = "A20N", .callsign = "EZY82KP", .headingDeg = 358, .rangeM = 1852},
-             {.aircraftType = std::nullopt, .callsign = "GABCD", .headingDeg = std::nullopt, .rangeM = 900}}),
-        kT0);
+    c.received(withNearby(c, {{.aircraftType = "A20N",
+                               .callsign = "EZY82KP",
+                               .headingDeg = 358,
+                               .phase = protocol::AircraftPhase::APPROACH,
+                               .rangeM = 1852},
+                              {.aircraftType = std::nullopt,
+                               .callsign = "GABCD",
+                               .headingDeg = std::nullopt,
+                               .phase = std::nullopt,
+                               .rangeM = 900}}),
+               kT0);
     const auto s = statusNow(c);
     REQUIRE(s.nearby.size() == 2);
     CHECK(s.nearby[0].callsign == "EZY82KP");
     CHECK(s.nearby[0].distanceNm == doctest::Approx(1));
     CHECK(s.nearby[0].headingDeg == 0);
     CHECK_FALSE(s.nearby[1].headingDeg);
+    CHECK(s.nearby[0].phase == protocol::AircraftPhase::APPROACH);
+    CHECK_FALSE(s.nearby[1].phase);
+}
+
+TEST_CASE("the Stream Deck is given no airport while the camera is far from every saved view") {
+    Controller c = holding();
+    c.load({{{std::nullopt, "EGCC", {{"tower", {124.9, 240, 53.361379, -2.271891, -3, 4}}}}},
+            std::nullopt,
+            std::nullopt});
+    c.received(types("acquire EGCC tower"), kT0);
+    CHECK(statusNow(c).airport == "EGCC");
+    // Taken again from the sim's own view, at EGKK: EGCC is still the last one named.
+    c.received(types("release"), kT0);
+    c.received(types("acquire"), kT0);
+    CHECK_FALSE(c.deckStatus(kT0 + 2s)->airport);
+}
+
+TEST_CASE("the Stream Deck's airport is the one with views near the camera, whichever was named last") {
+    Controller c = holding();
+    c.load({{{std::nullopt, "EGCC", {{"tower", {124.9, 240, 53.361379, -2.271891, -3, 4}}}},
+             {std::nullopt, "EGKK", {{"park", {80, 90, 51.16, -0.17, 0, 1.5}}}}},
+            std::nullopt,
+            std::nullopt});
+    c.received(types("position list EGCC"), kT0);
+    c.received(types("acquire EGCC tower"), kT0);
+    c.received(types("release"), kT0);
+    c.received(types("acquire"), kT0);
+    CHECK(statusNow(c).airport == "EGKK");
 }
 
 TEST_CASE("a Stream Deck that goes quiet is told nothing more, and its aircraft stays") {

@@ -109,6 +109,9 @@ class SavedViews {
     /// `icao`'s views, or nothing if it has none.
     const AirportViews* at(const Icao& icao) const;
 
+    /// Whether `icao` has a saved view within `kNearbyM` of `camera` over the ground.
+    bool isNear(const Icao& icao, rig::GeoPoint camera) const;
+
     /// The only airport with a saved view within `kNearbyM` of `camera` over the ground; nothing if no
     /// airport has one, or several do.
     std::optional<Icao> nearby(rig::GeoPoint camera) const;
