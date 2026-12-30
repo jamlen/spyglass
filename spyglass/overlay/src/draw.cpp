@@ -1,4 +1,4 @@
-#include "draw.h"
+#include "spyglass/overlay/draw.h"
 
 #include <string>
 
@@ -323,6 +323,44 @@ Picture draw(const label::RadarTag& tag, const label::RadarPlacement& place, lab
     if (tag.trend != label::Trend::Level && !tag.altitude.empty())
         arrow(g, left + 64, top + 1.5f * lay::line, tag.trend == label::Trend::Climbing, look.ink);
     return out;
+}
+
+bool Artist::start() {
+    if (gdiplus_) return true;
+    const GdiplusStartupInput input;
+    if (GdiplusStartup(&gdiplus_, &input, nullptr) != Ok) gdiplus_ = 0;
+    return gdiplus_ != 0;
+}
+
+void Artist::stop() {
+    logo_.reset();  // before GDI+ stops
+    logoOf_.clear();
+    if (gdiplus_) GdiplusShutdown(gdiplus_);
+    gdiplus_ = 0;
+}
+
+Bitmap* Artist::logoFor(const std::string& code) {
+    if (code == logoOf_) return logo_.get();
+    logoOf_ = code;
+    logo_.reset();
+    if (code.empty()) return nullptr;
+    logo_ = loadPicture((logos_ / (code + ".png")).wstring());
+    log_(std::string("[OVL-LOGO] ") + (logo_ ? "found a" : "no") + " logo for " + code);
+    return logo_.get();
+}
+
+Picture Artist::draw(const label::Shown& shown) {
+    const label::Look& look = shown.look;
+    const label::Pixels at = shown.at;
+    const label::Placement place{.at = at, .below = look.below, .pointerX = look.pointerX};
+    if (const auto* card = std::get_if<label::Card>(&look.what))
+        return overlay::draw(*card, place, look.size, logoFor(card->airlineCode), look.night);
+    if (const auto* tag = std::get_if<label::Tag>(&look.what))
+        return overlay::draw(*tag, place, look.size, look.night);
+    const auto along = [&](label::Pixels p) { return label::Pixels{at.x + p.x, at.y + p.y}; };
+    return overlay::draw(std::get<label::RadarTag>(look.what),
+                         label::RadarPlacement{.at = at, .from = along(look.from), .to = along(look.to)},
+                         look.size, look.night);
 }
 
 }  // namespace spyglass::overlay

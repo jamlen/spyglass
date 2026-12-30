@@ -277,6 +277,15 @@ TEST_CASE(".spyglass quit asks the app nothing") {
     CHECK_FALSE(core.outgoing(kT0).value().request.has_value());
 }
 
+TEST_CASE("sharing views from EuroScope says where it works, and asks the app nothing") {
+    for (const char* typed : {".spyglass position export EGLL", ".spyglass position import C:\\v.zip"}) {
+        CAPTURE(typed);
+        PluginCore core(kLoadMs);
+        CHECK(core.command(typed, kT0) == Lines{euroscope::kShareInConsole});
+        CHECK_FALSE(core.outgoing(kT0).value().request.has_value());
+    }
+}
+
 TEST_CASE("a track without a callsign shows the console's usage") {
     PluginCore core(kLoadMs);
     CHECK(core.command(".spyglass track", kT0).value().front() == "Spyglass: usage: track <callsign>");

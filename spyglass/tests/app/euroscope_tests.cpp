@@ -3,6 +3,7 @@
 
 #include "../support/app_fixtures.h"
 #include "spyglass/app/controller.h"
+#include "spyglass/link/link.h"
 
 using namespace spyglass;
 using namespace spyglass::testing;
@@ -902,6 +903,70 @@ TEST_CASE("the X-Plane plugin is asked for the aircraft the labels are for") {
     CHECK(asked(console::LabelMode::All) == protocol::Others::ALL);
     CHECK(asked(console::LabelMode::On) == std::nullopt);
 }
+
+namespace {
+
+// Follows EZY41PR in X-Plane with BAW613 near it, with a plugin that draws the labels, or doesn't.
+Controller labelledInXplane(std::optional<bool> drawsLabels = true) {
+    Controller c = following();
+    c.command(console::Label{console::LabelMode::All}, kT0);
+    const auto intent = c.outgoing(kT0).value();
+    auto state = report(protocol::CameraHold::HELD, intent.acquireId, intent.seq,
+                        target("EZY41PR", protocol::TargetState::TRACKING, 1000));
+    state.others = protocol::OthersReport{
+        .aircraft = {{.altM = 884, .callsign = "BAW613", .rangeM = 1000, .rightShare = 0, .upShare = 0}},
+        .zoom = 1};
+    state.drawsLabels = drawsLabels;
+    c.received(state, kT0);
+    return c;
+}
+
+}  // namespace
+
+TEST_CASE("an X-Plane plugin that draws the labels is sent their look and flights") {
+    Controller c = labelledInXplane();
+    CHECK(c.xplaneDrawsLabels());
+    const auto labels = c.xplaneLabels(planOf, true, kT0).value();
+    CHECK(labels.style == protocol::XplaneLabelStyle::CARD);
+    CHECK(labels.night);
+    REQUIRE(labels.flights.size() == 2);
+    CHECK(labels.flights[0].callsign == "BAW613");
+    CHECK(labels.flights[0].origin == "EGLL");
+    CHECK(labels.flights[0].aircraftType == "A320");
+    CHECK(labels.flights[0].wake == "M");
+    CHECK(labels.flights[1].callsign == "EZY41PR");
+}
+TEST_CASE("the labels are sent again when they change, and once a second") {
+    Controller c = labelledInXplane();
+    c.xplaneLabels(planOf, false, kT0);
+    CHECK_FALSE(c.xplaneLabels(planOf, false, kT0 + 999ms).has_value());
+    CHECK(c.xplaneLabels(planOf, false, kT0 + 1s).has_value());
+    CHECK(c.xplaneLabels(planOf, true, kT0 + 1001ms).has_value());
+    c.command(console::SetLabelStyle{console::LabelStyle::Radar}, kT0);
+    CHECK(c.xplaneLabels(planOf, true, kT0 + 1002ms).value().style == protocol::XplaneLabelStyle::RADAR);
+}
+TEST_CASE("the X-Plane plugin is told when the labels are off") {
+    Controller c = labelledInXplane();
+    c.xplaneLabels(planOf, false, kT0);
+    c.command(console::Label{console::LabelMode::Off}, kT0);
+    const auto labels = c.xplaneLabels(planOf, false, kT0).value();
+    CHECK_FALSE(labels.style.has_value());
+    CHECK(labels.flights.empty());
+}
+TEST_CASE("a plugin that doesn't draw the labels isn't sent them") {
+    for (const auto draws : {std::optional<bool>{}, std::optional(false)}) {
+        Controller c = labelledInXplane(draws);
+        CHECK_FALSE(c.xplaneDrawsLabels());
+        CHECK_FALSE(c.xplaneLabels(planOf, false, kT0).has_value());
+    }
+}
+TEST_CASE("a flight plan's words too long for X-Plane's label are left out") {
+    const vatsim::Plan odd{.origin = "NOWHERE-LAND", .destination = "OMDB", .aircraftType = "H/B744/L"};
+    Controller c = labelledInXplane();
+    const auto labels = c.xplaneLabels([&](const std::string&) { return &odd; }, false, kT0).value();
+    CHECK(labels.flights[0].origin.empty());
+    CHECK(std::holds_alternative<link::ToXplane>(link::parseToXplane(link::encode(labels))));
+}
 TEST_CASE("label on tags no other aircraft") {
     CHECK(labelledAll(console::LabelMode::On).tags(planOf).empty());
 }
@@ -1018,15 +1083,25 @@ TEST_CASE("the box says whether the aircraft climbs") {
     c.received(report(protocol::CameraHold::HELD, 1, 3, t), kT0 + 5s);
     CHECK(boxesOf(c).at(0).trend == label::Trend::Descending);
 }
-TEST_CASE("the style is given by name to keep, and restored without turning the labels on") {
+TEST_CASE("the label settings are given by name to keep, and restored") {
     Controller c(session::Range::standard());
-    CHECK(c.labelStyle() == "card");
-    c.restoreLabelStyle("radar");
+    CHECK(c.labelSettings() == "card off auto");
+    c.restoreLabels("radar all night");
     CHECK(c.labelsRadar());
-    CHECK(c.labelStyle() == "radar");
+    CHECK(c.labelSettings() == "radar all night");
+    c.restoreLabels("nonsense");
+    CHECK(c.labelSettings() == "radar all night");
+}
+TEST_CASE("the style alone, as Spyglass 0.2.1 kept it, leaves the labels off") {
+    Controller c(session::Range::standard());
+    c.restoreLabels("radar");
+    CHECK(c.labelSettings() == "radar off auto");
     CHECK(c.command(console::Status{}, kT0).at(5) == "labels: off; in the radar style");
-    c.restoreLabelStyle("nonsense");
-    CHECK(c.labelsRadar());
+}
+TEST_CASE("labels kept on stay off where Spyglass can't draw them") {
+    Controller c(session::Range::standard(), 0, sim::Sim::XPlane);
+    c.restoreLabels("radar all night");
+    CHECK(c.labelSettings() == "radar off night");
 }
 TEST_CASE("labels radar from EuroScope sets the style") {
     Controller c = following();

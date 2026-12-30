@@ -10,6 +10,7 @@
 // clang-format off
 #include <windows.h>
 #include <mmsystem.h>
+#include <shlobj.h>
 // clang-format on
 #endif
 
@@ -23,11 +24,13 @@
 #include <mutex>
 #include <string>
 #include <thread>
+#include <utility>
 #include <vector>
 
 #include "browser_server.h"
 #include "spyglass/app/arguments.h"
 #include "spyglass/app/controller.h"
+#include "spyglass/app/share_views.h"
 #include "spyglass/console/parse.h"
 #include "spyglass/link/link.h"
 #include "spyglass/msfs/simconnect_link.h"
@@ -37,6 +40,7 @@
 #include "spyglass/udp/loopback.h"
 #include "spyglass/vatsim/download.h"
 #include "spyglass/vatsim/plans.h"
+#include "stop_request.h"
 
 using namespace spyglass;
 
@@ -90,6 +94,69 @@ std::filesystem::path dataDir() {
     const auto data = folderIn("XDG_DATA_HOME");
     return (data.is_absolute() ? data : folderIn("HOME") / ".local/share") / "spyglass";
 #endif
+}
+
+// Where `position export` puts its zip files: the user's Downloads folder, else their home.
+std::filesystem::path downloadsDir() {
+#ifdef _WIN32
+    PWSTR found = nullptr;
+    const HRESULT result = SHGetKnownFolderPath(FOLDERID_Downloads, 0, nullptr, &found);
+    const std::filesystem::path downloads = SUCCEEDED(result) ? found : L"";
+    CoTaskMemFree(found);
+    return downloads.empty() ? folderIn("USERPROFILE") : downloads;
+#else
+    const auto home = folderIn("HOME");
+    std::error_code ec;
+    return std::filesystem::is_directory(home / "Downloads", ec) ? home / "Downloads" : home;
+#endif
+}
+
+// Has Windows' console show our text as the UTF-8 it is, and puts its code page back after: the console may
+// be a shell's that outlives Spyglass. Mac and Linux terminals need nothing.
+class Utf8Output {
+  public:
+#ifdef _WIN32
+    Utf8Output() : before_(GetConsoleOutputCP()) { SetConsoleOutputCP(CP_UTF8); }
+    ~Utf8Output() {
+        if (before_) SetConsoleOutputCP(before_);
+    }
+
+  private:
+    UINT before_;
+
+  public:
+#else
+    Utf8Output() {}
+#endif
+    Utf8Output(const Utf8Output&) = delete;
+    Utf8Output& operator=(const Utf8Output&) = delete;
+};
+
+// The next line typed, in UTF-8. False at the end of the input.
+bool readTyped(std::string& line) {
+#ifdef _WIN32
+    // Windows' console gives std::cin its text in an old code page, which loses letters from a dropped
+    // file's path.
+    const HANDLE input = GetStdHandle(STD_INPUT_HANDLE);
+    DWORD mode = 0;
+    if (GetConsoleMode(input, &mode)) {
+        std::wstring wide;
+        while (!wide.ends_with(L'\n')) {
+            wchar_t part[1024];
+            DWORD got = 0;
+            if (!ReadConsoleW(input, part, 1024, &got, nullptr) || got == 0) return false;
+            wide.append(part, got);
+        }
+        if (wide.starts_with(L'\x1A')) return false;  // Ctrl+Z
+        while (wide.ends_with(L'\n') || wide.ends_with(L'\r')) wide.pop_back();
+        const int length = static_cast<int>(wide.size());
+        const int size = WideCharToMultiByte(CP_UTF8, 0, wide.data(), length, nullptr, 0, nullptr, nullptr);
+        line.assign(static_cast<std::size_t>(size), '\0');
+        WideCharToMultiByte(CP_UTF8, 0, wide.data(), length, line.data(), size, nullptr, nullptr);
+        return true;
+    }
+#endif
+    return static_cast<bool>(std::getline(std::cin, line));
 }
 
 std::shared_ptr<spdlog::logger> openLog() {
@@ -187,6 +254,7 @@ class TimerResolution {
 int run() {
     auto log = openLog();
     log->info("[APP-START] Spyglass started");
+    if (!app::watchForStop()) log->error("[APP-STOP-WATCH] closing the window will end Spyglass on the spot");
     Udp xplane(0, *log);
     constexpr udp::Peer xplanePlugin{kPluginPort};
     Udp euroScope(kEuroScopePort, *log);
@@ -194,6 +262,8 @@ int run() {
     msfs::SimConnectLink msfsLink(*log);
     overlay::Overlay overlay(*log, dataDir() / "logos");
     const TimerResolution timer;
+    const Utf8Output utf8;
+    const auto downloads = downloadsDir();
     if (!timer.raised())
         log->warn("[APP-TIMER] timeBeginPeriod(1) failed: poses will be late on some frames");
     // Milliseconds since the epoch: each run's acquire ids are new to the plugin (ADR 0011).
@@ -204,10 +274,10 @@ int run() {
     const auto viewPath = dataDir() / "positions.json";
     const store::ViewFile viewFile(viewPath);
     bool saveFailureShown = false;
-    const store::SettingFile styleFile(dataDir() / "label-style.txt");
-    if (const auto style = styleFile.load()) controller.restoreLabelStyle(*style);
-    std::string savedStyle = controller.labelStyle();
-    std::optional<bool> labelInPicture;
+    const store::SettingFile labelFile(dataDir() / "label-style.txt");
+    if (const auto kept = labelFile.load()) controller.restoreLabels(*kept);
+    std::string savedLabels = controller.labelSettings();
+    std::optional<std::pair<sim::Sim, bool>> labelInPicture;
     vatsim::Lookup plans;
     vatsim::Download download;
     bool browserVersionShown = false;
@@ -217,11 +287,12 @@ int run() {
     Typed typed;
     std::thread([&typed] {
         std::string line;
-        while (std::getline(std::cin, line)) typed.push(line);
+        while (readTyped(line)) typed.push(line);
         typed.push("quit");  // stdin closed
     }).detach();
 
     std::cout << "Spyglass for MSFS and X-Plane. Type help for the commands." << std::endl;
+    std::cout << "To add views someone shared, drop their zip file here and press Enter." << std::endl;
     if (!browser.failure().empty()) show({browser.failure()}, *log);
     const auto saved = viewFile.load();
     if (const auto* views = std::get_if<protocol::SavedViews>(&saved)) show(controller.load(*views), *log);
@@ -229,7 +300,8 @@ int run() {
     const bool canSave = !std::holds_alternative<store::StoreError>(saved);
     if (!canSave) {
         log->error("[APP-VIEW-LOAD] {}", std::get<store::StoreError>(saved).detail);
-        show({"couldn't read the saved views in " + viewPath.string() +
+        const auto shownPath = viewPath.u8string();
+        show({"couldn't read the saved views in " + std::string(shownPath.begin(), shownPath.end()) +
               ": views and settings saved now last until Spyglass exits. Fix or remove the file, then "
               "restart"},
              *log);
@@ -241,8 +313,10 @@ int run() {
             const auto parsed = console::parse(*line);
             if (const auto* usage = std::get_if<console::Usage>(&parsed)) show({usage->message}, *log);
             if (const auto* command = std::get_if<console::Command>(&parsed))
-                show(controller.command(*command, now), *log);
+                show(app::carryOut(controller, *command, now, downloads), *log);
         }
+        if (app::stopRequested() && !controller.quitting())
+            show(controller.command(console::Quit{}, now), *log);
         std::vector<std::string> notices;
         msfsLink.poll(now);
         if (const auto report = msfsLink.report(now)) {
@@ -321,20 +395,27 @@ int run() {
                                       night, now);
         // Until MSFS has had time to open the panel, no other window for it.
         const bool opening = msfs && msfsLink.panelOpening(now);
-        const bool ownWindow = !(msfs && inPicture) && !opening;
+        const bool xplaneDraws = controller.xplaneDrawsLabels();
+        if (const auto labels = controller.xplaneLabels(planOf, night, now))
+            xplane.send(link::encode(*labels), xplanePlugin);
+        const bool ownWindow = !(msfs && inPicture) && !opening && !xplaneDraws;
         if (controller.labelsRadar())
             overlay.show(ownWindow ? radar : std::vector<label::RadarTag>{}, night, controller.activeSim(),
                          now);
         else
             overlay.show(ownWindow ? label : std::nullopt, ownWindow ? tags : std::vector<label::Tag>{},
                          night, controller.activeSim(), now);
-        if ((label || !tags.empty() || !radar.empty()) && msfs && !opening && labelInPicture != inPicture) {
-            labelInPicture = inPicture;
-            show(
-                {inPicture ? "labels: in MSFS's picture"
-                           : "labels: in Spyglass's own window over MSFS, which a stream of MSFS leaves out; "
-                             "open \"Spyglass label\" from MSFS's toolbar to have it in the picture"},
-                *log);
+        const std::pair where{controller.activeSim(), msfs ? inPicture : xplaneDraws};
+        if ((label || !tags.empty() || !radar.empty()) && !opening && labelInPicture != where) {
+            labelInPicture = where;
+            const std::string name = msfs ? "MSFS" : "X-Plane";
+            const std::string how = msfs ? "open \"Spyglass label\" from MSFS's toolbar"
+                                         : "install the X-Plane plugin that came with this Spyglass and "
+                                           "restart X-Plane";
+            show({where.second ? "labels: in " + name + "'s picture"
+                               : "labels: in Spyglass's own window over " + name + ", which a stream of " +
+                                     name + " leaves out; " + how + " to have them in the picture"},
+                 *log);
         }
         show(controller.labelsMissing(), *log);
         if (const auto status = controller.browserStatus(now)) browser.send(link::encode(*status));
@@ -348,9 +429,9 @@ int run() {
                 controller.viewsSaved();
             }
         }
-        if (const auto style = controller.labelStyle(); style != savedStyle) {
-            savedStyle = style;
-            if (const auto error = styleFile.save(style)) log->error("[APP-STYLE-SAVE] {}", error->detail);
+        if (const auto labels = controller.labelSettings(); labels != savedLabels) {
+            savedLabels = labels;
+            if (const auto error = labelFile.save(labels)) log->error("[APP-LABEL-SAVE] {}", error->detail);
         }
         if (controller.quitting()) break;
         std::this_thread::sleep_for(kLoopEvery);
@@ -358,6 +439,15 @@ int run() {
     msfsLink.close();
     log->info("[APP-STOP] Spyglass stopped");
     return 0;
+}
+
+/// Ends the process without the C library's own clean-up, which can wait for ever for the thread that is
+/// still reading the keyboard. `run` has already closed everything else.
+[[noreturn]] void endProcess(int code) {
+    spdlog::shutdown();  // writes out the log
+    std::cout.flush();
+    std::cerr.flush();
+    std::_Exit(code);
 }
 
 }  // namespace
@@ -378,11 +468,12 @@ int main(int argc, char** argv) {
         std::cerr << bad->message << std::endl;
         return 2;
     }
+    int code = 1;
     try {
-        return run();
+        code = run();
     } catch (const std::exception& e) {
         std::cerr << e.what() << std::endl;
         if (auto log = spdlog::get("spyglass")) log->critical("[APP-FATAL] {}", e.what());
-        return 1;
     }
+    endProcess(code);
 }

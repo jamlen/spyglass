@@ -33,6 +33,7 @@ licences() {
   mkdir -p "$1"
   cp "$spyglass/third_party/json-schema-validator/LICENSE" "$1/json-schema-validator.txt"
   cp "$spyglass/third_party/nlohmann/LICENSE.MIT" "$1/nlohmann-json.txt"
+  cp "$spyglass/third_party/miniz/LICENSE" "$1/miniz.txt"
   cp "$spyglass/third_party/spdlog/LICENSE" "$1/spdlog.txt"
   cp "$spyglass/xplane/sdk/license.txt" "$1/x-plane-sdk.txt"
 }

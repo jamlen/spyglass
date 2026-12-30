@@ -261,6 +261,7 @@ constexpr Name kAirlines[] = {
     {"WUK", "Wizz Air UK"},
     {"WZZ", "Wizz Air"},
     // Virtual airlines that are their own brand.
+    {"BVX", "Osprey Airways"},
     {"EAG", "Eagle Airlines"},
     {"EHZ", "European Horizons"},
     {"LNR", "Lun'Air"},
