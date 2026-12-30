@@ -108,11 +108,11 @@ void PluginCore::lost() {
 }
 
 void PluginCore::traffic(const std::vector<TcasAircraft>& aircraft, Clock::time_point now) {
-    neighbours_.want(othersWanted());
+    neighbours_.want(othersWanted(), nearbyWanted());
     neighbours_.at(now);
     for (const TcasAircraft& a : aircraft)
         neighbours_.listed(a.modeS, a.flightId, a.position, tcasAirframe(a.icaoType),
-                           a.headingDeg.value_or(std::numeric_limits<double>::quiet_NaN()));
+                           a.headingDeg.value_or(std::numeric_limits<double>::quiet_NaN()), a.aboveGroundM);
 }
 
 std::vector<sim::Neighbour> PluginCore::othersSeen() const {
@@ -144,6 +144,19 @@ protocol::OthersReport PluginCore::others() const {
                                 .rightShare = rounded(n.seenAt.rightShare, 1e5),
                                 .spanM = n.airframe.spanM,
                                 .upShare = rounded(n.seenAt.upShare, 1e5)});
+    }
+    return out;
+}
+
+std::vector<protocol::NearbyAircraft> PluginCore::nearby() const {
+    std::vector<protocol::NearbyAircraft> out;
+    for (const sim::Nearby& n : neighbours_.around()) {
+        if (out.size() == kMostNearby) break;
+        out.push_back({.aircraftType = n.type,
+                       .callsign = n.callsign,
+                       .headingDeg = n.headingDeg ? std::optional(std::round(*n.headingDeg)) : std::nullopt,
+                       .phase = sim::wirePhase(n.phase),
+                       .rangeM = std::round(n.rangeM)});
     }
     return out;
 }
@@ -187,7 +200,7 @@ label::Flight PluginCore::flightOf(const std::string& callsign,
 std::vector<label::Shown> PluginCore::labels(const Screen& screen, const ToLocal& toLocal,
                                              Clock::time_point now) {
     if (!labelsShown()) return {};
-    const bool radar = labels_->style == protocol::XplaneLabelStyle::RADAR;
+    const bool radar = labels_->style == protocol::LabelStyle::RADAR;
     std::optional<label::Label> card;
     std::vector<label::Tag> tags;
     std::vector<label::RadarTag> boxes;
@@ -246,7 +259,7 @@ Pose PluginCore::frame(Clock::time_point now, double viewWidthPerRange) {
     const rig::Shot soon = rig_.soon(wanted, kNeighbourTuning.leadSeconds);
     // For the label, as for the others'.
     shot.seenAt = soon.seenAt;
-    if (!othersWanted()) neighbours_.want(false);
+    if (!trafficWanted()) neighbours_.want(false);
     neighbours_.framed(position(v), soon, viewWidthPerRange);
     shownZoom_ = shot.zoom;
     if (target)
@@ -313,6 +326,7 @@ protocol::XplaneState PluginCore::report(const protocol::View& xplaneView) {
     r.drawsLabels = drawsLabels_;
     if (intent_) r.appliedSeq = intent_->seq;
     if (othersWanted()) r.others = others();
+    if (nearbyWanted()) r.nearby = nearby();
 
     if (holding_) {
         r.camera = protocol::CameraHold::HELD;
@@ -331,6 +345,7 @@ protocol::XplaneState PluginCore::report(const protocol::View& xplaneView) {
                 .aircraftType = lastShot_->shot.airframe.type,
                 .altM = lastShot_->shot.altM,
                 .callsign = lastShot_->callsign,
+                .phase = sim::wirePhase(neighbours_.phaseOf(lastShot_->callsign.substr(0, kFlightIdChars))),
                 .rangeM = lastShot_->shot.rangeM,
                 .rightShare =
                     lastShot_->shot.seenAt ? std::optional(lastShot_->shot.seenAt->rightShare) : std::nullopt,

@@ -20,9 +20,10 @@ npx quicktype -s schema -l c++ --namespace spyglass::protocol --code-format with
   --enumerator-style upper-underscore-case --no-boost --include-location global-include \
   -o "$out/messages.h" schema/intent.schema.json schema/xplane-state.schema.json schema/xplane-labels.schema.json schema/saved-views.schema.json \
   schema/es-request.schema.json schema/es-status.schema.json \
-  schema/browser-selection.schema.json schema/browser-request.schema.json schema/browser-status.schema.json
+  schema/browser-selection.schema.json schema/browser-request.schema.json schema/browser-status.schema.json \
+  schema/deck-request.schema.json schema/deck-status.schema.json
 version=$(node -e '
-  const v = ["intent", "xplane-state", "xplane-labels", "es-request", "es-status", "browser-selection", "browser-request", "browser-status"].map((n) => require("./schema/" + n + ".schema.json").properties.v.const);
+  const v = ["intent", "xplane-state", "xplane-labels", "es-request", "es-status", "browser-selection", "browser-request", "browser-status", "deck-request", "deck-status"].map((n) => require("./schema/" + n + ".schema.json").properties.v.const);
   if (v.some((x) => x !== v[0])) { console.error("[PROTO-VERSION] the link schemas have different v consts"); process.exit(1); }
   console.log(v[0]);')
 {
@@ -45,13 +46,17 @@ version=$(node -e '
   echo "}  // namespace spyglass::protocol::schema"
 } > "$out/schemas.h"
 
-# The browser extension's types (ADR 0014 rule 9), with checked parsing.
-ts=generated/browser
-mkdir -p "$ts"
-npx quicktype -s schema -l typescript --prefer-unions --prefer-const-values \
-  -o "$ts/messages.ts" schema/browser-selection.schema.json schema/browser-request.schema.json schema/browser-status.schema.json
-{
-  echo
-  echo "/** The link protocol's version: the \`v\` const of the link schemas. */"
-  echo "export const linkVersion = $version;"
-} >> "$ts/messages.ts"
+# The browser extension's types (ADR 0014 rule 9) and the Stream Deck plugin's (ADR 0022), with checked parsing.
+typescript() {
+  local ts=generated/$1
+  shift
+  mkdir -p "$ts"
+  npx quicktype -s schema -l typescript --prefer-unions --prefer-const-values -o "$ts/messages.ts" "$@"
+  {
+    echo
+    echo "/** The link protocol's version: the \`v\` const of the link schemas. */"
+    echo "export const linkVersion = $version;"
+  } >> "$ts/messages.ts"
+}
+typescript browser schema/browser-selection.schema.json schema/browser-request.schema.json schema/browser-status.schema.json
+typescript streamdeck schema/deck-request.schema.json schema/deck-status.schema.json

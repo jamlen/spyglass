@@ -33,3 +33,4 @@ that shapes the toolchain, the wire contract, or the codebase's structure does.
 | [0019](0019-actions-publish.md) | GitHub Actions publishes; pull requests are still checked locally | Proposed |
 | [0020](0020-shared-views.md) | Share saved views as zip files, checked in memory and merged without changing the user's own | Proposed |
 | [0021](0021-app-window.md) | Spyglass's window is a web page inside the app, and the terminal stays behind a switch | Proposed |
+| [0022](0022-stream-deck.md) | A Stream Deck plugin drives Spyglass over its own loopback WebSocket, and also runs on SOOMFON's keys | Proposed |

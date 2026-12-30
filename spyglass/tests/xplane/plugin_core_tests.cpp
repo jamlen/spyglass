@@ -582,9 +582,11 @@ struct Others : Fixture {
     std::vector<xplane::TcasAircraft> aircraft;
 
     explicit Others(std::optional<protocol::Others> wanted = protocol::Others::ALL,
-                    std::optional<std::string> target = std::nullopt) {
+                    std::optional<std::string> target = std::nullopt,
+                    std::optional<bool> nearby = std::nullopt) {
         auto i = intent(1, true, 1, kTower, std::move(target));
         i.others = wanted;
+        i.nearby = nearby;
         core.received(i, kXplaneView, now);
     }
 
@@ -605,7 +607,7 @@ struct Others : Fixture {
     // As the plugin does for each frame.
     void step(Clock::duration by = 16ms) {
         now += by;
-        if (core.othersWanted()) core.traffic(aircraft, now);
+        if (core.trafficWanted()) core.traffic(aircraft, now);
         core.frame(now, kXplaneWidth);
     }
     std::optional<std::vector<std::string>> seen() {
@@ -650,9 +652,37 @@ TEST_CASE("the other aircraft are reported only when asked for") {
     Others o(std::nullopt);
     o.place("BAW613", 1000);
     o.step();
-    CHECK_FALSE(o.core.othersWanted());
+    CHECK_FALSE(o.core.trafficWanted());
     CHECK_FALSE(o.seen().has_value());
     CHECK(o.core.reportEvery() == xplane::kReportEvery);
+}
+
+TEST_CASE("the aircraft behind the camera are reported for the Stream Deck, without the labels' others") {
+    Others o(std::nullopt, std::nullopt, true);
+    o.place("BEHIND1", -1000);
+    o.place("AHEAD1", 3000);
+    o.step();
+    o.step();
+    CHECK_FALSE(o.seen().has_value());
+    const auto nearby = o.core.report(kXplaneView).nearby.value();
+    REQUIRE(nearby.size() == 2);
+    CHECK(nearby[0].callsign == "BEHIND1");
+    CHECK(nearby[0].aircraftType == "A320");
+    CHECK(nearby[0].rangeM == doctest::Approx(1000).epsilon(0.01));
+    CHECK(o.core.reportEvery() == xplane::kReportEvery);
+}
+
+TEST_CASE("the followed aircraft is reported with where it is in its flight, far away too") {
+    Others o(std::nullopt, "BAW1234A", true);  // Longer than TCAS gives.
+    const auto far = Others::at(13 * 1852, 0);
+    o.place("BAW1234", 13 * 1852);
+    o.aircraft[0].aboveGroundM = 2500;
+    o.traffic.aircraft["BAW1234A"] = far;
+    o.step();
+    o.step();
+    const auto report = o.core.report(kXplaneView);
+    CHECK(report.nearby->empty());
+    CHECK(report.target.value().phase == protocol::AircraftPhase::FLYING);
 }
 
 TEST_CASE("the other aircraft go with the camera") {
@@ -661,7 +691,7 @@ TEST_CASE("the other aircraft go with the camera") {
     o.step();
     CHECK(o.core.reportEvery() == xplane::kOthersReportEvery);
     o.core.lost();
-    CHECK_FALSE(o.core.othersWanted());
+    CHECK_FALSE(o.core.trafficWanted());
     CHECK_FALSE(o.seen().has_value());
 }
 
@@ -695,13 +725,17 @@ TEST_CASE("an aircraft X-Plane no longer lists is soon gone") {
 }
 
 TEST_CASE("a report with as many aircraft as there can be fits a datagram") {
-    Others o(protocol::Others::ALL, "EZY41PR");
+    Others o(protocol::Others::ALL, "EZY41PR", true);
     o.traffic.aircraft["EZY41PR"] = Others::at(3000, 0);
     for (int i = 0; i < 63; ++i)
         o.place("ABC" + std::to_string(1000 + i), 3333.3333 + i * 11.111, 500.123 - i * 15.777);
     for (int i = 0; i < 600; ++i) o.step();
-    const auto report = o.core.report(kXplaneView);
+    auto report = o.core.report(kXplaneView);
+    // The longest there is.
+    for (auto& a : *report.nearby) a.phase = protocol::AircraftPhase::DEPARTING;
+    report.target.value().phase = protocol::AircraftPhase::DEPARTING;
     CHECK(report.others->aircraft.size() == xplane::kMostOthers);
+    CHECK(report.nearby->size() == xplane::kMostNearby);
     const std::string datagram = link::encode(report);
     CHECK(datagram.size() < link::kMaxDatagram * 9 / 10);
     CHECK(std::holds_alternative<protocol::XplaneState>(link::parseXplaneState(datagram)));
@@ -737,7 +771,7 @@ xplane::Screen screenFor(double widthPerRange = kXplaneWidth) {
     return s;
 }
 
-protocol::XplaneLabels labelsFor(std::optional<protocol::XplaneLabelStyle> style,
+protocol::XplaneLabels labelsFor(std::optional<protocol::LabelStyle> style,
                                  std::vector<protocol::LabelFlight> flights = {}) {
     return {.flights = std::move(flights),
             .night = false,
@@ -757,7 +791,7 @@ const protocol::LabelFlight kFlight{.aircraftType = "A20N",
 
 // `Others`, whose plugin draws the labels.
 struct Drawn : Others {
-    explicit Drawn(std::optional<protocol::XplaneLabelStyle> style = protocol::XplaneLabelStyle::CARD,
+    explicit Drawn(std::optional<protocol::LabelStyle> style = protocol::LabelStyle::CARD,
                    std::optional<protocol::Others> wanted = protocol::Others::ALL,
                    std::optional<std::string> target = std::nullopt)
         : Others(wanted, std::move(target)) {
@@ -818,7 +852,7 @@ TEST_CASE("an aircraft the app hasn't described has a tag with what X-Plane know
 }
 
 TEST_CASE("the followed aircraft has the card, once the camera has settled on it") {
-    Drawn d(protocol::XplaneLabelStyle::CARD, std::nullopt);
+    Drawn d(protocol::LabelStyle::CARD, std::nullopt);
     d.traffic.aircraft["BAW613"] = Others::at(1000, 250);
     d.step();
     d.core.received(intent(2, true, 1, kTower, "BAW613"), kXplaneView, d.now);
@@ -834,7 +868,7 @@ TEST_CASE("the followed aircraft has the card, once the camera has settled on it
 }
 
 TEST_CASE("the radar style has a box for each, the followed aircraft's first") {
-    Drawn d(protocol::XplaneLabelStyle::RADAR, protocol::Others::ALL, "BAW613");
+    Drawn d(protocol::LabelStyle::RADAR, protocol::Others::ALL, "BAW613");
     d.traffic.aircraft["BAW613"] = Others::at(1500, 0);
     d.place("BAW613", 1500);
     d.place("DLH1", 1000, 100);

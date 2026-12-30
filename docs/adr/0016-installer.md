@@ -36,6 +36,7 @@ X-Plane 12 also runs on Mac and Linux.
    | X-Plane 12 plugin | choice | choice | choice |
    | EuroScope plugin | choice | | |
    | MSFS 2024 label panel | choice | | |
+   | Stream Deck plugin (ADR 0022) | choice | | |
    | Start with Windows | choice | | |
 
 4. **All are built on the Mac** by `installer/build.sh`, and
@@ -74,6 +75,12 @@ X-Plane 12 also runs on Mac and Linux.
 12. **The Windows installer replaces one made with NSIS**, which test builds
    of 0.2.0 used. It runs that one's uninstaller, then installs the same parts
    in the same folders.
+13. **Stream Deck's own software adds its plugin.** The Windows installer opens
+   the plugin's file when the user chooses Finish. Copying the plugin into Stream
+   Deck's folder may skip its profiles. To replace or remove the plugin, it asks
+   Stream Deck to quit (`StreamDeck.exe --quit`) and deletes the plugin's
+   folder, as PilotsDeck's installer does. It leaves the profile, which the user
+   may have changed.
 
 ## Alternatives rejected
 

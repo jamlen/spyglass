@@ -146,13 +146,17 @@ AirportViews* SavedViews::mutableAt(const Icao& icao) {
     return it == airports_.end() ? nullptr : &*it;
 }
 
+bool SavedViews::isNear(const Icao& icao, rig::GeoPoint camera) const {
+    const AirportViews* airport = at(icao);
+    return airport && std::any_of(airport->views.begin(), airport->views.end(), [&](const NamedView& v) {
+               return groundDistanceM(camera, v.view.camera()) <= kNearbyM;
+           });
+}
+
 std::optional<Icao> SavedViews::nearby(rig::GeoPoint camera) const {
     std::optional<Icao> found;
     for (const auto& airport : airports_) {
-        const bool near = std::any_of(airport.views.begin(), airport.views.end(), [&](const NamedView& v) {
-            return groundDistanceM(camera, v.view.camera()) <= kNearbyM;
-        });
-        if (!near) continue;
+        if (!isNear(airport.icao, camera)) continue;
         if (found) return std::nullopt;
         found = airport.icao;
     }

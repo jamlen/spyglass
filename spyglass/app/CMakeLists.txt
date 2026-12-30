@@ -5,7 +5,7 @@ target_link_libraries(spyglass_app_core PUBLIC spyglass_label spyglass_vatsim sp
 # PUBLIC so the tests can check `versionText()` against it.
 target_compile_definitions(spyglass_app_core PUBLIC SPYGLASS_VERSION="${PROJECT_VERSION}")
 
-add_executable(spyglass src/main.cpp src/browser_server.cpp src/stop_request.cpp)
+add_executable(spyglass src/main.cpp src/web_socket_server.cpp src/stop_request.cpp)
 spyglass_version_info(spyglass DESCRIPTION "Spyglass: points the sim's camera at an aircraft")
 target_link_libraries(spyglass PRIVATE spyglass_app_core spyglass_link spyglass_store spyglass_udp spyglass_tcp spyglass_websocket spyglass_simconnect spyglass_overlay spyglass_vatsim_download spyglass_spdlog spyglass_warnings Threads::Threads)
 if(WIN32)

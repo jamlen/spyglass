@@ -927,7 +927,7 @@ TEST_CASE("an X-Plane plugin that draws the labels is sent their look and flight
     Controller c = labelledInXplane();
     CHECK(c.xplaneDrawsLabels());
     const auto labels = c.xplaneLabels(planOf, true, kT0).value();
-    CHECK(labels.style == protocol::XplaneLabelStyle::CARD);
+    CHECK(labels.style == protocol::LabelStyle::CARD);
     CHECK(labels.night);
     REQUIRE(labels.flights.size() == 2);
     CHECK(labels.flights[0].callsign == "BAW613");
@@ -943,7 +943,7 @@ TEST_CASE("the labels are sent again when they change, and once a second") {
     CHECK(c.xplaneLabels(planOf, false, kT0 + 1s).has_value());
     CHECK(c.xplaneLabels(planOf, true, kT0 + 1001ms).has_value());
     c.command(console::SetLabelStyle{console::LabelStyle::Radar}, kT0);
-    CHECK(c.xplaneLabels(planOf, true, kT0 + 1002ms).value().style == protocol::XplaneLabelStyle::RADAR);
+    CHECK(c.xplaneLabels(planOf, true, kT0 + 1002ms).value().style == protocol::LabelStyle::RADAR);
 }
 TEST_CASE("the X-Plane plugin is told when the labels are off") {
     Controller c = labelledInXplane();

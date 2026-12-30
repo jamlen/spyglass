@@ -211,7 +211,7 @@ TEST_CASE("the X-Plane plugin's datagrams are told apart by their type") {
     const protocol::XplaneLabels labels{.flights = {{.callsign = "BAW613", .origin = "EGLL"}},
                                         .night = true,
                                         .seq = 1,
-                                        .style = protocol::XplaneLabelStyle::RADAR,
+                                        .style = protocol::LabelStyle::RADAR,
                                         .type = protocol::XplaneLabelsType::XPLANE_LABELS,
                                         .v = 2};
     const auto parsed = std::get<link::ToXplane>(link::parseToXplane(link::encode(labels)));
@@ -223,7 +223,7 @@ TEST_CASE("the X-Plane plugin's datagrams are told apart by their type") {
 TEST_CASE("as many labels as there can be fit a datagram") {
     protocol::XplaneLabels labels{.night = false,
                                   .seq = 1'000'000,
-                                  .style = protocol::XplaneLabelStyle::CARD,
+                                  .style = protocol::LabelStyle::CARD,
                                   .type = protocol::XplaneLabelsType::XPLANE_LABELS,
                                   .v = 2};
     for (int i = 0; i < 41; ++i)

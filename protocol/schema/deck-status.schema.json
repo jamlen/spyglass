@@ -1,0 +1,285 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "deck-status.schema.json",
+  "title": "DeckStatus",
+  "description": "App to Stream Deck plugin: everything its keys show (ADR 0022).",
+  "type": "object",
+  "properties": {
+    "v": {
+      "type": "integer",
+      "const": 2
+    },
+    "type": {
+      "type": "string",
+      "const": "deckStatus"
+    },
+    "seq": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "sim": {
+      "type": "boolean",
+      "description": "Whether a sim is connected."
+    },
+    "camera": {
+      "type": "string",
+      "enum": [
+        "free",
+        "asking",
+        "held"
+      ],
+      "title": "BrowserCamera",
+      "description": "Whether Spyglass holds the sim's camera, or is asking for it."
+    },
+    "following": {
+      "description": "The aircraft Spyglass is told to follow, or null.",
+      "anyOf": [
+        {
+          "type": "object",
+          "title": "DeckFollowing",
+          "properties": {
+            "callsign": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 16
+            },
+            "aircraftType": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "maxLength": 4,
+              "description": "Its ICAO type designator, or null if not known."
+            },
+            "distanceNm": {
+              "type": [
+                "number",
+                "null"
+              ],
+              "minimum": 0,
+              "description": "From the camera, or null until the sim finds it."
+            },
+            "found": {
+              "type": "boolean",
+              "description": "Whether the camera is on it now."
+            },
+            "phase": {
+              "description": "Where it is in its flight, as in `nearby`, at any distance. Absent or null if not known.",
+              "anyOf": [
+                {
+                  "title": "AircraftPhase",
+                  "type": "string",
+                  "enum": [
+                    "stand",
+                    "taxi",
+                    "departing",
+                    "approach",
+                    "flying"
+                  ]
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          },
+          "required": [
+            "callsign",
+            "aircraftType",
+            "distanceNm",
+            "found"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "autoZoom": {
+      "type": "string",
+      "enum": [
+        "off",
+        "on",
+        "spotter"
+      ],
+      "title": "EsAutoZoom"
+    },
+    "zoom": {
+      "type": [
+        "number",
+        "null"
+      ],
+      "minimum": 0,
+      "description": "The zoom the camera shows, to 0.1, or null until it is held."
+    },
+    "label": {
+      "type": "string",
+      "enum": [
+        "off",
+        "on",
+        "active",
+        "all"
+      ],
+      "title": "BrowserLabel"
+    },
+    "labelLook": {
+      "type": "string",
+      "enum": [
+        "auto",
+        "day",
+        "night"
+      ],
+      "title": "DeckLabelLook"
+    },
+    "labelStyle": {
+      "type": "string",
+      "enum": [
+        "card",
+        "radar"
+      ],
+      "title": "DeckLabelStyle"
+    },
+    "cinematic": {
+      "type": "boolean",
+      "description": "Whether the camera swings to a new aircraft, instead of jumping."
+    },
+    "moved": {
+      "type": "boolean",
+      "description": "Whether the look keys moved the aircraft off the centre."
+    },
+    "airport": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "pattern": "^[A-Z]{4}$",
+      "description": "The airport the camera is at, or null if that isn't known: the keys offer its views, and save there."
+    },
+    "at": {
+      "description": "The saved view the held camera is at, or null.",
+      "anyOf": [
+        {
+          "$ref": "browser-view.schema.json"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "views": {
+      "type": "array",
+      "maxItems": 200,
+      "description": "The saved views, of every airport.",
+      "items": {
+        "type": "object",
+        "title": "DeckView",
+        "properties": {
+          "icao": {
+            "type": "string",
+            "pattern": "^[A-Z]{4}$"
+          },
+          "name": {
+            "type": "string",
+            "pattern": "^[a-z0-9_-]{1,32}$"
+          },
+          "headingDeg": {
+            "type": "number",
+            "minimum": 0,
+            "exclusiveMaximum": 360
+          }
+        },
+        "required": [
+          "icao",
+          "name",
+          "headingDeg"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "nearby": {
+      "type": "array",
+      "maxItems": 60,
+      "description": "The aircraft near the held camera, in any direction, the nearest first. Empty unless asked for.",
+      "items": {
+        "type": "object",
+        "title": "DeckAircraft",
+        "properties": {
+          "callsign": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 16
+          },
+          "aircraftType": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 4,
+            "description": "Its ICAO type designator, or null if not known."
+          },
+          "distanceNm": {
+            "type": "number",
+            "minimum": 0
+          },
+          "headingDeg": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "minimum": 0,
+            "maximum": 360,
+            "description": "Its true heading, or null if not known."
+          },
+          "phase": {
+            "description": "taxi: on the ground, and has moved in the last 5 minutes. stand: on the ground otherwise. departing: on the ground, faster than 30 kt, and hasn't just landed. approach: coming down below 4,000 ft above the ground, or levelled off since, and until it slows down once landed. flying: any other in the air. Absent or null if its height isn't known.",
+            "anyOf": [
+              {
+                "title": "AircraftPhase",
+                "type": "string",
+                "enum": [
+                  "stand",
+                  "taxi",
+                  "departing",
+                  "approach",
+                  "flying"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "callsign",
+          "aircraftType",
+          "distanceNm",
+          "headingDeg",
+          "phase"
+        ],
+        "additionalProperties": false
+      }
+    }
+  },
+  "required": [
+    "v",
+    "type",
+    "seq",
+    "sim",
+    "camera",
+    "following",
+    "autoZoom",
+    "zoom",
+    "label",
+    "labelLook",
+    "labelStyle",
+    "cinematic",
+    "moved",
+    "airport",
+    "at",
+    "views",
+    "nearby"
+  ],
+  "additionalProperties": false
+}
