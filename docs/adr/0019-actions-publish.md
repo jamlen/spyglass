@@ -36,6 +36,12 @@ changed, so a mistake in one costs a new version.
    compiler errors there don't quote them.
 7. **Each action is pinned to a commit, and Inno Setup to a checksum.** The
    compilers come from Homebrew, at its current versions, as on the Mac.
+8. **Publishing a release submits the browser extension to the Chrome Web
+   Store**, with `store.yml`, when its files differ from those of the store's
+   version. Google's review follows, and the store publishes it after that. The
+   workflow never cancels a review that is under way: it fails, and is run again
+   once that version is out. Google trusts this repository's `release`
+   environment directly, so no key is stored.
 
 ## Alternatives rejected
 
@@ -45,6 +51,10 @@ changed, so a mistake in one costs a new version.
   run on a Mac, and the Windows toolchain is set up for the same Mac.
 - **Keeping the SDK's files in a private repository.** The workflow would need
   a key to that repository, which is one more secret and gives more away.
+- **Submitting the extension with every release.** Most releases don't change
+  it, and each review can take days.
+- **A key file for the store as a secret.** It would work from anywhere, for as
+  long as nobody replaced it.
 - **Moving `check.sh` to Actions too.** It would show contributors' results
   without a Mac, but that is a separate decision.
 
