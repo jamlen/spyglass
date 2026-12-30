@@ -3,6 +3,7 @@
 #include <XPLMGraphics.h>
 
 #include <algorithm>
+#include <cstdint>
 #include <cstdlib>
 #include <filesystem>
 #include <optional>
@@ -33,7 +34,7 @@ std::filesystem::path logoFolder() {
     return std::filesystem::path(data ? data : L"") / "Spyglass" / "logos";
 }
 
-// A label's picture, in a texture.
+// A label's picture, and the texture it is drawn with.
 struct Texture {
     int id = 0;
     // The aircraft it is on, or was last.
@@ -41,26 +42,41 @@ struct Texture {
     // What it shows, how large that is, and its top left from the corner of the card, tag or box.
     std::optional<label::Look> look;
     Pixels size, corner;
+    // Blue, green, red and alpha, a byte each, from the top row down.
+    std::vector<std::uint32_t> pixels;
 };
 
-// Puts `bitmap` in texture `id`.
-bool upload(int id, Gdiplus::Bitmap& bitmap, Pixels size) {
+// The pixels of `bitmap`, not premultiplied, as X-Plane blends; none if it can't be read.
+std::vector<std::uint32_t> pixelsOf(Gdiplus::Bitmap& bitmap, Pixels size) {
     const Gdiplus::Rect all(0, 0, size.x, size.y);
-    Gdiplus::BitmapData data;
-    // Not premultiplied, as X-Plane blends.
-    if (bitmap.LockBits(&all, Gdiplus::ImageLockModeRead, PixelFormat32bppARGB, &data) != Gdiplus::Ok)
-        return false;
-    XPLMBindTexture2d(id, 0);
+    std::vector<std::uint32_t> pixels(static_cast<std::size_t>(size.x) * static_cast<std::size_t>(size.y));
+    Gdiplus::BitmapData data{};
+    data.Width = static_cast<UINT>(size.x);
+    data.Height = static_cast<UINT>(size.y);
+    data.PixelFormat = PixelFormat32bppARGB;
+    data.Stride = size.x * 4;
+    data.Scan0 = pixels.data();
+    if (bitmap.LockBits(&all, Gdiplus::ImageLockModeRead | Gdiplus::ImageLockModeUserInputBuf,
+                        PixelFormat32bppARGB, &data) != Gdiplus::Ok)
+        return {};
+    bitmap.UnlockBits(&data);
+    return pixels;
+}
+
+// Binds `t`'s texture and puts its picture there. In X-Plane a label showed only in the frames that did both
+// (2026-12-30), so every frame does. `XPLMBindTexture2d` does nothing for the texture it bound last, even if
+// another plugin or X-Plane has bound its own with OpenGL since: hence no texture first.
+void bind(const Texture& t) {
+    XPLMBindTexture2d(0, 0);
+    XPLMBindTexture2d(t.id, 0);
+    glBindTexture(GL_TEXTURE_2D, static_cast<GLuint>(t.id));
     glPixelStorei(GL_UNPACK_ALIGNMENT, 4);
-    glPixelStorei(GL_UNPACK_ROW_LENGTH, data.Stride / 4);
-    glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, size.x, size.y, 0, kBgra, GL_UNSIGNED_BYTE, data.Scan0);
     glPixelStorei(GL_UNPACK_ROW_LENGTH, 0);
+    glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, t.size.x, t.size.y, 0, kBgra, GL_UNSIGNED_BYTE, t.pixels.data());
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, kClampToEdge);
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, kClampToEdge);
-    bitmap.UnlockBits(&data);
-    return true;
 }
 
 }  // namespace
@@ -93,7 +109,8 @@ struct LabelDrawer::Impl {
     void redraw(Texture& t, const label::Shown& shown) {
         const overlay::Picture picture = artist.draw(shown);
         t.look.reset();
-        if (!upload(t.id, *picture.bitmap, picture.size)) {
+        t.pixels = pixelsOf(*picture.bitmap, picture.size);
+        if (t.pixels.empty()) {
             if (!failureLogged) log("[XPL-LABEL] can't read a label's picture: it isn't shown");
             failureLogged = true;
             return;
@@ -140,7 +157,7 @@ void LabelDrawer::draw(const std::vector<label::Shown>& labels, Scale scale) {
                     right = static_cast<float>(at.x + texture->size.x) / scale.pixels,
                     top = scale.height - static_cast<float>(at.y) / scale.pixels,
                     bottom = scale.height - static_cast<float>(at.y + texture->size.y) / scale.pixels;
-        XPLMBindTexture2d(texture->id, 0);
+        bind(*texture);
         glBegin(GL_QUADS);
         glTexCoord2f(0, 1);
         glVertex2f(left, bottom);
