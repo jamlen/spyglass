@@ -151,6 +151,8 @@ std::optional<protocol::AircraftPhase> toWire(std::optional<sim::Phase> phase) {
             return protocol::AircraftPhase::STAND;
         case sim::Phase::Taxi:
             return protocol::AircraftPhase::TAXI;
+        case sim::Phase::Departing:
+            return protocol::AircraftPhase::DEPARTING;
         case sim::Phase::Approach:
             return protocol::AircraftPhase::APPROACH;
         case sim::Phase::Flying:

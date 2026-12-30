@@ -305,6 +305,8 @@ std::optional<protocol::AircraftPhase> toDeck(std::optional<sim::Phase> phase) {
             return protocol::AircraftPhase::STAND;
         case sim::Phase::Taxi:
             return protocol::AircraftPhase::TAXI;
+        case sim::Phase::Departing:
+            return protocol::AircraftPhase::DEPARTING;
         case sim::Phase::Approach:
             return protocol::AircraftPhase::APPROACH;
         case sim::Phase::Flying:
@@ -320,6 +322,8 @@ std::optional<sim::Phase> fromWire(std::optional<protocol::AircraftPhase> phase)
             return sim::Phase::Stand;
         case protocol::AircraftPhase::TAXI:
             return sim::Phase::Taxi;
+        case protocol::AircraftPhase::DEPARTING:
+            return sim::Phase::Departing;
         case protocol::AircraftPhase::APPROACH:
             return sim::Phase::Approach;
         case protocol::AircraftPhase::FLYING:

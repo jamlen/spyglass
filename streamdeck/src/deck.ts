@@ -6,7 +6,7 @@ import * as art from './art';
 import type { Ask } from './connection';
 import { byDistance, keep } from './slots';
 
-const { AMBER, APPROACH, GREEN, MIST, SKY, STAND, TAXI, WHITE } = art;
+const { AMBER, APPROACH, DEPARTING, GREEN, MIST, SKY, STAND, TAXI, WHITE } = art;
 
 /** One of Spyglass's keys on the deck. `id` names it to Stream Deck. */
 export interface Key {
@@ -418,7 +418,7 @@ export class Deck {
   }
 }
 
-const PHASES = { stand: ['On stand', STAND], taxi: ['Taxiing', TAXI], approach: ['Approach', APPROACH], flying: ['Flying', SKY] } as const;
+const PHASES = { stand: ['On stand', STAND], taxi: ['Taxiing', TAXI], departing: ['Departing', DEPARTING], approach: ['Approach', APPROACH], flying: ['Flying', SKY] } as const;
 
 const phaseColour = (phase: DeckAircraft['phase'] | undefined): string => (phase ? PHASES[phase][1] : WHITE);
 

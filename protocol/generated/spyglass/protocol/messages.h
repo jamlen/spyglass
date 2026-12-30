@@ -228,7 +228,7 @@ namespace protocol {
         int64_t zoomOut;
     };
 
-    enum class AircraftPhase : int { STAND, TAXI, APPROACH, FLYING };
+    enum class AircraftPhase : int { STAND, TAXI, DEPARTING, APPROACH, FLYING };
 
     struct NearbyAircraft {
         /**
@@ -242,8 +242,9 @@ namespace protocol {
         std::optional<double> headingDeg;
         /**
          * taxi: on the ground, and has moved in the last 5 minutes. stand: on the ground otherwise.
-         * approach: coming down below 4,000 ft above the ground, or levelled off since. flying: any
-         * other in the air. Absent or null if its height isn't known.
+         * departing: on the ground, faster than 30 kt, and hasn't just landed. approach: coming
+         * down below 4,000 ft above the ground, or levelled off since, and until it slows down once
+         * landed. flying: any other in the air. Absent or null if its height isn't known.
          */
         std::optional<AircraftPhase> phase;
         /**
@@ -809,8 +810,9 @@ namespace protocol {
         std::optional<double> headingDeg;
         /**
          * taxi: on the ground, and has moved in the last 5 minutes. stand: on the ground otherwise.
-         * approach: coming down below 4,000 ft above the ground, or levelled off since. flying: any
-         * other in the air. Absent or null if its height isn't known.
+         * departing: on the ground, faster than 30 kt, and hasn't just landed. approach: coming
+         * down below 4,000 ft above the ground, or levelled off since, and until it slows down once
+         * landed. flying: any other in the air. Absent or null if its height isn't known.
          */
         std::optional<AircraftPhase> phase;
     };
@@ -1759,6 +1761,7 @@ namespace protocol {
     inline void from_json(const json & j, AircraftPhase & x) {
         if (j == "stand") x = AircraftPhase::STAND;
         else if (j == "taxi") x = AircraftPhase::TAXI;
+        else if (j == "departing") x = AircraftPhase::DEPARTING;
         else if (j == "approach") x = AircraftPhase::APPROACH;
         else if (j == "flying") x = AircraftPhase::FLYING;
         else { throw std::runtime_error("Cannot deserialize to enumeration \"AircraftPhase\""); }
@@ -1768,6 +1771,7 @@ namespace protocol {
         switch (x) {
             case AircraftPhase::STAND: j = "stand"; break;
             case AircraftPhase::TAXI: j = "taxi"; break;
+            case AircraftPhase::DEPARTING: j = "departing"; break;
             case AircraftPhase::APPROACH: j = "approach"; break;
             case AircraftPhase::FLYING: j = "flying"; break;
             default: throw std::runtime_error("Unexpected value in enumeration \"AircraftPhase\": " + std::to_string(static_cast<int>(x)));

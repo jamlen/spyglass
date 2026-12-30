@@ -56,8 +56,9 @@ There are five actions, and each can do several things:
 - **All nearby** and **All views** take over all of Spyglass's keys until you
   choose. The followed aircraft has an amber ring; the view you are at is green.
 - **Aircraft** within 10 NM say where they are in their flight: grey is on stand,
-  green taxiing, pink on approach and blue flying otherwise. Spyglass works this
+  green taxiing, violet departing, pink on approach and blue flying otherwise. Spyglass works this
   out from how they move. One that has stood still for 5 minutes is on stand.
+  One faster than 30 knots on the ground is departing, unless it has just landed.
   One coming down below 4,000 ft above the ground is on approach, even to
   another airport nearby.
 - **Views** have a folder for each airport. Outside the folders, the keys only

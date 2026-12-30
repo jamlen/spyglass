@@ -30,6 +30,9 @@ inline constexpr double kFlyingMps = 40, kLandedMps = 30;
 /// An aircraft lower than this above the ground is on it, in metres: its position is some metres above its
 /// wheels, and the sim's ground needn't be quite where the pilot's is.
 inline constexpr double kOnGroundM = 10;
+/// One on the ground is departing once it is this fast, in metres a second (30 kt), and until it is slower
+/// than the second (25 kt). Nothing here knows where the runways are.
+inline constexpr double kDepartingMps = 15.4, kTaxiMps = 12.9;
 /// One is on approach once it comes down below this height above the ground, in metres (4,000 ft), and until
 /// it climbs or lands. No sim says which are: an arrival levels off on the way, and a departure only climbs.
 inline constexpr double kApproachM = 1200;
@@ -128,6 +131,9 @@ class Neighbours {
         std::optional<rig::GeoPoint> timedFrom;
         Clock::time_point timedAt;
         bool flying = false;
+        // Too fast on the ground to be taxiing; and whether it was in the air since it last wasn't.
+        bool fast = false;
+        bool landing = false;
         // Its height when its climb was last worked out, and when; and whether it is on approach.
         std::optional<double> climbFromM;
         Clock::time_point climbAt;

@@ -125,6 +125,32 @@ TEST_CASE("an aircraft on the ground taxies once it moves, until it has stood fo
     CHECK(standAt(500 + sim::kActiveM + 1, 12s) == sim::Phase::Stand);
 }
 
+TEST_CASE("an aircraft faster than 30 kt on the ground is departing, unless it has just landed") {
+    using enum sim::Phase;
+    Around a;
+    double northM = 500;
+    // Listed a second later, at this speed in knots and height in metres above the ground; gives its phase.
+    const auto at = [&](double knots, double heightM) {
+        a.now += 1s;
+        a.frame();
+        northM += knots * 1852 / 3600;
+        a.n.listed(1, "BAW1", north(northM), {"A320", 34}, 90, heightM);
+        return a.n.around().at(0).phase;
+    };
+    at(0, 3);
+    at(20, 3);
+    CHECK(at(20, 3) == Taxi);
+    CHECK(at(28, 3) == Taxi);
+    CHECK(at(33, 3) == Departing);
+    CHECK(at(28, 3) == Departing);  // Not back and forth.
+    CHECK(at(140, 3) == Departing);
+    CHECK(at(150, 30) == Flying);
+    CHECK(at(140, 3) == Approach);  // Landed, and still on the runway.
+    CHECK(at(40, 3) == Approach);
+    CHECK(at(20, 3) == Taxi);
+    CHECK(at(40, 3) == Departing);
+}
+
 TEST_CASE("an aircraft whose height isn't known is in no phase") {
     Around a;
     a.list(1, "BAW1", north(500));

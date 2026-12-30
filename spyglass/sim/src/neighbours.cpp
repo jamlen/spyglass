@@ -83,9 +83,11 @@ void Neighbours::put(Aircraft& a, rig::GeoPoint position, double headingDeg) {
     constexpr double kTimedSeconds = 1;
     const double seconds = std::chrono::duration<double>(now_ - a.timedAt).count();
     if (!a.timedFrom || seconds >= kTimedSeconds) {
-        if (a.timedFrom)
-            a.flying =
-                metresBetween(*a.timedFrom, position) / seconds >= (a.flying ? kLandedMps : kFlyingMps);
+        if (a.timedFrom) {
+            const double mps = metresBetween(*a.timedFrom, position) / seconds;
+            a.flying = mps >= (a.flying ? kLandedMps : kFlyingMps);
+            a.fast = mps >= (a.fast ? kTaxiMps : kDepartingMps);
+        }
         a.timedFrom = position;
         a.timedAt = now_;
     }
@@ -101,12 +103,21 @@ void Neighbours::put(Aircraft& a, rig::GeoPoint position, double headingDeg) {
         a.climbFromM = position.altM;
         a.climbAt = now_;
     }
-    if (a.aboveGroundM && *a.aboveGroundM < kOnGroundM) a.approaching = false;
+    if (!a.aboveGroundM) return;
+    if (*a.aboveGroundM >= kOnGroundM) {
+        a.landing = true;
+    } else {
+        a.approaching = false;
+        if (!a.fast) a.landing = false;
+    }
 }
 
 std::optional<Phase> Neighbours::phase(const Aircraft& a) const {
     if (!a.aboveGroundM) return std::nullopt;
-    if (*a.aboveGroundM < kOnGroundM) return active(a) ? Phase::Taxi : Phase::Stand;
+    if (*a.aboveGroundM < kOnGroundM) {
+        if (a.fast) return a.landing ? Phase::Approach : Phase::Departing;
+        return active(a) ? Phase::Taxi : Phase::Stand;
+    }
     return a.approaching ? Phase::Approach : Phase::Flying;
 }
 

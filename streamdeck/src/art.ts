@@ -10,6 +10,7 @@ export const SKY = '#7cc8ff';
 // Where an aircraft is in its flight, with SKY for flying.
 export const STAND = '#8695ae';
 export const TAXI = '#5fd38a';
+export const DEPARTING = '#b9a0ff';
 export const APPROACH = '#ff86c4';
 
 type Weight = keyof typeof glyphs;
