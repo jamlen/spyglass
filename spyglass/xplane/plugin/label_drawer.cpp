@@ -63,9 +63,9 @@ std::vector<std::uint32_t> pixelsOf(Gdiplus::Bitmap& bitmap, Pixels size) {
     return pixels;
 }
 
-// Binds `t`'s texture and puts its picture there. In X-Plane a label showed only in the frames that did both
-// (2026-12-30), so every frame does. `XPLMBindTexture2d` does nothing for the texture it bound last, even if
-// another plugin or X-Plane has bound its own with OpenGL since: hence no texture first.
+// Binds `t`'s texture and puts its picture there. `XPLMBindTexture2d` seems to do nothing for the texture it
+// bound last, even if X-Plane or another plugin has bound its own with OpenGL since: a label alone in the
+// picture vanished in X-Plane (2026-12-30). Hence no texture first, and OpenGL's own call after.
 void bind(const Texture& t) {
     XPLMBindTexture2d(0, 0);
     XPLMBindTexture2d(t.id, 0);

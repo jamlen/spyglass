@@ -173,9 +173,9 @@ elsewhere while the camera glides to it.
       as with an older plugin, Spyglass's window does, and the console says that a
       stream leaves it out.
     - The drawing callback is there only while there are labels, and draws at most two
-      labels' pictures anew in a frame. Each picture goes to its texture again every frame:
-      in X-Plane, one sent only when it changed showed for that frame alone
-      (2026-12-30). They are under X-Plane's windows, and not in VR.
+      labels' pictures anew in a frame. Each label's texture is bound with OpenGL's own call as
+      well as X-Plane's, which seems to skip the texture it bound last: a label alone in
+      the picture vanished (2026-12-30). They are under X-Plane's windows, and not in VR.
 
 ## Alternatives rejected
 
