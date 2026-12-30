@@ -1,7 +1,10 @@
 // The window on Windows: Edge's engine, WebView2, in a plain Win32 window.
+// windows.h must come first, then ole2.h: WebView2.h needs COM, which WIN32_LEAN_AND_MEAN leaves out.
+// clang-format off
 #include <windows.h>
-// Keep windows.h first.
+#include <ole2.h>
 #include <WebView2.h>
+// clang-format on
 #include <psapi.h>
 
 #include <atomic>
