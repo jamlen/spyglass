@@ -223,13 +223,12 @@ TEST_CASE("a frame aims at the target") {
 TEST_CASE("a frame with auto-zoom zooms with the target's distance") {
     Fixture f;
     protocol::Intent zoomed = intent(1, true, 1, kTower, "EZY41PR");
-    zoomed.autoZoom = rig::kAutoZoomShare;
+    zoomed.autoZoom = rig::kWideShare;
     f.core.received(zoomed, kXplaneView, kT0);
-    CHECK(
-        f.core.frame(kT0, rig::kViewWidthPerRange).zoom ==
-        doctest::Approx(std::min((rig::kAutoZoomShare * rig::kViewWidthPerRange) * 2000 / rig::kDefaultSpanM,
-                                 rig::kMaxAutoZoom))
-            .epsilon(0.001));
+    CHECK(f.core.frame(kT0, rig::kViewWidthPerRange).zoom ==
+          doctest::Approx(std::min((rig::kWideShare * rig::kViewWidthPerRange) * 2000 / rig::kDefaultSpanM,
+                                   rig::kMaxAutoZoom))
+              .epsilon(0.001));
 }
 
 TEST_CASE("a frame has the view's zoom") {

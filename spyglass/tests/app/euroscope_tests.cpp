@@ -139,12 +139,12 @@ TEST_CASE("autozoom from EuroScope sets auto-zoom") {
 TEST_CASE("autozoom on from EuroScope zooms with room around the target") {
     Controller c = holding();
     c.received(esAutoZoom(kFirstId, protocol::EsAutoZoom::ON), kT0);
-    CHECK(c.outgoing(kT0)->autoZoom == rig::kAutoZoomShare);
+    CHECK(c.outgoing(kT0)->autoZoom == rig::kWideShare);
 }
 
 TEST_CASE("autozoom off from EuroScope stops auto-zoom") {
     Controller c = holding();
-    c.command(console::AutoZoom{console::AutoZoomMode::On}, kT0);
+    c.command(console::AutoZoom{console::AutoZoomMode::Wide}, kT0);
     c.received(esAutoZoom(kFirstId, protocol::EsAutoZoom::OFF), kT0);
     CHECK_FALSE(c.outgoing(kT0)->autoZoom.has_value());
 }

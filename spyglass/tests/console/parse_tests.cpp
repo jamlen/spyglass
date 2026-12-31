@@ -119,7 +119,7 @@ TEST_CASE("help lists every command") {
           "none                            stop aiming at an aircraft\n"
           "range <NM>                      stop aiming at an aircraft that flies off beyond this: 1 to 20, 5 "
           "to start with\n"
-          "autozoom off|wide|on|spotter    zoom with the target's distance (wide: far out, spotter: close "
+          "autozoom off|wide|spotter       zoom with the target's distance (wide: far out, spotter: close "
           "up), or stop\n"
           "cinematic on|off                swing the camera to a new aircraft, or jump straight to it\n"
           "cinematic <deg/s>               swing no faster than this: 10 to 120, 30 to start with\n"
@@ -172,9 +172,9 @@ TEST_CASE("only a whole plain number is a coordinate") {
     }
 }
 
-TEST_CASE("autozoom on parses as on") {
+TEST_CASE("autozoom on, its name up to 0.2.1, parses as wide") {
     const auto p = parse("autozoom on");
-    CHECK((is<AutoZoom>(p) && std::get<AutoZoom>(std::get<Command>(p)).mode == AutoZoomMode::On));
+    CHECK((is<AutoZoom>(p) && std::get<AutoZoom>(std::get<Command>(p)).mode == AutoZoomMode::Wide));
 }
 
 TEST_CASE("autozoom wide parses as wide") {
@@ -243,15 +243,15 @@ TEST_CASE("range with anything else shows its usage") {
 }
 
 TEST_CASE("autozoom without a mode shows its usage") {
-    CHECK(usage(parse("autozoom")) == "usage: autozoom off|wide|on|spotter");
+    CHECK(usage(parse("autozoom")) == "usage: autozoom off|wide|spotter");
 }
 
 TEST_CASE("autozoom with another word shows its usage") {
-    CHECK(usage(parse("autozoom yes")) == "usage: autozoom off|wide|on|spotter");
+    CHECK(usage(parse("autozoom yes")) == "usage: autozoom off|wide|spotter");
 }
 
 TEST_CASE("autozoom with extra words shows its usage") {
-    CHECK(usage(parse("autozoom on now")) == "usage: autozoom off|wide|on|spotter");
+    CHECK(usage(parse("autozoom on now")) == "usage: autozoom off|wide|spotter");
 }
 
 namespace {

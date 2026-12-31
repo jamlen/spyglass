@@ -25,12 +25,11 @@
       "enum": [
         "off",
         "on",
-        "wide",
         "spotter",
         null
       ],
       "title": "EsAutoZoom",
-      "description": "The auto-zoom to use, or null to leave it."
+      "description": "The auto-zoom to use, or null to leave it. `on` is the wide one."
     },
     "label": {
       "type": [

@@ -34,12 +34,11 @@ inline constexpr const char* browserRequest = R"schema({
       "enum": [
         "off",
         "on",
-        "wide",
         "spotter",
         null
       ],
       "title": "EsAutoZoom",
-      "description": "The auto-zoom to use, or null to leave it."
+      "description": "The auto-zoom to use, or null to leave it. `on` is the wide one."
     },
     "label": {
       "type": [
@@ -202,11 +201,10 @@ inline constexpr const char* browserStatus = R"schema({
       "enum": [
         "off",
         "on",
-        "wide",
         "spotter"
       ],
       "title": "EsAutoZoom",
-      "description": "The auto-zoom in use."
+      "description": "The auto-zoom in use. `on` is the wide one, by the name it had up to 0.2.1, so that older plugins and extensions can read it."
     },
     "label": {
       "type": "string",
@@ -581,7 +579,6 @@ inline constexpr const char* deckStatus = R"schema({
       "enum": [
         "off",
         "on",
-        "wide",
         "spotter"
       ],
       "title": "EsAutoZoom"
@@ -836,12 +833,11 @@ inline constexpr const char* esRequest = R"schema({
               "enum": [
                 "off",
                 "on",
-                "wide",
                 "spotter",
                 null
               ],
               "title": "EsAutoZoom",
-              "description": "How auto-zoom frames the target: given for autozoom, and only for autozoom."
+              "description": "How auto-zoom frames the target (`on` is wide): given for autozoom, and only for autozoom."
             },
             "cinematic": {
               "type": [

@@ -81,10 +81,8 @@ struct SetRange {
 enum class AutoZoomMode {
     /// The view's own zoom.
     Off,
-    /// Zoom with the target's distance, with more of its surroundings than `On`.
+    /// Zoom with the target's distance, with its surroundings around it.
     Wide,
-    /// Zoom with the target's distance, with room around it.
-    On,
     /// Zoom with the target's distance, close up.
     Spotter,
 };

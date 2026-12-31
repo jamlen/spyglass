@@ -17,10 +17,8 @@ inline constexpr double kDefaultSpanM = 40;
 /// How wide MSFS's 16:10 view is at zoom 1, as a multiple of the distance: its field of view is
 /// vertical, 0.8 rad, so the view is about 1.6 × 0.8 across.
 inline constexpr double kViewWidthPerRange = 1.28;
-/// Auto-zoom's share of the view's width for the wingspan, `autozoom on`: a bit under half, so the
-/// aircraft's surroundings show around it.
-inline constexpr double kAutoZoomShare = 0.45;
-/// The share for `autozoom wide`: the aircraft small, with most of the picture for what is around it.
+/// Auto-zoom's share of the view's width for the wingspan, `autozoom wide`: the aircraft small, with
+/// most of the picture for what is around it.
 inline constexpr double kWideShare = 0.2;
 /// The share for `autozoom spotter`: the tight shot, as a spotter's long lens frames it.
 inline constexpr double kSpotterShare = 0.85;
@@ -35,8 +33,8 @@ GeoPoint aimOn(GeoPoint position, std::optional<double> headingDeg, std::optiona
                double upShare);
 
 /// Auto-zoom's limit, about a 1.4° field of view in MSFS: a long spotter's lens. An A320 starts
-/// to look smaller beyond about 5 km with `autozoom wide`, 2.2 km with `on` and 1.2 km with `spotter`,
-/// and past 5 km the three frame it the same.
+/// to look smaller beyond about 5 km with `autozoom wide` and 1.2 km with `spotter`, and past 5 km
+/// the two frame it the same.
 inline constexpr double kMaxAutoZoom = 32;
 /// The most the zoom changes in a second, as a factor, so it eases to a new target instead of jumping.
 inline constexpr double kZoomRatePerSecond = 4;

@@ -39,11 +39,10 @@
       "enum": [
         "off",
         "on",
-        "wide",
         "spotter"
       ],
       "title": "EsAutoZoom",
-      "description": "The auto-zoom in use."
+      "description": "The auto-zoom in use. `on` is the wide one, by the name it had up to 0.2.1, so that older plugins and extensions can read it."
     },
     "label": {
       "type": "string",

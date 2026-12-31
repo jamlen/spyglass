@@ -32,8 +32,6 @@ protocol::EsAutoZoom settingFor(console::AutoZoomMode mode) {
         case console::AutoZoomMode::Off:
             return protocol::EsAutoZoom::OFF;
         case console::AutoZoomMode::Wide:
-            return protocol::EsAutoZoom::WIDE;
-        case console::AutoZoomMode::On:
             return protocol::EsAutoZoom::ON;
         case console::AutoZoomMode::Spotter:
             return protocol::EsAutoZoom::SPOTTER;

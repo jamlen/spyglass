@@ -510,9 +510,10 @@ namespace protocol {
     };
 
     /**
-     * The auto-zoom in use.
+     * The auto-zoom in use. `on` is the wide one, by the name it had up to 0.2.1, so that older
+     * plugins and extensions can read it.
      */
-    enum class EsAutoZoom : int { OFF, ON, WIDE, SPOTTER };
+    enum class EsAutoZoom : int { OFF, ON, SPOTTER };
 
     enum class EsRequestKind : int { ACQUIRE, RELEASE, NONE, TRACK, RANGE, AUTOZOOM, CINEMATIC, POSITION, POSITION_SAVE, POSITION_LOAD, POSITION_LIST, POSITION_DEFAULT, POSITION_DELETE, LABEL, RESET, STATUS };
 
@@ -525,7 +526,7 @@ namespace protocol {
          */
         std::optional<double> altM;
         /**
-         * How auto-zoom frames the target: given for autozoom, and only for autozoom.
+         * How auto-zoom frames the target (`on` is wide): given for autozoom, and only for autozoom.
          */
         std::optional<EsAutoZoom> autoZoom;
         /**
@@ -714,7 +715,7 @@ namespace protocol {
      */
     struct BrowserRequest {
         /**
-         * The auto-zoom to use, or null to leave it.
+         * The auto-zoom to use, or null to leave it. `on` is the wide one.
          */
         std::optional<EsAutoZoom> autoZoom;
         /**
@@ -784,7 +785,8 @@ namespace protocol {
          */
         std::optional<BrowserView> at;
         /**
-         * The auto-zoom in use.
+         * The auto-zoom in use. `on` is the wide one, by the name it had up to 0.2.1, so that older
+         * plugins and extensions can read it.
          */
         EsAutoZoom autoZoom;
         /**
@@ -1984,7 +1986,6 @@ namespace protocol {
     inline void from_json(const json & j, EsAutoZoom & x) {
         if (j == "off") x = EsAutoZoom::OFF;
         else if (j == "on") x = EsAutoZoom::ON;
-        else if (j == "wide") x = EsAutoZoom::WIDE;
         else if (j == "spotter") x = EsAutoZoom::SPOTTER;
         else { throw std::runtime_error("Cannot deserialize to enumeration \"EsAutoZoom\""); }
     }
@@ -1993,7 +1994,6 @@ namespace protocol {
         switch (x) {
             case EsAutoZoom::OFF: j = "off"; break;
             case EsAutoZoom::ON: j = "on"; break;
-            case EsAutoZoom::WIDE: j = "wide"; break;
             case EsAutoZoom::SPOTTER: j = "spotter"; break;
             default: throw std::runtime_error("Unexpected value in enumeration \"EsAutoZoom\": " + std::to_string(static_cast<int>(x)));
         }

@@ -114,21 +114,15 @@ TEST_CASE(".spyglass autozoom asks the app for that setting") {
     CHECK(sent(core).autoZoom == protocol::EsAutoZoom::SPOTTER);
 }
 
-TEST_CASE(".spyglass autozoom wide asks the app for the wide setting") {
-    PluginCore core = heard();
-    core.command(".spyglass autozoom wide", kT0);
-    CHECK(sent(core).autoZoom == protocol::EsAutoZoom::WIDE);
-}
-
 TEST_CASE(".spyglass autozoom off asks the app to stop auto-zoom") {
     PluginCore core = heard();
     core.command(".spyglass autozoom off", kT0);
     CHECK(sent(core).autoZoom == protocol::EsAutoZoom::OFF);
 }
 
-TEST_CASE(".spyglass autozoom on asks the app to start auto-zoom") {
+TEST_CASE(".spyglass autozoom wide asks the app to start auto-zoom") {
     PluginCore core = heard();
-    core.command(".spyglass autozoom on", kT0);
+    core.command(".spyglass autozoom wide", kT0);
     CHECK(sent(core).autoZoom == protocol::EsAutoZoom::ON);
 }
 
