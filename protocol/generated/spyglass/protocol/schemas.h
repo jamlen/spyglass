@@ -804,6 +804,7 @@ inline constexpr const char* esRequest = R"schema({
                 "range",
                 "autozoom",
                 "cinematic",
+                "voice",
                 "position",
                 "positionSave",
                 "positionLoad",
@@ -854,6 +855,13 @@ inline constexpr const char* esRequest = R"schema({
               "minimum": 10,
               "maximum": 120,
               "description": "The fastest the camera swings to a new target, in degrees a second: may be given for cinematic, and only for cinematic; null leaves it as it is."
+            },
+            "voice": {
+              "type": [
+                "boolean",
+                "null"
+              ],
+              "description": "Whether the camera follows whichever aircraft is transmitting: given for voice, and only for voice."
             },
             "rangeNm": {
               "type": [
@@ -1182,6 +1190,32 @@ inline constexpr const char* esRequest = R"schema({
               "else": {
                 "properties": {
                   "label": {
+                    "type": "null"
+                  }
+                }
+              }
+            },
+            {
+              "if": {
+                "properties": {
+                  "kind": {
+                    "const": "voice"
+                  }
+                }
+              },
+              "then": {
+                "required": [
+                  "voice"
+                ],
+                "properties": {
+                  "voice": {
+                    "type": "boolean"
+                  }
+                }
+              },
+              "else": {
+                "properties": {
+                  "voice": {
                     "type": "null"
                   }
                 }

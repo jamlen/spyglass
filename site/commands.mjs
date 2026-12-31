@@ -116,6 +116,16 @@ export const groups = [
         ],
         note: "This turns <code>cinematic</code> on. Spyglass remembers the speed, also after <code>cinematic off</code>.",
       },
+      {
+        id: "voice",
+        form: "voice on|off",
+        what: "Moves the camera to whichever aircraft is transmitting, on the frequencies you receive in TrackAudio. TrackAudio must be running on the same PC. It is off when Spyglass starts.",
+        examples: [
+          ["voice on", "Go to each aircraft near the camera as its pilot talks"],
+          ["voice off", "Stay on the aircraft followed now"],
+        ],
+        note: "The camera stays at least 4 seconds on each aircraft, and doesn't leave one that is still transmitting. If you choose an aircraft yourself, the camera stays on it until you type <code>none</code>. Controllers, ATIS and pilots who use text don't move it.",
+      },
     ],
   },
   {

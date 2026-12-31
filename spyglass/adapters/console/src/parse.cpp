@@ -206,6 +206,13 @@ Parsed cinematic(const std::vector<std::string>& w) {
     return Command{Cinematic{true, speed}};
 }
 
+Parsed voice(const std::vector<std::string>& w) {
+    const std::string setting = w.size() == 2 ? lower(w[1]) : "";
+    if (setting == "on") return Command{Voice{true}};
+    if (setting == "off") return Command{Voice{false}};
+    return Usage{"usage: voice on|off"};
+}
+
 Parsed range(const std::vector<std::string>& w) {
     const auto nm = w.size() == 2 ? number(w[1]) : std::nullopt;
     if (!nm) return Usage{"usage: range <NM>"};
@@ -257,6 +264,7 @@ Parsed parse(std::string_view line) {
     if (name == "range") return range(w);
     if (name == "autozoom") return autoZoom(w);
     if (name == "cinematic") return cinematic(w);
+    if (name == "voice") return voice(w);
     // `label` is its old name.
     if (name == "labels" || name == "label") return label(w);
     if (name == "radar") return radar(w);
@@ -296,6 +304,7 @@ std::string helpText(Front front) {
         {"cinematic <deg/s>", "swing no faster than this: " + whole(rig::kSlowestPanDegPerSecond) + " to " +
                                   whole(rig::kFastestPanDegPerSecond) + ", " + whole(rig::kPanDegPerSecond) +
                                   " to start with"},
+        {"voice on|off", "aim at whichever aircraft is transmitting, from TrackAudio"},
         {"labels off|on|active|all",
          "label the aircraft, or also those near the camera (active: not parked)"},
         {"labels auto|day|night", "dark labels at night in the sim, or always light or dark"},

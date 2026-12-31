@@ -2,13 +2,14 @@
 
 #include <algorithm>
 #include <bit>
-#include <span>
 
 namespace spyglass::websocket {
 
 namespace {
 
 constexpr std::string_view kGuid = "258EAFA5-E914-47DA-95CA-C5AB0DC85B11";
+
+}  // namespace
 
 std::string base64(std::span<const std::uint8_t> bytes) {
     constexpr std::string_view alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
@@ -21,8 +22,6 @@ std::string base64(std::span<const std::uint8_t> bytes) {
     }
     return out;
 }
-
-}  // namespace
 
 std::array<std::uint8_t, 20> sha1(std::string_view data) {
     std::string message(data);

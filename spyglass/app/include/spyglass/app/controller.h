@@ -18,6 +18,7 @@
 #include "spyglass/session/ownership.h"
 #include "spyglass/session/saved_views.h"
 #include "spyglass/session/session.h"
+#include "spyglass/session/voices.h"
 #include "spyglass/sim/report.h"
 #include "spyglass/vatsim/plans.h"
 
@@ -161,6 +162,15 @@ class Controller {
     /// `kDeckStatusEvery`, and after `kDeckStatusResend` unchanged.
     std::optional<protocol::DeckStatus> deckStatus(Clock::time_point now);
 
+    /// Whether to listen to TrackAudio: `voice` is on (ADR 0023).
+    bool voiceWanted() const { return voice_; }
+
+    /// Whether TrackAudio is connected, once known. Returns what to show when that changed.
+    std::vector<std::string> trackAudio(std::optional<bool> connected);
+
+    /// An aircraft started or ended a transmission. `tick` moves the camera.
+    void received(const session::Transmission& t, Clock::time_point now);
+
     /// Time passed: returns the notices for a sim, the EuroScope plugin or the browser that went quiet, or a
     /// command the sim never confirmed.
     std::vector<std::string> tick(Clock::time_point now);
@@ -220,7 +230,7 @@ class Controller {
     bool neighboursWanted() const;
 
     /// Whether the sim is to look for the aircraft near the camera in any direction: while the camera is held
-    /// and the Stream Deck shows them.
+    /// and the Stream Deck shows them, or `voice` is on.
     bool nearbyWanted() const;
 
     /// Gives an aircraft's flight plan from VATSIM's data, or null.
@@ -331,6 +341,14 @@ class Controller {
     std::vector<std::string> autoZoom(console::AutoZoomMode mode, Clock::time_point now);
     std::vector<std::string> setRange(session::Range range);
     std::vector<std::string> cinematic(const console::Cinematic& wanted, Clock::time_point now);
+    std::vector<std::string> setVoice(bool on);
+    std::string voiceText() const;
+    // The aircraft the user chose while `voice` is on, which the camera stays with until they stop.
+    std::optional<rig::Callsign> voiceWaitsFor() const;
+    // Whether `voice` may go to `callsign`: it is near the camera.
+    bool voiceCanSee(const rig::Callsign& callsign) const;
+    // Goes to whoever is transmitting, if the camera is to move. Returns what to show in the console only.
+    std::vector<std::string> followVoice(Clock::time_point now);
     std::vector<std::string> showLabel(console::LabelMode mode);
     std::vector<std::string> setLook(console::LabelLook look);
     std::vector<std::string> setStyle(console::LabelStyle style);
@@ -468,11 +486,20 @@ class Controller {
     };
     std::array<Deck, 2> decks_{};
     bool deckAlive() const;
+    // Whether a Stream Deck shows the aircraft near the camera.
+    bool deckNearby() const;
     Clock::time_point deckCheckedAt_{};
     std::optional<protocol::DeckStatus> deckSent_;
     Clock::time_point deckSentAt_{};
     std::optional<protocol::BrowserStatus> browserSent_;
     Clock::time_point browserSentAt_{};
+    // The camera follows whoever is transmitting (ADR 0023).
+    bool voice_ = false;
+    session::Voices voices_;
+    // The user chose the aircraft followed since `voice` was turned on.
+    bool chosenOverVoice_ = false;
+    // Whether TrackAudio is connected, as last told.
+    std::optional<bool> trackAudio_;
 };
 
 }  // namespace spyglass::app

@@ -351,6 +351,14 @@ TEST_CASE("an EuroScope cinematic request may carry a speed within the limits, a
     }
 }
 
+TEST_CASE("an EuroScope voice request carries its setting, and no other kind does") {
+    const auto parsed = link::parseEsRequest(esRequest(R"({"kind":"voice","voice":true})"));
+    CHECK(std::get<protocol::EsRequest>(parsed).request->voice == true);
+    CHECK(errorOf(link::parseEsRequest(esRequest(R"({"kind":"voice"})"))) == ParseError::Schema);
+    CHECK(errorOf(link::parseEsRequest(esRequest(R"({"kind":"status","voice":true})"))) ==
+          ParseError::Schema);
+}
+
 TEST_CASE("an EuroScope range request carries a distance within the limits, and no other kind does") {
     const auto parsed = link::parseEsRequest(esRequest(R"({"kind":"range","rangeNm":10})"));
     CHECK(std::get<protocol::EsRequest>(parsed).request->rangeNm == 10);

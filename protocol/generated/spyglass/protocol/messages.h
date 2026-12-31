@@ -514,7 +514,7 @@ namespace protocol {
      */
     enum class EsAutoZoom : int { OFF, ON, SPOTTER };
 
-    enum class EsRequestKind : int { ACQUIRE, RELEASE, NONE, TRACK, RANGE, AUTOZOOM, CINEMATIC, POSITION, POSITION_SAVE, POSITION_LOAD, POSITION_LIST, POSITION_DEFAULT, POSITION_DELETE, LABEL, RESET, STATUS };
+    enum class EsRequestKind : int { ACQUIRE, RELEASE, NONE, TRACK, RANGE, AUTOZOOM, CINEMATIC, VOICE, POSITION, POSITION_SAVE, POSITION_LOAD, POSITION_LIST, POSITION_DEFAULT, POSITION_DELETE, LABEL, RESET, STATUS };
 
     enum class EsLabel : int { OFF, ON, ACTIVE, ALL, AUTO, DAY, NIGHT, CARD, RADAR };
 
@@ -572,6 +572,11 @@ namespace protocol {
          * positionDelete, may be for acquire, and is null for any other kind.
          */
         std::optional<std::string> view;
+        /**
+         * Whether the camera follows whichever aircraft is transmitting: given for voice, and only
+         * for voice.
+         */
+        std::optional<bool> voice;
     };
 
     enum class EsRequestType : int { ES_REQUEST };
@@ -1465,6 +1470,7 @@ namespace protocol {
         x.panDegPerSecond = get_stack_optional<double>(j, "panDegPerSecond");
         x.rangeNm = get_stack_optional<double>(j, "rangeNm");
         x.view = get_stack_optional<std::string>(j, "view");
+        x.voice = get_stack_optional<bool>(j, "voice");
     }
 
     inline void to_json(json & j, const EsCommand & x) {
@@ -1481,6 +1487,7 @@ namespace protocol {
         j["panDegPerSecond"] = x.panDegPerSecond;
         j["rangeNm"] = x.rangeNm;
         j["view"] = x.view;
+        j["voice"] = x.voice;
     }
 
     inline void from_json(const json & j, EsRequest& x) {
@@ -2006,6 +2013,7 @@ namespace protocol {
             {"range", EsRequestKind::RANGE},
             {"autozoom", EsRequestKind::AUTOZOOM},
             {"cinematic", EsRequestKind::CINEMATIC},
+            {"voice", EsRequestKind::VOICE},
             {"position", EsRequestKind::POSITION},
             {"positionSave", EsRequestKind::POSITION_SAVE},
             {"positionLoad", EsRequestKind::POSITION_LOAD},
@@ -2032,6 +2040,7 @@ namespace protocol {
             case EsRequestKind::RANGE: j = "range"; break;
             case EsRequestKind::AUTOZOOM: j = "autozoom"; break;
             case EsRequestKind::CINEMATIC: j = "cinematic"; break;
+            case EsRequestKind::VOICE: j = "voice"; break;
             case EsRequestKind::POSITION: j = "position"; break;
             case EsRequestKind::POSITION_SAVE: j = "positionSave"; break;
             case EsRequestKind::POSITION_LOAD: j = "positionLoad"; break;
