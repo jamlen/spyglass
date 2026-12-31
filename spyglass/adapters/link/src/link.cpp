@@ -70,6 +70,11 @@ const json_validator& browserRequestValidator() {
     return validator;
 }
 
+const json_validator& uiRequestValidator() {
+    static const json_validator validator = validatorFor(protocol::schema::uiRequest);
+    return validator;
+}
+
 const json_validator& deckRequestValidator() {
     static const json_validator validator = validatorFor(protocol::schema::deckRequest);
     return validator;
@@ -149,6 +154,10 @@ Parsed<protocol::EsStatus> parseEsStatus(std::string_view datagram) {
     return parse<protocol::EsStatus>(datagram, esStatusValidator());
 }
 
+Parsed<protocol::UiRequest> parseUiRequest(std::string_view message) {
+    return parse<protocol::UiRequest>(message, uiRequestValidator());
+}
+
 Parsed<protocol::DeckRequest> parseDeckRequest(std::string_view message) {
     return parse<protocol::DeckRequest>(message, deckRequestValidator());
 }
@@ -176,6 +185,14 @@ std::string encode(const protocol::EsStatus& message) { return json(message).dum
 std::string encode(const protocol::BrowserStatus& message) { return json(message).dump(); }
 
 std::string encode(const protocol::DeckStatus& message) { return json(message).dump(); }
+
+std::string encode(const protocol::UiState& message) {
+    return json(message).dump(-1, ' ', false, json::error_handler_t::replace);
+}
+
+std::string encode(const protocol::UiLog& message) {
+    return json(message).dump(-1, ' ', false, json::error_handler_t::replace);
+}
 
 std::string encode(const protocol::SavedViews& saved) { return json(saved).dump(); }
 

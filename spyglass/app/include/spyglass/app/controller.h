@@ -68,7 +68,9 @@ enum class DeckKind { StreamDeck, StreamDock };
 inline constexpr Clock::duration kDeckSilence = std::chrono::seconds(3);
 inline constexpr Clock::duration kDeckStatusResend = std::chrono::seconds(1);
 inline constexpr Clock::duration kDeckStatusEvery = std::chrono::milliseconds(100);
-/// The most aircraft it is told of: the schema's limit.
+/// The shortest gap between the states sent to Spyglass's window (ADR 0021 rule 4).
+inline constexpr Clock::duration kUiStateEvery = std::chrono::milliseconds(100);
+/// The most aircraft a deck or the window is told of: the schema's limit.
 inline constexpr std::size_t kDeckMaxNearby = 60;
 
 /// The most saved views the browser is told of: the schema's limit.
@@ -219,8 +221,19 @@ class Controller {
     /// held.
     bool neighboursWanted() const;
 
+    /// Whether Spyglass's window shows, and so wants `uiState`: from its start or a restored window, a whole
+    /// one.
+    void windowShown(bool shown);
+
+    /// Carries out what the user chose in the window (ADR 0021 rule 4). Returns what to show in the console;
+    /// the answer also goes to the window.
+    std::vector<std::string> received(const protocol::UiRequest& request, Clock::time_point now);
+
+    /// The state to send the window now: on a change, at most every `kUiStateEvery`, while it shows.
+    std::optional<protocol::UiState> uiState(Clock::time_point now);
+
     /// Whether the sim is to look for the aircraft near the camera in any direction: while the camera is held
-    /// and the Stream Deck shows them.
+    /// and the Stream Deck or the window shows them.
     bool nearbyWanted() const;
 
     /// Gives an aircraft's flight plan from VATSIM's data, or null.
@@ -252,7 +265,7 @@ class Controller {
     std::optional<protocol::XplaneLabels> xplaneLabels(const PlanOf& plan, bool night, Clock::time_point now);
 
     /// The aircraft whose route the label needs and EuroScope doesn't give, to look up in VATSIM's data.
-    /// Nothing while the label is off, so nothing is downloaded for it.
+    /// Nothing while neither the label nor the window shows it, so nothing is downloaded for it.
     std::optional<std::string> planWanted() const;
 
     /// What VATSIM's data says of the aircraft `planWanted` named.
@@ -468,6 +481,17 @@ class Controller {
     };
     std::array<Deck, 2> decks_{};
     bool deckAlive() const;
+    // Presses of the look and zoom keys, from a deck or the window; nothing while the camera isn't held.
+    void turn(std::int64_t right, std::int64_t up, std::int64_t in, std::vector<std::string>& out);
+    // What a deck and the window are told of the camera and the aircraft followed.
+    protocol::BrowserCamera cameraState() const;
+    std::optional<protocol::DeckFollowing> deckFollowing() const;
+    std::optional<double> shownZoom() const;
+    // The window (ADR 0021).
+    bool windowShown_ = false;
+    std::optional<protocol::UiAnswer> uiAnswer_;
+    std::optional<protocol::UiState> uiSent_;
+    Clock::time_point uiCheckedAt_{};
     Clock::time_point deckCheckedAt_{};
     std::optional<protocol::DeckStatus> deckSent_;
     Clock::time_point deckSentAt_{};
