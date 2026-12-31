@@ -51,8 +51,8 @@ ids (ADR 0011). This link does the same.
 2. **`esRequest` carries the user's latest request, with an id, until the
    app answers it.** A request is a console command with its arguments:
    `track` with a callsign, `autozoom` with its setting, `cinematic` with
-   on or off and maybe a speed, `range` with a distance, `label` with which aircraft or which look
-   (ADR 0015), `position` with a latitude, a longitude and maybe an
+   on or off and maybe a speed, `voice` with on or off and maybe a time
+   (ADR 0023), `range` with a distance, `label` with which aircraft or which look (ADR 0015), `position` with a latitude, a longitude and maybe an
    altitude, `positionSave`,
    `positionLoad`, `positionDefault` or `positionDelete` with a view's name
    and maybe an ICAO, `positionList` with maybe an ICAO, `acquire` with

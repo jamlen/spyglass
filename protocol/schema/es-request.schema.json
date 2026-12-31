@@ -38,6 +38,7 @@
                 "range",
                 "autozoom",
                 "cinematic",
+                "voice",
                 "position",
                 "positionSave",
                 "positionLoad",
@@ -88,6 +89,22 @@
               "minimum": 10,
               "maximum": 120,
               "description": "The fastest the camera swings to a new target, in degrees a second: may be given for cinematic, and only for cinematic; null leaves it as it is."
+            },
+            "voice": {
+              "type": [
+                "boolean",
+                "null"
+              ],
+              "description": "Whether the camera follows whichever aircraft is transmitting: given for voice, and only for voice."
+            },
+            "voiceStaySeconds": {
+              "type": [
+                "number",
+                "null"
+              ],
+              "minimum": 1,
+              "maximum": 60,
+              "description": "The shortest time the camera stays with an aircraft that transmitted: may be given for voice, and only for voice; null leaves it as it is."
             },
             "rangeNm": {
               "type": [
@@ -416,6 +433,35 @@
               "else": {
                 "properties": {
                   "label": {
+                    "type": "null"
+                  }
+                }
+              }
+            },
+            {
+              "if": {
+                "properties": {
+                  "kind": {
+                    "const": "voice"
+                  }
+                }
+              },
+              "then": {
+                "required": [
+                  "voice"
+                ],
+                "properties": {
+                  "voice": {
+                    "type": "boolean"
+                  }
+                }
+              },
+              "else": {
+                "properties": {
+                  "voice": {
+                    "type": "null"
+                  },
+                  "voiceStaySeconds": {
                     "type": "null"
                   }
                 }

@@ -37,7 +37,7 @@ protocol::AirportViews at(const char* icao, const Named& views,
 }
 
 protocol::SavedViews saved(std::vector<protocol::AirportViews> airports) {
-    return {std::move(airports), std::nullopt, std::nullopt, std::nullopt};
+    return {std::move(airports), std::nullopt, std::nullopt, std::nullopt, std::nullopt};
 }
 
 Controller with(const protocol::SavedViews& views) {

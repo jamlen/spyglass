@@ -122,6 +122,8 @@ TEST_CASE("help lists every command") {
           "autozoom off|on|spotter         zoom with the target's distance (spotter: close up), or stop\n"
           "cinematic on|off                swing the camera to a new aircraft, or jump straight to it\n"
           "cinematic <deg/s>               swing no faster than this: 10 to 120, 30 to start with\n"
+          "voice on|off                    aim at whichever aircraft is transmitting, from TrackAudio\n"
+          "voice <seconds>                 stay at least this long on each: 1 to 60, 4 to start with\n"
           "labels off|on|active|all        label the aircraft, or also those near the camera (active: not "
           "parked)\n"
           "labels auto|day|night           dark labels at night in the sim, or always light or dark\n"
@@ -231,6 +233,27 @@ TEST_CASE("cinematic takes speeds from 10 to 120") {
     CHECK(usage(parse("cinematic 9.9")) == expected);
     CHECK(usage(parse("cinematic 121")) == expected);
     CHECK(usage(parse("cinematic -30")) == expected);
+}
+
+TEST_CASE("voice parses as on or off, and shows its usage for anything else") {
+    const auto on = parse("voice on");
+    CHECK((is<Voice>(on) && std::get<Voice>(std::get<Command>(on)).on));
+    const auto off = parse("Voice OFF");
+    CHECK((is<Voice>(off) && !std::get<Voice>(std::get<Command>(off)).on));
+    CHECK(usage(parse("voice")) == "usage: voice on|off, or voice <seconds>");
+    CHECK(usage(parse("voice on 118.5")) == "usage: voice on|off, or voice <seconds>");
+}
+
+TEST_CASE("voice parses as a time from 1 to 60 seconds, which turns it on") {
+    const auto parsed = parse("voice 7.5");
+    REQUIRE(is<Voice>(parsed));
+    CHECK(std::get<Voice>(std::get<Command>(parsed)).on);
+    CHECK(std::get<Voice>(std::get<Command>(parsed)).staySeconds == 7.5);
+    CHECK(is<Voice>(parse("voice 1")));
+    CHECK(is<Voice>(parse("voice 60")));
+    const std::string expected = "voice's time on each aircraft must be from 1 to 60 seconds";
+    CHECK(usage(parse("voice 0")) == expected);
+    CHECK(usage(parse("voice 61")) == expected);
 }
 
 TEST_CASE("range parses as a distance from 1 to 20 NM") {

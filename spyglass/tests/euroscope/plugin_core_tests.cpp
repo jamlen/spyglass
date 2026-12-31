@@ -135,6 +135,17 @@ TEST_CASE(".spyglass cinematic asks the app to swing the camera or not") {
     CHECK_FALSE(request.panDegPerSecond);
 }
 
+TEST_CASE(".spyglass voice asks the app to follow whoever transmits, or not") {
+    PluginCore core = heard();
+    core.command(".spyglass voice on", kT0);
+    const auto request = sent(core);
+    CHECK(request.kind == protocol::EsRequestKind::VOICE);
+    CHECK(request.voice == true);
+    CHECK_FALSE(request.voiceStaySeconds);
+    core.command(".spyglass voice 8", kT0);
+    CHECK(sent(core).voiceStaySeconds == 8);
+}
+
 TEST_CASE(".spyglass range passes on the distance") {
     PluginCore core = heard();
     core.command(".spyglass range 10", kT0);

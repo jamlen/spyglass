@@ -100,6 +100,13 @@ struct Cinematic {
     /// `rig::kFastestPanDegPerSecond`; nothing keeps the speed set before.
     std::optional<double> panDegPerSecond = std::nullopt;
 };
+/// Have the camera follow whichever aircraft is transmitting, or not (ADR 0023).
+struct Voice {
+    bool on;
+    /// The shortest time the camera stays with each, from `session::kShortestVoiceStaySeconds` to
+    /// `session::kLongestVoiceStaySeconds`; nothing keeps the time set before.
+    std::optional<double> staySeconds = std::nullopt;
+};
 /// Which aircraft have a label (ADR 0015).
 enum class LabelMode {
     /// None.
@@ -166,7 +173,7 @@ struct Quit {};
 using Command =
     std::variant<Acquire, Release, Position, SaveView, LoadView, ListViews, DefaultView, DeleteView,
                  UndeleteView, ImportViews, ExportViews, Track, ClearTarget, SetRange, AutoZoom, Cinematic,
-                 Label, SetLabelLook, SetLabelStyle, Radar, SetClickKey, Reset, Status, Help, Quit>;
+                 Voice, Label, SetLabelLook, SetLabelStyle, Radar, SetClickKey, Reset, Status, Help, Quit>;
 
 /// A line that isn't a command, with the line to show the user.
 struct Usage {

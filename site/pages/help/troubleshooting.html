@@ -20,6 +20,14 @@
 <h2 id="stops">It stops following an aircraft</h2>
 <p>Spyglass lets go once the aircraft is more than 5 NM from the camera and moving away. The camera then goes back to its view.</p>
 
+<h2 id="voice">The camera doesn't go to the aircraft that is talking</h2>
+<ul>
+<li>Type <code>voice on</code>, and have the camera: <code>acquire</code>.</li>
+<li>TrackAudio must be running and connected on the same PC, with RX on for that frequency. Type <code>status</code>: the <strong>voice</strong> line says if Spyglass has found it. The older Audio for VATSIM client doesn't work with this.</li>
+<li>The aircraft must be in your sim, within 5 NM of the camera or whatever you set with <code>range</code>, or on approach within 10 NM.</li>
+<li>If you chose an aircraft yourself, type <code>none</code>.</li>
+</ul>
+
 <h2 id="lost">It loses the camera</h2>
 <p>Changing view in the sim takes the camera from Spyglass, and so can another add-on that controls it. Type <code>acquire</code> to take it back.</p>
 

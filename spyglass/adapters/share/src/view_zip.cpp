@@ -122,7 +122,8 @@ std::variant<protocol::SavedViews, ShareError> read(const std::filesystem::path&
     auto parsed = parse(text);
     // As from a zip, only the views: the sender's settings aren't the reader's.
     if (auto* views = std::get_if<protocol::SavedViews>(&parsed))
-        return protocol::SavedViews{std::move(views->airports), std::nullopt, std::nullopt, std::nullopt};
+        return protocol::SavedViews{std::move(views->airports), std::nullopt, std::nullopt, std::nullopt,
+                                    std::nullopt};
     return parsed;
 }
 
