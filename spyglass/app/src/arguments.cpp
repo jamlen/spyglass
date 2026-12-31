@@ -40,7 +40,7 @@ std::string helpText() {
            "usage: " +
            std::string(kUsage) +
            "\n\n"
-           "--window also opens a window, a trial of what will replace the terminal.\n\n"
+           "--window opens Spyglass's window, now and each time it starts, as `ui on` does.\n\n"
            "Run it without options, then type these commands:\n" +
            console::helpText();
 }

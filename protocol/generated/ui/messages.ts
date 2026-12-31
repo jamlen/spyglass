@@ -1,12 +1,16 @@
 // To read and write JSON:
 //
-//   import { Convert, UIRequest, UIState, UILog } from "./messages";
+//   import { Convert, UIRequest, UIState, UILog, PhoneHello, PhoneWelcome } from "./messages";
 //   const uIRequest = Convert.toUIRequest(json);
 //   const json = Convert.uIRequestToJson(uIRequest);
 //   const uIState = Convert.toUIState(json);
 //   const json = Convert.uIStateToJson(uIState);
 //   const uILog = Convert.toUILog(json);
 //   const json = Convert.uILogToJson(uILog);
+//   const phoneHello = Convert.toPhoneHello(json);
+//   const json = Convert.phoneHelloToJson(phoneHello);
+//   const phoneWelcome = Convert.toPhoneWelcome(json);
+//   const json = Convert.phoneWelcomeToJson(phoneWelcome);
 
 /**
  * Window to app: one choice the user made there (ADR 0021 rule 4).
@@ -17,7 +21,8 @@ export interface UIRequest {
      */
     command: null | string;
     /**
-     * One more than the last, for its answer to name.
+     * For its answer to name: one more than the last, from 1 in the window and from anywhere on
+     * a phone.
      */
     id: number;
     /**
@@ -28,6 +33,11 @@ export interface UIRequest {
      * Presses of the look and zoom keys, as in the sim (ADR 0012).
      */
     press: UIPress | null;
+    /**
+     * The window's colours (ADR 0021 rule 11); system: as the computer is set; null: as they
+     * are.
+     */
+    theme: UITheme | null;
     type:  "uiRequest";
     v:     number;
 }
@@ -61,6 +71,11 @@ export interface UIPress {
      */
     zoomIn: number;
 }
+
+/**
+ * The window's colours (ADR 0021 rule 11); system: as the computer is set.
+ */
+export type UITheme = "system" | "light" | "dark";
 
 /**
  * App to its window: everything the window shows but the log (ADR 0021 rule 4).
@@ -125,13 +140,13 @@ export interface UIState {
      */
     nearby: UIAircraft[];
     /**
-     * Whether it is night in the sim, where the camera is. False if that isn't known.
-     */
-    night: boolean;
-    /**
      * The fastest it swings there.
      */
     panDegPerSecond: number;
+    /**
+     * Phones and tablets (ADR 0024); null on one of them.
+     */
+    phone: UIPhone | null;
     /**
      * How far from the camera an aircraft can be followed.
      */
@@ -140,9 +155,13 @@ export interface UIState {
     /**
      * The sim connected, or null.
      */
-    sim:  UISim | null;
-    type: "uiState";
-    v:    number;
+    sim: UISim | null;
+    /**
+     * The window's colours (ADR 0021 rule 11); system: as the computer is set.
+     */
+    theme: UITheme;
+    type:  "uiState";
+    v:     number;
     /**
      * The saved views, those of the airport in context first.
      */
@@ -284,6 +303,27 @@ export interface UIAircraft {
     phase: AircraftPhase | null;
 }
 
+export interface UIPhone {
+    /**
+     * What to open on one; null: this PC is on no home network.
+     */
+    address: null | string;
+    /**
+     * The six digits to type there, while a code works.
+     */
+    code:      null | string;
+    connected: number;
+    /**
+     * Why it can't listen.
+     */
+    failure: null | string;
+    /**
+     * Whether Spyglass listens for them.
+     */
+    on:     boolean;
+    paired: number;
+}
+
 export type UISim = "msfs" | "xplane";
 
 export interface UIView {
@@ -319,6 +359,43 @@ export interface UILogLine {
     text: string;
 }
 
+/**
+ * Phone or tablet to app: its first message, with one of the two (ADR 0024 rule 7).
+ */
+export interface PhoneHello {
+    /**
+     * The code that Spyglass shows on the PC.
+     */
+    code: null | string;
+    /**
+     * The key it was given when it was paired.
+     */
+    key:  null | string;
+    type: "phoneHello";
+    v:    number;
+}
+
+/**
+ * App to phone or tablet: the answer to its phoneHello. After a refusal the connection
+ * closes.
+ */
+export interface PhoneWelcome {
+    /**
+     * The key it has from now on; null when it had one, or was refused.
+     */
+    key: null | string;
+    /**
+     * Why it was refused, to show the user; null: it wasn't.
+     */
+    refused: null | string;
+    /**
+     * Names this run of Spyglass: a page that met another has to load itself again.
+     */
+    run:  string;
+    type: "phoneWelcome";
+    v:    number;
+}
+
 // Converts JSON strings to/from your types
 // and asserts the results of JSON.parse at runtime
 export class Convert {
@@ -344,6 +421,22 @@ export class Convert {
 
     public static uILogToJson(value: UILog): string {
         return JSON.stringify(uncast(value, r("UILog")), null, 2);
+    }
+
+    public static toPhoneHello(json: string): PhoneHello {
+        return cast(JSON.parse(json), r("PhoneHello"));
+    }
+
+    public static phoneHelloToJson(value: PhoneHello): string {
+        return JSON.stringify(uncast(value, r("PhoneHello")), null, 2);
+    }
+
+    public static toPhoneWelcome(json: string): PhoneWelcome {
+        return cast(JSON.parse(json), r("PhoneWelcome"));
+    }
+
+    public static phoneWelcomeToJson(value: PhoneWelcome): string {
+        return JSON.stringify(uncast(value, r("PhoneWelcome")), null, 2);
     }
 }
 
@@ -536,6 +629,7 @@ const typeMap: any = {
         { json: "id", js: "id", typ: n(i(0), 1, undefined) },
         { json: "map", js: "map", typ: u(r("UINewMap"), null) },
         { json: "press", js: "press", typ: u(r("UIPress"), null) },
+        { json: "theme", js: "theme", typ: u(r("UITheme"), null) },
         { json: "type", js: "type", typ: r("UIRequestType") },
         { json: "v", js: "v", typ: i(0) },
     ], false),
@@ -567,11 +661,12 @@ const typeMap: any = {
         { json: "map", js: "map", typ: r("UIMap") },
         { json: "moved", js: "moved", typ: true },
         { json: "nearby", js: "nearby", typ: a(r("UIAircraft"), undefined, 60) },
-        { json: "night", js: "night", typ: true },
         { json: "panDegPerSecond", js: "panDegPerSecond", typ: 3.14 },
+        { json: "phone", js: "phone", typ: u(r("UIPhone"), null) },
         { json: "rangeNm", js: "rangeNm", typ: 3.14 },
         { json: "seq", js: "seq", typ: n(i(0), 0, undefined) },
         { json: "sim", js: "sim", typ: u(r("UISim"), null) },
+        { json: "theme", js: "theme", typ: r("UITheme") },
         { json: "type", js: "type", typ: r("UIStateType") },
         { json: "v", js: "v", typ: i(0) },
         { json: "views", js: "views", typ: a(r("UIView"), undefined, 200) },
@@ -617,6 +712,14 @@ const typeMap: any = {
         { json: "origin", js: "origin", typ: u(null, s("", undefined, 4)) },
         { json: "phase", js: "phase", typ: u(r("AircraftPhase"), null) },
     ], false),
+    "UIPhone": o([
+        { json: "address", js: "address", typ: u(null, "") },
+        { json: "code", js: "code", typ: u(null, "") },
+        { json: "connected", js: "connected", typ: n(i(0), 0, undefined) },
+        { json: "failure", js: "failure", typ: u(null, "") },
+        { json: "on", js: "on", typ: true },
+        { json: "paired", js: "paired", typ: n(i(0), 0, undefined) },
+    ], false),
     "UIView": o([
         { json: "headingDeg", js: "headingDeg", typ: n(3.14, 0, undefined) },
         { json: "icao", js: "icao", typ: p("^[A-Z]{4}$") },
@@ -635,6 +738,24 @@ const typeMap: any = {
         { json: "at", js: "at", typ: n(i(0), 0, undefined) },
         { json: "text", js: "text", typ: "" },
     ], false),
+    "PhoneHello": o([
+        { json: "code", js: "code", typ: u(null, p("^[0-9]{6}$")) },
+        { json: "key", js: "key", typ: u(null, p("^[0-9a-f]{32}$")) },
+        { json: "type", js: "type", typ: r("PhoneHelloType") },
+        { json: "v", js: "v", typ: i(0) },
+    ], false),
+    "PhoneWelcome": o([
+        { json: "key", js: "key", typ: u(null, p("^[0-9a-f]{32}$")) },
+        { json: "refused", js: "refused", typ: u(null, "") },
+        { json: "run", js: "run", typ: "" },
+        { json: "type", js: "type", typ: r("PhoneWelcomeType") },
+        { json: "v", js: "v", typ: i(0) },
+    ], false),
+    "UITheme": [
+        "system",
+        "light",
+        "dark",
+    ],
     "UIRequestType": [
         "uiRequest",
     ],
@@ -679,6 +800,12 @@ const typeMap: any = {
     ],
     "UILogType": [
         "uiLog",
+    ],
+    "PhoneHelloType": [
+        "phoneHello",
+    ],
+    "PhoneWelcomeType": [
+        "phoneWelcome",
     ],
 };
 

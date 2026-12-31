@@ -450,9 +450,15 @@
       "maxLength": 100,
       "description": "Why the sim took the camera back, as in `you changed view in MSFS`, until it is taken again; null otherwise."
     },
-    "night": {
-      "type": "boolean",
-      "description": "Whether it is night in the sim, where the camera is. False if that isn't known."
+    "theme": {
+      "type": "string",
+      "title": "UiTheme",
+      "enum": [
+        "system",
+        "light",
+        "dark"
+      ],
+      "description": "The window's colours (ADR 0021 rule 11); system: as the computer is set."
     },
     "map": {
       "type": "object",
@@ -486,6 +492,62 @@
         "rangeNm"
       ],
       "additionalProperties": false
+    },
+    "phone": {
+      "description": "Phones and tablets (ADR 0024); null on one of them.",
+      "anyOf": [
+        {
+          "type": "object",
+          "title": "UiPhone",
+          "properties": {
+            "on": {
+              "type": "boolean",
+              "description": "Whether Spyglass listens for them."
+            },
+            "address": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "description": "What to open on one; null: this PC is on no home network."
+            },
+            "code": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "description": "The six digits to type there, while a code works."
+            },
+            "connected": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "paired": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "failure": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "description": "Why it can't listen."
+            }
+          },
+          "required": [
+            "on",
+            "address",
+            "code",
+            "connected",
+            "paired",
+            "failure"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "null"
+        }
+      ]
     }
   },
   "required": [
@@ -497,7 +559,7 @@
     "camera",
     "cameraAt",
     "lost",
-    "night",
+    "theme",
     "following",
     "autoZoom",
     "zoom",
@@ -514,7 +576,8 @@
     "views",
     "nearby",
     "answer",
-    "map"
+    "map",
+    "phone"
   ],
   "additionalProperties": false
 }

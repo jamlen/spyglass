@@ -226,6 +226,32 @@ TEST_CASE("ranges the map can't have are refused") {
     }
 }
 
+TEST_CASE("ui on and off open and close the window, and are kept between runs") {
+    Controller c = connected();
+    CHECK_FALSE(c.uiWanted());
+    CHECK(c.command(console::Ui{false}, kT0) == std::vector<std::string>{"ui already off"});
+    c.command(console::Ui{true}, kT0);
+    CHECK(c.uiWanted());
+    CHECK(c.command(console::Ui{true}, kT0) == std::vector<std::string>{"ui already on"});
+    Controller next = connected();
+    next.restoreUi(c.uiSetting());
+    CHECK(next.uiWanted());
+    c.command(console::Ui{false}, kT0);
+    CHECK_FALSE(c.uiWanted());
+    next.restoreUi(c.uiSetting());
+    CHECK_FALSE(next.uiWanted());
+}
+
+TEST_CASE("a window that failed is opened again when asked for, and at the next start") {
+    Controller c = connected();
+    c.command(console::Ui{true}, kT0);
+    CHECK(c.uiFailed("this PC has no WebView2").size() == 1);
+    CHECK_FALSE(c.uiWanted());
+    CHECK(c.uiSetting() == "on");
+    c.command(console::Ui{true}, kT0);
+    CHECK(c.uiWanted());
+}
+
 TEST_CASE("the window gets the saved views and which is the airport's default") {
     Controller c = shownIn(holding());
     c.received(chooses(1, "position save EGKK tower"), kT0);
@@ -246,10 +272,10 @@ TEST_CASE("a state fits its schema, and is sent as UTF-8 whatever it holds") {
 
 TEST_CASE("a request from the page is checked") {
     const auto good = link::parseUiRequest(
-        R"({"v":2,"type":"uiRequest","id":1,"command":"release","press":null,"map":null})");
+        R"({"v":2,"type":"uiRequest","id":1,"command":"release","press":null,"map":null,"theme":null})");
     CHECK(std::get<protocol::UiRequest>(good).command == "release");
-    const auto bad =
-        link::parseUiRequest(R"({"v":2,"type":"uiRequest","id":0,"command":null,"press":null,"map":null})");
+    const auto bad = link::parseUiRequest(
+        R"({"v":2,"type":"uiRequest","id":0,"command":null,"press":null,"map":null,"theme":null})");
     CHECK(std::get<link::LinkError>(bad).error == link::ParseError::Schema);
 }
 
@@ -341,10 +367,18 @@ TEST_CASE("the window is told why the sim took the camera back, until it is held
     CHECK_FALSE(stateNow(c, kT0 + 3s).lost);
 }
 
-TEST_CASE("the window is told when it is night in the sim") {
-    using namespace std::chrono;
-    Controller c = shownIn(holding());
-    const label::Utc midnight = sys_days{2026y / 12 / 30}, noon = midnight + 12h;
-    CHECK(c.uiState(kT0 + 1s, {}, midnight)->night);
-    CHECK_FALSE(c.uiState(kT0 + 2s, {}, noon)->night);
+TEST_CASE("the window's colours are the system's until chosen, and are kept between runs") {
+    Controller c = shownIn(connected());
+    CHECK(stateNow(c).theme == protocol::UiTheme::SYSTEM);
+    auto dark = chooses(1, std::nullopt);
+    dark.theme = protocol::UiTheme::DARK;
+    CHECK(c.received(dark, kT0).empty());
+    CHECK(stateNow(c, kT0 + 2s).theme == protocol::UiTheme::DARK);
+    c.received(chooses(2, "release"), kT0);
+    CHECK(c.themeSetting() == "dark");
+    Controller next = connected();
+    next.restoreTheme(c.themeSetting());
+    CHECK(next.themeSetting() == "dark");
+    next.restoreTheme("pink");
+    CHECK(next.themeSetting() == "dark");
 }

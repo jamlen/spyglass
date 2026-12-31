@@ -55,6 +55,10 @@ std::string usage(console::ClickKey key);
 inline constexpr const char* kShareInConsole =
     "Spyglass: position import and position export only work in Spyglass's own window";
 
+/// What `.spyglass phone` answers: a stream of the radar screen must not show the code.
+inline constexpr const char* kPhoneInSpyglass =
+    "Spyglass: phone only works in Spyglass's own window, which shows the code to type";
+
 /// What `.spyglass position undo` answers.
 inline constexpr const char* kUndoInSpyglass = "Spyglass: position undo only works in Spyglass's own window";
 

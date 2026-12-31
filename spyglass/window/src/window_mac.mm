@@ -5,7 +5,7 @@
 #include <atomic>
 #include <utility>
 
-#include "page.h"
+#include "spyglass/page.h"
 #include "spyglass/window/window.h"
 #include "words.h"
 
@@ -109,7 +109,7 @@
 - (void)userClosed {
     if (_told) return;
     _told = YES;
-    // The app gives the camera back first, then calls `close`.
+    // The app gives the camera back first, then no longer wants the window.
     [_window orderOut:nil];
     [self pass];
     _events->closed();
@@ -133,8 +133,20 @@
         [self resize:said == spyglass::window::kSmall];
         return;
     }
+    if (said.starts_with(spyglass::window::kColours)) {
+        [self colourFrame:said.substr(spyglass::window::kColours.size())];
+        return;
+    }
     _events->received(said);
     [self pass];
+}
+
+// The page sees the window's own colours as the system's, so those are only set to what the user chose.
+- (void)colourFrame:(const std::string&)colours {
+    NSAppearanceName name = nil;
+    if (colours.starts_with("light")) name = NSAppearanceNameAqua;
+    if (colours.starts_with("dark")) name = NSAppearanceNameDarkAqua;
+    _window.appearance = name ? [NSAppearance appearanceNamed:name] : nil;
 }
 
 // The window keeps its top left corner.
@@ -165,14 +177,27 @@
 
 namespace spyglass::window {
 
+namespace {
+
+// Nothing handles macOS's events while there is no window. Without this the closed window stays on the
+// screen, and the hiding that comes with leaving the Dock waits for the next window, and hides that.
+void settle() {
+    NSDate* const until = [NSDate dateWithTimeIntervalSinceNow:0.3];
+    while (NSEvent* event = [NSApp nextEventMatchingMask:NSEventMaskAny
+                                               untilDate:until
+                                                  inMode:NSDefaultRunLoopMode
+                                                 dequeue:YES])
+        [NSApp sendEvent:event];
+}
+
+}  // namespace
+
 struct Window::Impl {
     Events events;
     // The page is to be passed its messages, so it needn't be asked again.
     std::atomic<bool> poked{false};
+    // Only touched on the main thread.
     SpyglassHost* host = nil;
-    // Whether `run` is to end, and whether it can be told to: only touched on the main thread.
-    bool closing = false;
-    bool running = false;
 };
 
 Window::Window(std::filesystem::path, Events events) : impl_(std::make_unique<Impl>()) {
@@ -181,7 +206,7 @@ Window::Window(std::filesystem::path, Events events) : impl_(std::make_unique<Im
 
 Window::~Window() = default;
 
-std::optional<Failure> Window::run() {
+std::optional<Failure> Window::run(Opening) {
     @autoreleasepool {
         [NSApplication sharedApplication];
         [NSApp setActivationPolicy:NSApplicationActivationPolicyRegular];
@@ -194,12 +219,13 @@ std::optional<Failure> Window::run() {
                                      NSActivityLatencyCritical
                               reason:@"answering the sim's frames"];
         [host open];
-        impl_->running = true;
         [NSApp run];
-        impl_->running = false;
         impl_->host = nil;
         [host shut];
         NSApp.delegate = nil;
+        // Or its icon stays in the Dock, for a program with no window.
+        [NSApp setActivationPolicy:NSApplicationActivationPolicyProhibited];
+        settle();
         [NSProcessInfo.processInfo endActivity:awake];
     }
     return std::nullopt;
@@ -208,18 +234,15 @@ std::optional<Failure> Window::run() {
 void Window::poke() {
     Impl* const impl = impl_.get();
     if (impl->poked.exchange(true)) return;
-    dispatch_async(dispatch_get_main_queue(), ^{
-      impl->poked = false;
-      [impl->host pass];
-    });
-}
-
-void Window::close() {
-    Impl* const impl = impl_.get();
     // It waits its turn there until `run` runs the main thread's queue.
     dispatch_async(dispatch_get_main_queue(), ^{
-      if (!impl->running || impl->closing) return;
-      impl->closing = true;
+      impl->poked = false;
+      // Handled by `settle`: there is no window to tell.
+      if (!impl->host) return;
+      if (impl->events.wanted()) {
+          [impl->host pass];
+          return;
+      }
       [NSApp stop:nil];
       // `stop` takes hold after the next event.
       [NSApp postEvent:[NSEvent otherEventWithType:NSEventTypeApplicationDefined

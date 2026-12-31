@@ -811,6 +811,7 @@ inline constexpr const char* esRequest = R"schema({
                 "none",
                 "track",
                 "range",
+                "ui",
                 "autozoom",
                 "cinematic",
                 "voice",
@@ -864,6 +865,13 @@ inline constexpr const char* esRequest = R"schema({
               "minimum": 10,
               "maximum": 120,
               "description": "The fastest the camera swings to a new target, in degrees a second: may be given for cinematic, and only for cinematic; null leaves it as it is."
+            },
+            "ui": {
+              "type": [
+                "boolean",
+                "null"
+              ],
+              "description": "Whether Spyglass's window is to be open: given for ui, and only for ui."
             },
             "voice": {
               "type": [
@@ -1029,6 +1037,32 @@ inline constexpr const char* esRequest = R"schema({
               "else": {
                 "properties": {
                   "rangeNm": {
+                    "type": "null"
+                  }
+                }
+              }
+            },
+            {
+              "if": {
+                "properties": {
+                  "kind": {
+                    "const": "ui"
+                  }
+                }
+              },
+              "then": {
+                "required": [
+                  "ui"
+                ],
+                "properties": {
+                  "ui": {
+                    "type": "boolean"
+                  }
+                }
+              },
+              "else": {
+                "properties": {
+                  "ui": {
                     "type": "null"
                   }
                 }
@@ -1661,6 +1695,96 @@ inline constexpr const char* labelFlight = R"schema({
 }
 )schema";
 
+/// `phone-hello.schema.json`, for validating messages against it.
+inline constexpr const char* phoneHello = R"schema({
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "phone-hello.schema.json",
+  "title": "PhoneHello",
+  "description": "Phone or tablet to app: its first message, with one of the two (ADR 0024 rule 7).",
+  "type": "object",
+  "properties": {
+    "v": {
+      "type": "integer",
+      "const": 2
+    },
+    "type": {
+      "type": "string",
+      "const": "phoneHello"
+    },
+    "code": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "pattern": "^[0-9]{6}$",
+      "description": "The code that Spyglass shows on the PC."
+    },
+    "key": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "pattern": "^[0-9a-f]{32}$",
+      "description": "The key it was given when it was paired."
+    }
+  },
+  "required": [
+    "v",
+    "type",
+    "code",
+    "key"
+  ],
+  "additionalProperties": false
+}
+)schema";
+
+/// `phone-welcome.schema.json`, for validating messages against it.
+inline constexpr const char* phoneWelcome = R"schema({
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "phone-welcome.schema.json",
+  "title": "PhoneWelcome",
+  "description": "App to phone or tablet: the answer to its phoneHello. After a refusal the connection closes.",
+  "type": "object",
+  "properties": {
+    "v": {
+      "type": "integer",
+      "const": 2
+    },
+    "type": {
+      "type": "string",
+      "const": "phoneWelcome"
+    },
+    "run": {
+      "type": "string",
+      "description": "Names this run of Spyglass: a page that met another has to load itself again."
+    },
+    "key": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "pattern": "^[0-9a-f]{32}$",
+      "description": "The key it has from now on; null when it had one, or was refused."
+    },
+    "refused": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "description": "Why it was refused, to show the user; null: it wasn't."
+    }
+  },
+  "required": [
+    "v",
+    "type",
+    "run",
+    "key",
+    "refused"
+  ],
+  "additionalProperties": false
+}
+)schema";
+
 /// `saved-views.schema.json`, for validating messages against it.
 inline constexpr const char* savedViews = R"schema({
   "$schema": "http://json-schema.org/draft-07/schema#",
@@ -1802,7 +1926,7 @@ inline constexpr const char* uiRequest = R"schema({
     "id": {
       "type": "integer",
       "minimum": 1,
-      "description": "One more than the last, for its answer to name."
+      "description": "For its answer to name: one more than the last, from 1 in the window and from anywhere on a phone."
     },
     "command": {
       "type": [
@@ -1891,6 +2015,23 @@ inline constexpr const char* uiRequest = R"schema({
           "type": "null"
         }
       ]
+    },
+    "theme": {
+      "description": "The window's colours (ADR 0021 rule 11); system: as the computer is set; null: as they are.",
+      "anyOf": [
+        {
+          "type": "string",
+          "title": "UiTheme",
+          "enum": [
+            "system",
+            "light",
+            "dark"
+          ]
+        },
+        {
+          "type": "null"
+        }
+      ]
     }
   },
   "required": [
@@ -1899,7 +2040,8 @@ inline constexpr const char* uiRequest = R"schema({
     "id",
     "command",
     "press",
-    "map"
+    "map",
+    "theme"
   ],
   "additionalProperties": false
 }
@@ -2358,9 +2500,15 @@ inline constexpr const char* uiState = R"schema({
       "maxLength": 100,
       "description": "Why the sim took the camera back, as in `you changed view in MSFS`, until it is taken again; null otherwise."
     },
-    "night": {
-      "type": "boolean",
-      "description": "Whether it is night in the sim, where the camera is. False if that isn't known."
+    "theme": {
+      "type": "string",
+      "title": "UiTheme",
+      "enum": [
+        "system",
+        "light",
+        "dark"
+      ],
+      "description": "The window's colours (ADR 0021 rule 11); system: as the computer is set."
     },
     "map": {
       "type": "object",
@@ -2394,6 +2542,62 @@ inline constexpr const char* uiState = R"schema({
         "rangeNm"
       ],
       "additionalProperties": false
+    },
+    "phone": {
+      "description": "Phones and tablets (ADR 0024); null on one of them.",
+      "anyOf": [
+        {
+          "type": "object",
+          "title": "UiPhone",
+          "properties": {
+            "on": {
+              "type": "boolean",
+              "description": "Whether Spyglass listens for them."
+            },
+            "address": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "description": "What to open on one; null: this PC is on no home network."
+            },
+            "code": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "description": "The six digits to type there, while a code works."
+            },
+            "connected": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "paired": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "failure": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "description": "Why it can't listen."
+            }
+          },
+          "required": [
+            "on",
+            "address",
+            "code",
+            "connected",
+            "paired",
+            "failure"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "null"
+        }
+      ]
     }
   },
   "required": [
@@ -2405,7 +2609,7 @@ inline constexpr const char* uiState = R"schema({
     "camera",
     "cameraAt",
     "lost",
-    "night",
+    "theme",
     "following",
     "autoZoom",
     "zoom",
@@ -2422,7 +2626,8 @@ inline constexpr const char* uiState = R"schema({
     "views",
     "nearby",
     "answer",
-    "map"
+    "map",
+    "phone"
   ],
   "additionalProperties": false
 }

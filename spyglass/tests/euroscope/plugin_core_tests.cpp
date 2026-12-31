@@ -135,6 +135,14 @@ TEST_CASE(".spyglass cinematic asks the app to swing the camera or not") {
     CHECK_FALSE(request.panDegPerSecond);
 }
 
+TEST_CASE(".spyglass ui asks the app to open its window or close it") {
+    PluginCore core = heard();
+    core.command(".spyglass ui on", kT0);
+    const auto request = sent(core);
+    CHECK(request.kind == protocol::EsRequestKind::UI);
+    CHECK(request.ui == true);
+}
+
 TEST_CASE(".spyglass voice asks the app to follow whoever transmits, or not") {
     PluginCore core = heard();
     core.command(".spyglass voice on", kT0);
@@ -285,6 +293,12 @@ TEST_CASE(".spyglass quit says only the console quits") {
 TEST_CASE(".spyglass quit asks the app nothing") {
     PluginCore core(kLoadMs);
     core.command(".spyglass quit", kT0);
+    CHECK_FALSE(core.outgoing(kT0).value().request.has_value());
+}
+
+TEST_CASE("phone from EuroScope says where it works, and asks the app nothing") {
+    PluginCore core(kLoadMs);
+    CHECK(core.command(".spyglass phone on", kT0) == Lines{euroscope::kPhoneInSpyglass});
     CHECK_FALSE(core.outgoing(kT0).value().request.has_value());
 }
 

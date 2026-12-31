@@ -234,6 +234,22 @@ Parsed range(const std::vector<std::string>& w) {
     return Command{SetRange{*range}};
 }
 
+Parsed ui(const std::vector<std::string>& w) {
+    const std::string setting = w.size() == 2 ? lower(w[1]) : "";
+    if (setting == "on") return Command{Ui{true}};
+    if (setting == "off") return Command{Ui{false}};
+    return Usage{"usage: ui on|off"};
+}
+
+Parsed phone(const std::vector<std::string>& w) {
+    const std::string setting = w.size() == 2 ? lower(w[1]) : "";
+    if (w.size() == 1) return Command{Phone{Phone::Ask::Code}};
+    if (setting == "on") return Command{Phone{Phone::Ask::On}};
+    if (setting == "off") return Command{Phone{Phone::Ask::Off}};
+    if (setting == "forget") return Command{Phone{Phone::Ask::Forget}};
+    return Usage{"usage: phone [on|off|forget]"};
+}
+
 Parsed label(const std::vector<std::string>& w) {
     const std::string setting = w.size() == 2 ? lower(w[1]) : "";
     if (setting == "off") return Command{Label{LabelMode::Off}};
@@ -298,6 +314,8 @@ Parsed parse(std::string_view line) {
     }
     if (name == "track") return track(w);
     if (name == "range") return range(w);
+    if (name == "ui") return ui(w);
+    if (name == "phone") return phone(w);
     if (name == "autozoom") return autoZoom(w);
     if (name == "cinematic") return cinematic(w);
     if (name == "voice") return voice(w);
@@ -350,6 +368,8 @@ std::string helpText(Front front) {
          "label the aircraft, or also those near the camera (active: not parked)"},
         {"labels auto|day|night", "dark labels at night in the sim, or always light or dark"},
         {"labels card|radar", "label with airline and route, or as a controller's radar label"},
+        {"ui on|off", "open Spyglass's window, now and at each start, or close it"},
+        {"phone [on|off|forget]", "open Spyglass on a phone or tablet at home, with the code it shows"},
         {"reset", "centre the aircraft again after the look keys"},
         {"status", "show the camera, target and X-Plane link"},
     };

@@ -93,6 +93,7 @@ protocol::EsCommand ask(protocol::EsRequestKind kind) {
             .lonDeg = std::nullopt,
             .panDegPerSecond = std::nullopt,
             .rangeNm = std::nullopt,
+            .ui = std::nullopt,
             .view = std::nullopt,
             .voice = std::nullopt,
             .voiceStaySeconds = std::nullopt};
@@ -117,8 +118,8 @@ protocol::EsCommand trackRequest(const rig::Callsign& callsign) {
 }
 
 // The request a console command makes from EuroScope (ADR 0013 rule 2): every command but help, radar
-// and click, which the plugin answers itself, and quit, position undo, position import and position export,
-// which EuroScope doesn't take.
+// and click, which the plugin answers itself, and quit, phone, position undo, position import and position
+// export, which EuroScope doesn't take.
 protocol::EsCommand requestFor(const console::Command& command) {
     using protocol::EsRequestKind;
     if (const auto* a = std::get_if<console::Acquire>(&command))
@@ -138,6 +139,11 @@ protocol::EsCommand requestFor(const console::Command& command) {
     if (std::holds_alternative<console::Reset>(command)) return ask(EsRequestKind::RESET);
     if (std::holds_alternative<console::Status>(command)) return ask(EsRequestKind::STATUS);
     if (const auto* t = std::get_if<console::Track>(&command)) return trackRequest(t->callsign);
+    if (const auto* u = std::get_if<console::Ui>(&command)) {
+        auto r = ask(EsRequestKind::UI);
+        r.ui = u->on;
+        return r;
+    }
     if (const auto* s = std::get_if<console::SetRange>(&command)) {
         auto r = ask(EsRequestKind::RANGE);
         r.rangeNm = s->range.nm();
@@ -244,6 +250,7 @@ std::vector<std::string> PluginCore::run(std::string_view line, Clock::time_poin
     if (std::holds_alternative<console::ImportViews>(*command) ||
         std::holds_alternative<console::ExportViews>(*command))
         return {kShareInConsole};
+    if (std::holds_alternative<console::Phone>(*command)) return {kPhoneInSpyglass};
     if (const auto* radar = std::get_if<console::Radar>(command)) {
         drawsOnRadar_ = radar->on;
         return {radar->on ? kRadarOn : radarOff(clickKey_)};
