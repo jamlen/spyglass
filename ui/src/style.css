@@ -92,6 +92,9 @@ td { height: 33px; padding: 0 14px 0 0; border-top: 1px solid var(--line); white
 td button { min-height: 32px; font-weight: 700; }
 tbody tr { cursor: pointer; }
 .number { text-align: right; }
+#stand-toggle { display: flex; align-items: center; gap: 12px; font-weight: 400; }
+#stand-toggle::after { content: ""; width: 6px; height: 6px; border: solid; border-width: 0 2px 2px 0; transform: translateY(-2px) rotate(45deg); }
+#stand-toggle[aria-expanded="true"]::after { transform: translateY(2px) rotate(225deg); }
 /* In the Stream Deck's colours (streamdeck/src/art.ts), by day and by night. */
 .phase { display: inline-block; width: 80px; border-radius: 4px; color: #12233f; font-size: 14px; line-height: 22px; font-weight: 600; text-align: center; }
 .phase.stand { background: #b9c3d4; }

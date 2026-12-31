@@ -88,7 +88,7 @@ What each system offers for showing a web page in a program's own window:
    - The followed aircraft waits at the map's edge when it is further out.
    - It leaves out parked aircraft, which at a big airport hide the rest: those
      that haven't moved for five minutes, as with `labels active`. The list has
-     them, and the followed one always shows. From 8 NM up, aircraft on the
+     them in one row that opens, and the followed one always shows. From 8 NM up, aircraft on the
      ground are dots, as the whole airport is no larger than the camera's mark.
    - A callsign goes on whichever side of its aircraft is free, and is left out
      where none is. The followed one comes first, then those in the air.

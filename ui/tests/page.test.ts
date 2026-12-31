@@ -49,18 +49,32 @@ test('the list keeps its rows as it changes, nearest first', () => {
   const row = p.named('B');
   p.show({ nearby: [aircraft('B', { distanceNm: 0.4 }), aircraft('C'), aircraft('A')] });
   assert.equal(p.named('B'), row);
-  assert.deepEqual(p.texts('tbody button'), ['B', 'C', 'A']);
+  assert.deepEqual(p.texts('#moving button'), ['B', 'C', 'A']);
   assert.deepEqual([...row.closest('tr')!.children].slice(2).map((c) => c.textContent), ['A320', 'EGLL', 'EIDW', 'Flying', '0.4 NM']);
   p.show({ nearby: [aircraft('B', { phase: 'stand' }), aircraft('C', { phase: null }), aircraft('A')] });
-  assert.deepEqual(p.texts('.phase'), ['On stand', '', 'Flying']);
+  assert.deepEqual(p.texts('tr[data-key] .phase'), ['', 'Flying', 'On stand']);
   p.show({});
   assert.ok(p.$('#planes').hidden && !p.$('#no-planes').hidden);
+});
+test('the aircraft on stand are folded away, but not the followed one', () => {
+  const nearby = [aircraft('EIN15K'), aircraft('BAW178', { phase: 'stand' }), aircraft('DLH9', { phase: 'stand' }), aircraft('UAE4', { phase: 'stand' })];
+  const p = open({ nearby, following: following() });
+  assert.deepEqual(p.texts('#moving button'), ['EIN15K', 'BAW178']);
+  assert.equal(p.$('#stand-count').textContent, '2 aircraft');
+  assert.ok(p.$('#stand').hidden);
+  p.$('#stand-toggle').click();
+  p.show({ nearby });
+  assert.ok(!p.$('#stand').hidden);
+  assert.deepEqual(p.texts('#stand button'), ['BAW178', 'DLH9', 'UAE4']);
+  p.show({ nearby: [aircraft('EIN15K')] });
+  assert.ok(p.$('#stand-row').hidden);
+  assert.deepEqual(p.asked, []);
 });
 test('the order rests while a row has the focus', () => {
   const p = open({ nearby: [aircraft('A'), aircraft('B')] });
   p.named('A').focus();
   p.show({ nearby: [aircraft('B'), aircraft('A')] });
-  assert.deepEqual(p.texts('tbody button'), ['A', 'B']);
+  assert.deepEqual(p.texts('#moving button'), ['A', 'B']);
 });
 test('centre shows only once the aircraft is moved off it', () => {
   const p = open({ following: following() });

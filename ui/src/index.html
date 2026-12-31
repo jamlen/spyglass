@@ -54,7 +54,9 @@
     <p class="note" role="status" id="planes-note"></p>
     <table id="planes" hidden>
       <thead><tr><th></th><th>Callsign</th><th>Type</th><th class="wide">From</th><th class="wide">To</th><th>Phase</th><th class="number">Distance</th></tr></thead>
-      <tbody></tbody>
+      <tbody id="moving"></tbody>
+      <tbody id="stand-row" hidden><tr><td></td><td colspan="6"><button type="button" id="stand-toggle" aria-expanded="false" aria-controls="stand"><span class="phase stand">On stand</span> <span id="stand-count"></span></button></td></tr></tbody>
+      <tbody id="stand" hidden></tbody>
     </table>
     <p id="no-planes"></p>
   </section>

@@ -1,6 +1,6 @@
 // The page itself: shows what Spyglass sends, and asks for what the user picks. It keeps no copy of a setting:
 // each shows what Spyglass last said (ADR 0021 rule 4).
-import type { UILog, UILogLine, UIMap, UIState, UIView } from '../../protocol/generated/ui/messages';
+import type { UIAircraft, UILog, UILogLine, UIMap, UIState, UIView } from '../../protocol/generated/ui/messages';
 import { tools } from './dom';
 import { openMap } from './map';
 import { current, settings, type Setting } from './settings';
@@ -131,12 +131,21 @@ export function openPage(doc: Document, host: Host) {
     return row;
   }
 
+  at('stand-row').addEventListener('click', () => {
+    const open = !at('stand').toggleAttribute('hidden');
+    at('stand-toggle').setAttribute('aria-expanded', String(open));
+  });
+
   function showPlanes(s: UIState) {
     at('planes').hidden = !s.nearby.length;
     at('no-planes').hidden = s.nearby.length > 0;
     say(at('no-planes'), noPlanes(s));
-    const [body] = at<HTMLTableElement>('planes').tBodies;
-    fill(body!, s.nearby, (p) => p.callsign, createPlane, (row, p) => {
+    // Folded away, as at a big airport they are most of the list. The followed one isn't.
+    const isFolded = (p: UIAircraft) => p.phase === 'stand' && p.callsign !== s.following?.callsign;
+    const folded = s.nearby.filter(isFolded);
+    at('stand-row').hidden = !folded.length;
+    say(at('stand-count'), `${folded.length} aircraft`);
+    const update = (row: HTMLElement, p: UIAircraft) => {
       const followed = p.callsign === s.following?.callsign;
       row.toggleAttribute('aria-current', followed);
       row.querySelector('button')!.title = `${followed ? 'Stop following' : 'Follow'} ${p.callsign}`;
@@ -145,7 +154,9 @@ export function openPage(doc: Document, host: Host) {
       const phase = row.querySelector('.phase')!;
       phase.className = `phase ${p.phase ?? ''}`;
       say(phase, p.phase ? phases[p.phase] : '');
-    });
+    };
+    fill(at('moving'), s.nearby.filter((p) => !isFolded(p)), (p) => p.callsign, createPlane, update);
+    fill(at('stand'), folded, (p) => p.callsign, createPlane, update);
   }
 
   // --- The map
