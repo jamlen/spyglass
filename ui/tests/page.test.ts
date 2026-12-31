@@ -145,6 +145,15 @@ test('a setting is marked once Spyglass says so, and its menu closes', () => {
   assert.equal(zoom!.querySelector('b')!.textContent, 'Close up');
   assert.deepEqual(p.asked, ['autozoom spotter']);
 });
+test('auto-zoom offers off, wide and close up, and wide is lit while Spyglass has it on', () => {
+  const p = open();
+  const [zoom] = p.document.querySelectorAll<HTMLElement>('.setting');
+  const choices = [...zoom!.querySelectorAll<HTMLElement>('.choice')];
+  p.show({ autoZoom: 'on' });
+  assert.deepEqual(choices.map((c) => [c.lastChild!.firstChild!.textContent, c.getAttribute('aria-pressed')]), [['Off', 'false'], ['Wide', 'true'], ['Close up', 'false']]);
+  choices[1]!.click();
+  assert.deepEqual(p.asked, ['autozoom wide']);
+});
 test('a number typed is kept to what Spyglass takes', () => {
   const p = open();
   const [range, speed] = p.document.querySelectorAll<HTMLInputElement>('.amount input');

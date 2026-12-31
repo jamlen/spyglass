@@ -150,10 +150,10 @@ export const groups = [
     commands: [
       {
         id: "autozoom",
-        form: "autozoom off|on|spotter",
+        form: "autozoom off|wide|spotter",
         what: "Zooms as the aircraft's distance changes, so that it stays a good size in the picture. It is off when Spyglass starts.",
         examples: [
-          ["autozoom on", "Keep the aircraft in view with some room around it"],
+          ["autozoom wide", "Keep the aircraft in view with plenty of room around it"],
           ["autozoom spotter", "The same, but close up"],
           ["autozoom off", "Keep the view's own zoom"],
         ],

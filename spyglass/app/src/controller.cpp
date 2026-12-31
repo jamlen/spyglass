@@ -130,8 +130,8 @@ std::string modeName(console::AutoZoomMode mode) {
     switch (mode) {
         case console::AutoZoomMode::Off:
             return "off";
-        case console::AutoZoomMode::On:
-            return "on";
+        case console::AutoZoomMode::Wide:
+            return "wide";
         case console::AutoZoomMode::Spotter:
             return "spotter";
     }
@@ -142,8 +142,8 @@ std::optional<double> shareFor(console::AutoZoomMode mode) {
     switch (mode) {
         case console::AutoZoomMode::Off:
             return std::nullopt;
-        case console::AutoZoomMode::On:
-            return rig::kAutoZoomShare;
+        case console::AutoZoomMode::Wide:
+            return rig::kWideShare;
         case console::AutoZoomMode::Spotter:
             return rig::kSpotterShare;
     }
@@ -179,8 +179,8 @@ std::string autoZoomText(console::AutoZoomMode mode) {
     switch (mode) {
         case console::AutoZoomMode::Off:
             return "auto-zoom off: the zoom is the view's";
-        case console::AutoZoomMode::On:
-            return "auto-zoom on: the zoom follows the target's distance";
+        case console::AutoZoomMode::Wide:
+            return "auto-zoom wide: the zoom follows the target's distance, with room around it";
         case console::AutoZoomMode::Spotter:
             return "auto-zoom spotter: the zoom follows the target's distance, close up";
     }
@@ -277,7 +277,7 @@ console::AutoZoomMode modeFor(protocol::EsAutoZoom setting) {
         case protocol::EsAutoZoom::OFF:
             return console::AutoZoomMode::Off;
         case protocol::EsAutoZoom::ON:
-            return console::AutoZoomMode::On;
+            return console::AutoZoomMode::Wide;
         case protocol::EsAutoZoom::SPOTTER:
             return console::AutoZoomMode::Spotter;
     }
@@ -314,7 +314,7 @@ protocol::EsAutoZoom toBrowser(console::AutoZoomMode mode) {
     switch (mode) {
         case console::AutoZoomMode::Off:
             return protocol::EsAutoZoom::OFF;
-        case console::AutoZoomMode::On:
+        case console::AutoZoomMode::Wide:
             return protocol::EsAutoZoom::ON;
         case console::AutoZoomMode::Spotter:
             return protocol::EsAutoZoom::SPOTTER;

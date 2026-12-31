@@ -24,7 +24,7 @@ const Clock::time_point kT0 = Clock::time_point{} + std::chrono::hours(1);
 
 Intent autoZoomFor(const char* callsign) {
     Intent intent = intentFor(callsign);
-    intent.autoZoom = kAutoZoomShare;
+    intent.autoZoom = kWideShare;
     return intent;
 }
 
@@ -300,7 +300,7 @@ TEST_CASE("auto-zoom magnifies by the target's distance over the framing distanc
     traffic.place("EZY41PR", kTower, {800, 0, 0});
     Rig rig(traffic);
     CHECK(rig.step(autoZoomFor("EZY41PR"), kT0).zoom ==
-          doctest::Approx((kAutoZoomShare * kViewWidthPerRange) * 800 / kDefaultSpanM).epsilon(0.001));
+          doctest::Approx((kWideShare * kViewWidthPerRange) * 800 / kDefaultSpanM).epsilon(0.001));
 }
 
 TEST_CASE("auto-zoom doesn't zoom out past normal for a close target") {
@@ -336,7 +336,7 @@ TEST_CASE("auto-zoom keeps the zoom for where a missing target was last found") 
     rig.step(autoZoomFor("EZY41PR"), kT0);
     traffic.aircraft.erase("EZY41PR");
     CHECK(rig.step(autoZoomFor("EZY41PR"), kT0 + 100ms).zoom ==
-          doctest::Approx((kAutoZoomShare * kViewWidthPerRange) * 800 / kDefaultSpanM).epsilon(0.001));
+          doctest::Approx((kWideShare * kViewWidthPerRange) * 800 / kDefaultSpanM).epsilon(0.001));
 }
 
 // From rest, the zoom's rate builds up over kSpeedUpSeconds: one 250 ms frame reaches a rate of
@@ -345,7 +345,7 @@ const double kFirstQuarterSecond = std::pow(kZoomRatePerSecond, 0.25 * 0.25 / kS
 
 TEST_CASE("a zoom change starts slowly") {
     testing::FakeTraffic traffic;
-    traffic.place("EZY41PR", kTower, {3200, 0, 0});
+    traffic.place("EZY41PR", kTower, {6000, 0, 0});
     Rig rig(traffic);
     rig.step(intentFor("EZY41PR"), kT0);
     CHECK(rig.step(autoZoomFor("EZY41PR"), kT0 + 250ms).zoom == doctest::Approx(2.5 * kFirstQuarterSecond));
@@ -353,7 +353,7 @@ TEST_CASE("a zoom change starts slowly") {
 
 TEST_CASE("a zoom change down starts slowly") {
     testing::FakeTraffic traffic;
-    traffic.place("EZY41PR", kTower, {3200, 0, 0});
+    traffic.place("EZY41PR", kTower, {6000, 0, 0});
     Rig rig(traffic);
     rig.step(autoZoomFor("EZY41PR"), kT0);
     CHECK(rig.step(intentFor("EZY41PR"), kT0 + 250ms).zoom ==
@@ -362,7 +362,7 @@ TEST_CASE("a zoom change down starts slowly") {
 
 TEST_CASE("an eased zoom stops at the one wanted") {
     testing::FakeTraffic traffic;
-    traffic.place("EZY41PR", kTower, {3 * kDefaultSpanM / (kAutoZoomShare * kViewWidthPerRange), 0, 0});
+    traffic.place("EZY41PR", kTower, {3 * kDefaultSpanM / (kWideShare * kViewWidthPerRange), 0, 0});
     Rig rig(traffic);
     rig.step(intentFor("EZY41PR"), kT0);
     CHECK(settled(rig, autoZoomFor("EZY41PR")).zoom == doctest::Approx(3).epsilon(0.001));
@@ -370,7 +370,7 @@ TEST_CASE("an eased zoom stops at the one wanted") {
 
 TEST_CASE("the zoom is set at once after a gap between frames") {
     testing::FakeTraffic traffic;
-    traffic.place("EZY41PR", kTower, {3200, 0, 0});
+    traffic.place("EZY41PR", kTower, {6000, 0, 0});
     Rig rig(traffic);
     rig.step(intentFor("EZY41PR"), kT0);
     CHECK(rig.step(autoZoomFor("EZY41PR"), kT0 + kZoomEaseGap + 1ms).zoom == doctest::Approx(kMaxAutoZoom));
@@ -378,7 +378,7 @@ TEST_CASE("the zoom is set at once after a gap between frames") {
 
 TEST_CASE("the zoom eases over a gap just within the limit") {
     testing::FakeTraffic traffic;
-    traffic.place("EZY41PR", kTower, {3200, 0, 0});
+    traffic.place("EZY41PR", kTower, {6000, 0, 0});
     Rig rig(traffic);
     rig.step(intentFor("EZY41PR"), kT0);
     CHECK(rig.step(autoZoomFor("EZY41PR"), kT0 + kZoomEaseGap).zoom < 16);
@@ -386,7 +386,7 @@ TEST_CASE("the zoom eases over a gap just within the limit") {
 
 TEST_CASE("clearing the target eases the zoom back to the intent's") {
     testing::FakeTraffic traffic;
-    traffic.place("EZY41PR", kTower, {3200, 0, 0});
+    traffic.place("EZY41PR", kTower, {6000, 0, 0});
     Rig rig(traffic);
     rig.step(autoZoomFor("EZY41PR"), kT0);
     CHECK(rig.step(autoZoomFor(nullptr), kT0 + 250ms).zoom ==
@@ -399,7 +399,7 @@ TEST_CASE("auto-zoom frames an aircraft by its wingspan") {
     traffic.airframes["UAE1CL"] = {"A388", 80};
     Rig rig(traffic);
     CHECK(rig.step(autoZoomFor("UAE1CL"), kT0).zoom ==
-          doctest::Approx((kAutoZoomShare * kViewWidthPerRange) * 1100 / 80).epsilon(0.001));
+          doctest::Approx((kWideShare * kViewWidthPerRange) * 1100 / 80).epsilon(0.001));
 }
 
 TEST_CASE("auto-zoom frames an aircraft of unknown span as the default span") {
@@ -407,7 +407,7 @@ TEST_CASE("auto-zoom frames an aircraft of unknown span as the default span") {
     traffic.place("UAE1CL", kTower, {800, 0, 0});
     Rig rig(traffic);
     CHECK(rig.step(autoZoomFor("UAE1CL"), kT0).zoom ==
-          doctest::Approx((kAutoZoomShare * kViewWidthPerRange) * 800 / kDefaultSpanM).epsilon(0.001));
+          doctest::Approx((kWideShare * kViewWidthPerRange) * 800 / kDefaultSpanM).epsilon(0.001));
 }
 
 TEST_CASE("a shot carries the target's airframe") {
@@ -427,7 +427,7 @@ TEST_CASE("a missing target keeps the span it was last found with") {
     traffic.aircraft.erase("UAE1CL");
     traffic.airframes.erase("UAE1CL");
     CHECK(rig.step(autoZoomFor("UAE1CL"), kT0 + 100ms).zoom ==
-          doctest::Approx((kAutoZoomShare * kViewWidthPerRange) * 1100 / 80).epsilon(0.001));
+          doctest::Approx((kWideShare * kViewWidthPerRange) * 1100 / 80).epsilon(0.001));
 }
 
 TEST_CASE("a shot with no target has no airframe") {
@@ -882,7 +882,7 @@ TEST_CASE("a new target isn't seen until the camera has settled on it") {
     Rig rig(traffic);
     const auto zoomed = [](const char* callsign) {
         Intent intent = intentFor(callsign);
-        intent.autoZoom = kAutoZoomShare;
+        intent.autoZoom = kWideShare;
         return intent;
     };
     settled(rig, zoomed("EZY41PR"));
@@ -916,7 +916,7 @@ TEST_CASE("a new target isn't seen before the camera has pushed in on it") {
             traffic.place("BAW31A", kTower, {rangeM * std::sin(angle), rangeM * std::cos(angle), 100});
             Rig rig(traffic);
             Intent intent = intentFor("EZY41PR");
-            intent.autoZoom = kAutoZoomShare;
+            intent.autoZoom = kWideShare;
             settled(rig, intent);
             intent.target = Callsign::parse("BAW31A");
             std::optional<double> zoomSeen;
@@ -937,7 +937,7 @@ TEST_CASE("a fast target close by is seen once the camera keeps up with it") {
     Rig rig(traffic);
     settled(rig, intentFor("EZY41PR"));
     Intent intent = intentFor("BAW31A");
-    intent.autoZoom = kAutoZoomShare;
+    intent.autoZoom = kWideShare;
     std::optional<double> seenAfter;
     for (auto t = kT0 + 10s + kFrame; t < kT0 + 22s; t += kFrame) {
         const double s = std::chrono::duration<double>(t - kT0 - 10s).count();
@@ -1023,7 +1023,7 @@ TEST_CASE("the camera cuts to a new target, aim and zoom together") {
     settled(rig, cutting("EZY41PR"));
     const Shot shot = rig.step(cutting("BAW31A"), kT0 + 10s + kFrame);
     CHECK(shot.aim.headingDeg == doctest::Approx(180));
-    CHECK(shot.zoom == doctest::Approx(kAutoZoomShare * kViewWidthPerRange * 2000 / kDefaultSpanM));
+    CHECK(shot.zoom == doctest::Approx(kWideShare * kViewWidthPerRange * 2000 / kDefaultSpanM));
 }
 
 TEST_CASE("the camera cuts back to its resting aim") {

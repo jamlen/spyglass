@@ -44,7 +44,7 @@ export type BrowserReader = "ok" | "broken";
  */
 export interface BrowserRequest {
     /**
-     * The auto-zoom to use, or null to leave it.
+     * The auto-zoom to use, or null to leave it. `on` is the wide one.
      */
     autoZoom: EsAutoZoom | null;
     /**
@@ -69,7 +69,8 @@ export interface BrowserRequest {
 }
 
 /**
- * The auto-zoom in use.
+ * The auto-zoom in use. `on` is the wide one, by the name it had up to 0.2.1, so that older
+ * plugins and extensions can read it.
  */
 export type EsAutoZoom = "off" | "on" | "spotter";
 
@@ -104,7 +105,8 @@ export interface BrowserStatus {
      */
     at: BrowserView | null;
     /**
-     * The auto-zoom in use.
+     * The auto-zoom in use. `on` is the wide one, by the name it had up to 0.2.1, so that older
+     * plugins and extensions can read it.
      */
     autoZoom: EsAutoZoom;
     /**

@@ -72,7 +72,7 @@
                 null
               ],
               "title": "EsAutoZoom",
-              "description": "How auto-zoom frames the target: given for autozoom, and only for autozoom."
+              "description": "How auto-zoom frames the target (`on` is wide): given for autozoom, and only for autozoom."
             },
             "cinematic": {
               "type": [

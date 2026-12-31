@@ -48,11 +48,12 @@ TEST_CASE("the window's commands do what the same typed command does") {
 TEST_CASE("an answer names its request and says what the terminal does") {
     Controller c = shownIn(connected());
     CHECK_FALSE(stateNow(c).answer);
-    c.received(chooses(7, "autozoom on"), kT0 + 1s);
+    c.received(chooses(7, "autozoom wide"), kT0 + 1s);
     const auto s = stateNow(c, kT0 + 2s);
     REQUIRE(s.answer);
     CHECK(s.answer->id == 7);
-    CHECK(s.answer->lines == Lines{"auto-zoom on: the zoom follows the target's distance"});
+    CHECK(s.answer->lines ==
+          Lines{"auto-zoom wide: the zoom follows the target's distance, with room around it"});
     CHECK(s.autoZoom == protocol::EsAutoZoom::ON);
 }
 
@@ -95,7 +96,7 @@ TEST_CASE("a state goes to the window on a change, at most ten times a second") 
     Controller c = shownIn(connected());
     CHECK(c.uiState(kT0)->seq == 0);
     CHECK_FALSE(c.uiState(kT0 + 2s));
-    c.received(chooses(1, "autozoom on"), kT0 + 2s);
+    c.received(chooses(1, "autozoom wide"), kT0 + 2s);
     CHECK_FALSE(c.uiState(kT0 + 2s + 50ms));
     CHECK(c.uiState(kT0 + 2s + 100ms)->seq == 1);
 }
@@ -282,7 +283,7 @@ TEST_CASE("the window gets only the newest state") {
     ui.received("ready");
     ui.take(true);
     ui.send(*c.uiState(kT0));
-    c.received(chooses(1, "autozoom on"), kT0);
+    c.received(chooses(1, "autozoom wide"), kT0);
     ui.send(*c.uiState(kT0 + 1s));
     const auto got = ui.take(true);
     REQUIRE(got.size() == 1);
