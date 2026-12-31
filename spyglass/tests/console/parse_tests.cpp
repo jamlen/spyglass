@@ -105,41 +105,43 @@ TEST_CASE("a command with arguments it doesn't take is a usage error") {
 TEST_CASE("an empty line is nothing to do") { CHECK(std::holds_alternative<Empty>(parse("   "))); }
 
 TEST_CASE("help lists every command") {
-    CHECK(helpText() ==
-          "acquire                         take the sim's camera where it is\n"
-          "acquire [ICAO] <view>           take the camera at a saved view\n"
-          "release                         give the camera back\n"
-          "position <lat> <lon> [alt]      move the camera (alt in m MSL; left out, keeps the current one)\n"
-          "position save [ICAO] <view>     save the camera's view under that name\n"
-          "position load [ICAO] <view>     move the camera to a saved view\n"
-          "position list [ICAO]            list an airport's saved views\n"
-          "position default [ICAO] <view>  make a saved view the airport's default\n"
-          "position delete [ICAO] <view>   remove a saved view\n"
-          "track <callsign>                aim at that aircraft\n"
-          "none                            stop aiming at an aircraft\n"
-          "range <NM>                      stop aiming at an aircraft that flies off beyond this: 1 to 20, 5 "
-          "to start with\n"
-          "autozoom off|wide|spotter       zoom with the target's distance (wide: far out, spotter: close "
-          "up), or stop\n"
-          "cinematic on|off                swing the camera to a new aircraft, or jump straight to it\n"
-          "cinematic <deg/s>               swing no faster than this: 10 to 120, 30 to start with\n"
-          "voice on|off                    aim at whichever aircraft is transmitting, from TrackAudio\n"
-          "voice <seconds>                 stay at least this long on each: 1 to 60, 4 to start with\n"
-          "labels off|on|active|all        label the aircraft, or also those near the camera (active: not "
-          "parked)\n"
-          "labels auto|day|night           dark labels at night in the sim, or always light or dark\n"
-          "labels card|radar               label with airline and route, or as a controller's radar label\n"
-          "ui on|off                       open Spyglass's window, now and at each start, or close it\n"
-          "reset                           centre the aircraft again after the look keys\n"
-          "status                          show the camera, target and X-Plane link\n"
-          "position undo                   bring back the view removed last\n"
-          "position import <zip>           add the views in a file someone shared\n"
-          "position export [ICAO]          put an airport's saved views in a zip file to share\n"
-          "position export all             put every saved view in one\n"
-          "quit                            release the camera and exit\n"
-          "Without an ICAO, the airport is the last one named, or the one whose views are nearby.\n"
-          "pos is short for position.\n"
-          "To import a zip file of views, you can also drop it on this window and press Enter.");
+    CHECK(
+        helpText() ==
+        "acquire                         take the sim's camera where it is\n"
+        "acquire [ICAO] <view>           take the camera at a saved view\n"
+        "release                         give the camera back\n"
+        "position <lat> <lon> [alt]      move the camera (alt in m MSL; left out, keeps the current one)\n"
+        "position save [ICAO] <view>     save the camera's view under that name\n"
+        "position load [ICAO] <view>     move the camera to a saved view\n"
+        "position list [ICAO]            list an airport's saved views\n"
+        "position default [ICAO] <view>  make a saved view the airport's default\n"
+        "position delete [ICAO] <view>   remove a saved view\n"
+        "track <callsign>                aim at that aircraft\n"
+        "none                            stop aiming at an aircraft\n"
+        "range <NM>                      stop aiming at an aircraft that flies off beyond this: 1 to 20, 5 "
+        "to start with\n"
+        "autozoom off|wide|spotter       zoom with the target's distance (wide: far out, spotter: close "
+        "up), or stop\n"
+        "cinematic on|off                swing the camera to a new aircraft, or jump straight to it\n"
+        "cinematic <deg/s>               swing no faster than this: 10 to 120, 30 to start with\n"
+        "voice on|off                    aim at whichever aircraft is transmitting, from TrackAudio\n"
+        "voice <seconds>                 stay at least this long on each: 1 to 60, 4 to start with\n"
+        "labels off|on|active|all        label the aircraft, or also those near the camera (active: not "
+        "parked)\n"
+        "labels auto|day|night           dark labels at night in the sim, or always light or dark\n"
+        "labels card|radar               label with airline and route, or as a controller's radar label\n"
+        "ui on|off                       open Spyglass's window, now and at each start, or close it\n"
+        "phone [on|off|forget]           open Spyglass on a phone or tablet at home, with the code it shows\n"
+        "reset                           centre the aircraft again after the look keys\n"
+        "status                          show the camera, target and X-Plane link\n"
+        "position undo                   bring back the view removed last\n"
+        "position import <zip>           add the views in a file someone shared\n"
+        "position export [ICAO]          put an airport's saved views in a zip file to share\n"
+        "position export all             put every saved view in one\n"
+        "quit                            release the camera and exit\n"
+        "Without an ICAO, the airport is the last one named, or the one whose views are nearby.\n"
+        "pos is short for position.\n"
+        "To import a zip file of views, you can also drop it on this window and press Enter.");
 }
 
 TEST_CASE("EuroScope's help is the console's with radar and click in place of what needs its window") {
@@ -152,6 +154,16 @@ TEST_CASE("EuroScope's help is the console's with radar and click in place of wh
         "click ctrl|alt|shift            the key to hold when you click an aircraft to follow it\n";
     console.insert(console.find("Without an ICAO"), radar);
     CHECK(helpText(Front::EuroScope) == console);
+}
+
+TEST_CASE("phone parses what it is asked for") {
+    const auto ask = [](const char* line) { return std::get<Phone>(std::get<Command>(parse(line))).ask; };
+    CHECK(ask("phone") == Phone::Ask::Code);
+    CHECK(ask("PHONE On") == Phone::Ask::On);
+    CHECK(ask("phone off") == Phone::Ask::Off);
+    CHECK(ask("phone forget") == Phone::Ask::Forget);
+    CHECK(usage(parse("phone home")) == "usage: phone [on|off|forget]");
+    CHECK(usage(parse("phone on now")) == "usage: phone [on|off|forget]");
 }
 
 TEST_CASE("radar parses its setting in any case") {

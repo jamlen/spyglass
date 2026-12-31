@@ -492,6 +492,62 @@
         "rangeNm"
       ],
       "additionalProperties": false
+    },
+    "phone": {
+      "description": "Phones and tablets (ADR 0024); null on one of them.",
+      "anyOf": [
+        {
+          "type": "object",
+          "title": "UiPhone",
+          "properties": {
+            "on": {
+              "type": "boolean",
+              "description": "Whether Spyglass listens for them."
+            },
+            "address": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "description": "What to open on one; null: this PC is on no home network."
+            },
+            "code": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "description": "The six digits to type there, while a code works."
+            },
+            "connected": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "paired": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "failure": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "description": "Why it can't listen."
+            }
+          },
+          "required": [
+            "on",
+            "address",
+            "code",
+            "connected",
+            "paired",
+            "failure"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "null"
+        }
+      ]
     }
   },
   "required": [
@@ -520,7 +576,8 @@
     "views",
     "nearby",
     "answer",
-    "map"
+    "map",
+    "phone"
   ],
   "additionalProperties": false
 }

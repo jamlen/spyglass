@@ -118,8 +118,8 @@ protocol::EsCommand trackRequest(const rig::Callsign& callsign) {
 }
 
 // The request a console command makes from EuroScope (ADR 0013 rule 2): every command but help, radar
-// and click, which the plugin answers itself, and quit, position undo, position import and position export,
-// which EuroScope doesn't take.
+// and click, which the plugin answers itself, and quit, phone, position undo, position import and position
+// export, which EuroScope doesn't take.
 protocol::EsCommand requestFor(const console::Command& command) {
     using protocol::EsRequestKind;
     if (const auto* a = std::get_if<console::Acquire>(&command))
@@ -249,6 +249,7 @@ std::vector<std::string> PluginCore::run(std::string_view line, Clock::time_poin
     if (std::holds_alternative<console::ImportViews>(*command) ||
         std::holds_alternative<console::ExportViews>(*command))
         return {kShareInConsole};
+    if (std::holds_alternative<console::Phone>(*command)) return {kPhoneInSpyglass};
     if (const auto* radar = std::get_if<console::Radar>(command)) {
         drawsOnRadar_ = radar->on;
         return {radar->on ? kRadarOn : radarOff(clickKey_)};

@@ -80,6 +80,9 @@ using FromBrowser = std::variant<protocol::BrowserSelection, protocol::BrowserRe
 /// A request from Spyglass's window (ADR 0021).
 Parsed<protocol::UiRequest> parseUiRequest(std::string_view message);
 
+/// A phone's or tablet's first message (ADR 0024).
+Parsed<protocol::PhoneHello> parsePhoneHello(std::string_view message);
+
 /// A message from the Stream Deck plugin, as the app receives it (ADR 0022).
 Parsed<protocol::DeckRequest> parseDeckRequest(std::string_view message);
 
@@ -109,6 +112,7 @@ std::string encode(const protocol::EsStatus& message);
 /// `message` as WebSocket text.
 std::string encode(const protocol::BrowserStatus& message);
 std::string encode(const protocol::DeckStatus& message);
+std::string encode(const protocol::PhoneWelcome& message);
 /// For the window. Text that isn't UTF-8, such as an accent typed in the terminal on Windows, comes with
 /// marks in its place.
 std::string encode(const protocol::UiState& message);

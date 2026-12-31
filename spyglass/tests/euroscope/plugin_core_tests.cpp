@@ -296,6 +296,12 @@ TEST_CASE(".spyglass quit asks the app nothing") {
     CHECK_FALSE(core.outgoing(kT0).value().request.has_value());
 }
 
+TEST_CASE("phone from EuroScope says where it works, and asks the app nothing") {
+    PluginCore core(kLoadMs);
+    CHECK(core.command(".spyglass phone on", kT0) == Lines{euroscope::kPhoneInSpyglass});
+    CHECK_FALSE(core.outgoing(kT0).value().request.has_value());
+}
+
 TEST_CASE("sharing views from EuroScope says where it works, and asks the app nothing") {
     for (const char* typed : {".spyglass position export EGLL", ".spyglass position import C:\\v.zip"}) {
         CAPTURE(typed);

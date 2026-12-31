@@ -11,7 +11,7 @@
 #include <atomic>
 #include <utility>
 
-#include "page.h"
+#include "spyglass/page.h"
 #include "spyglass/window/window.h"
 #include "words.h"
 
