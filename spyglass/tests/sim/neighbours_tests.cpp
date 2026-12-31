@@ -157,6 +157,14 @@ TEST_CASE("an aircraft whose height isn't known is in no phase") {
     CHECK_FALSE(a.n.around().at(0).phase);
 }
 
+TEST_CASE("aircraft on stand come after the others") {
+    Around a;
+    a.n.listed(1, "PARKED1", north(200), {"A320", 34}, 90, 3);
+    a.n.listed(2, "PARKED2", north(100), {"A320", 34}, 90, 3);
+    a.n.listed(3, "FLIES", north(9000), {"A320", 34}, 90, 600);
+    CHECK(a.names() == Names{"FLIES", "PARKED2", "PARKED1"});
+}
+
 TEST_CASE("the followed aircraft's phase is known beyond the distance the others are listed to") {
     Around a;
     a.n.listed(1, "FAR1", north(13 * 1852), {"A320", 34}, 90, 2500);
