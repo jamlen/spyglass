@@ -52,6 +52,8 @@ export interface Tagged {
   spot: Point;
   /** Where its callsign was, to stay there if it can. */
   was?: Side | undefined;
+  /** Shown even with no room, where it covers the least. */
+  always?: boolean;
 }
 
 /** Where a callsign beside `spot` is, in pixels: about 9 for a letter. */
@@ -70,11 +72,13 @@ export function placeTags(marks: Tagged[], taken: Box[], half: Point): Map<strin
   const placed = new Map<string, Side>();
   for (const mark of marks) {
     const sides: Side[] = [...(mark.was ? [mark.was] : []), 'below', 'right', 'left', 'above'];
-    const side = sides.find((one) => {
+    const covered = (one: Side) => {
       const tag = tagAt(mark, one);
-      return Math.abs(tag.x) + tag.halfX < half.x && Math.abs(tag.y) + tag.halfY < half.y
-        && !full.some((box) => Math.abs(box.x - tag.x) < box.halfX + tag.halfX && Math.abs(box.y - tag.y) < box.halfY + tag.halfY);
-    });
+      if (Math.abs(tag.x) + tag.halfX >= half.x || Math.abs(tag.y) + tag.halfY >= half.y) return Infinity;
+      return full.filter((box) => Math.abs(box.x - tag.x) < box.halfX + tag.halfX && Math.abs(box.y - tag.y) < box.halfY + tag.halfY).length;
+    };
+    const side = sides.find((one) => !covered(one))
+      ?? (mark.always ? sides.reduce((best, one) => (covered(one) < covered(best) ? one : best)) : undefined);
     if (!side) continue;
     placed.set(mark.callsign, side);
     full.push(tagAt(mark, side));
@@ -202,7 +206,7 @@ export function openMap(doc: Document, host: MapHost) {
     const rank = (item: (typeof planes)[number]) => (item.followed ? 0 : onGround(item.plane.phase) ? 2 : 1);
     const tagged = planes.filter((item) => rank(item) < 2 || rangeNm < kFarNm).sort((a, b) => rank(a) - rank(b));
     const box = ({ x, y }: Point, halfX: number, halfY = halfX): Box => ({ x, y, halfX, halfY });
-    sides = placeTags(tagged.map(({ callsign, spot }) => ({ callsign, spot, was: sides.get(callsign) })), [
+    sides = placeTags(tagged.map(({ callsign, spot, followed }) => ({ callsign, spot, was: sides.get(callsign), always: followed })), [
       ...planes.map(({ spot }) => box(spot, 9)),
       ...spots.map(({ spot }) => box(spot, 5)),
       box({ x: 0, y: 0 }, 14),
@@ -212,7 +216,7 @@ export function openMap(doc: Document, host: MapHost) {
     fill(at('map-planes'), planes, ({ plane }) => plane.callsign, createPlane, (mark, item) => {
       const { plane, spot, followed } = item;
       mark.toggleAttribute('aria-current', followed);
-      mark.className = `plane ${!onGround(plane.phase) ? '' : rangeNm < kFarNm ? 'taxiing' : 'dot'} ${sides.get(plane.callsign) ?? (followed ? 'below' : 'untagged')}`;
+      mark.className = `plane ${!onGround(plane.phase) ? '' : rangeNm < kFarNm ? 'taxiing' : 'dot'} ${sides.get(plane.callsign) ?? 'untagged'}`;
       place(mark, spot);
       mark.querySelector('path')!.setAttribute('transform', `rotate(${plane.headingDeg ?? 0})`);
       say(mark.children[1]!, plane.callsign);

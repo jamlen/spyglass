@@ -23,5 +23,9 @@ test('callsigns keep clear of each other, and one with no room is left out', () 
   assert.deepEqual([...placeTags(marks, [], half)], [['BAW178', 'below'], ['EIN15K', 'right'], ['DLH9', 'below'], ['UAE4', 'left']]);
   const everywhere = [{ x: 0, y: 0, halfX: 200, halfY: 200 }];
   assert.equal(placeTags(marks, everywhere, half).size, 0);
+  // The followed one's is always there, where it covers the least, and the next keeps clear of it.
+  const below = [{ x: 0, y: -18, halfX: 5, halfY: 5 }, { x: 0, y: -18, halfX: 5, halfY: 5 }];
+  const around = [...below, { x: 40, y: 0, halfX: 5, halfY: 5 }, { x: -40, y: 0, halfX: 5, halfY: 5 }, ...below.map((box) => ({ ...box, y: 18 }))];
+  assert.deepEqual([...placeTags([{ ...marks[0]!, always: true }, mark('DLH9', 40, 18)], around, half)], [['BAW178', 'right'], ['DLH9', 'right']]);
   assert.deepEqual([...placeTags([{ ...marks[0]!, was: 'above' }], [], half)], [['BAW178', 'above']]);
 });
