@@ -5,8 +5,10 @@ import { height, onGround } from './words';
 
 /** The furthest it shows, in times its range: where its outer ring is. */
 const kReach = 1.5;
-/** From this range up, parked aircraft have no callsign: they would pile up on each other. */
+/** From this range up, an airport is too small on the map for its taxiing aircraft: they are dots with no callsign. */
 const kFarNm = 8;
+/** Below this range, parked aircraft have a callsign too, where there is room. */
+const kCloseNm = 1;
 /** A view nearer than this to the camera would be under its mark, in pixels. */
 const kUnderCamera = 16;
 const kPlane = 'M0-100C9-100 14-84 14-66V-28L96 26V46L14 22V64L40 84V98L0 86L-40 98V84L-14 64V22L-96 46V26L-14-28V-66C-14-84-9-100 0-100Z';
@@ -39,16 +41,45 @@ export function readRanges(typed: string[]): UIMap['rangesNm'] | undefined {
 export const nearest = (ranges: number[], rangeNm: number) =>
   ranges.reduce((best, nm) => (Math.abs(nm - rangeNm) < Math.abs(best - rangeNm) ? nm : best));
 
-/** Which of the marks can have their callsign under them without covering another's: the first ones win. */
-export function withTags<T extends { spot: Point; callsign: string }>(marks: T[]): Set<T> {
-  const shown = new Set<T>();
-  const wide = (mark: T) => mark.callsign.length * 9; // about, in pixels
+export type Side = 'below' | 'right' | 'left' | 'above';
+export interface Box extends Point {
+  /** From its middle to its edges. */
+  halfX: number;
+  halfY: number;
+}
+export interface Tagged {
+  callsign: string;
+  spot: Point;
+  /** Where its callsign was, to stay there if it can. */
+  was?: Side | undefined;
+}
+
+/** Where a callsign beside `spot` is, in pixels: about 9 for a letter. */
+function tagAt({ callsign, spot }: Tagged, side: Side): Box {
+  const halfX = callsign.length * 4.5 + 1;
+  const [x, y] = { below: [0, -18], above: [0, 18], right: [13 + halfX, 0], left: [-13 - halfX, 0] }[side] as [number, number];
+  return { x: spot.x + x, y: spot.y + y, halfX, halfY: 7 };
+}
+
+/**
+ * Which side of its aircraft each callsign goes, so that none covers another, a `taken` place or the map's edge.
+ * The first ones win; one with no room is left out.
+ */
+export function placeTags(marks: Tagged[], taken: Box[], half: Point): Map<string, Side> {
+  const full = [...taken];
+  const placed = new Map<string, Side>();
   for (const mark of marks) {
-    const covers = [...shown].some((other) =>
-      Math.abs(other.spot.y - mark.spot.y) < 14 && Math.abs(other.spot.x - mark.spot.x) < (wide(other) + wide(mark)) / 2 + 2);
-    if (!covers) shown.add(mark);
+    const sides: Side[] = [...(mark.was ? [mark.was] : []), 'below', 'right', 'left', 'above'];
+    const side = sides.find((one) => {
+      const tag = tagAt(mark, one);
+      return Math.abs(tag.x) + tag.halfX < half.x && Math.abs(tag.y) + tag.halfY < half.y
+        && !full.some((box) => Math.abs(box.x - tag.x) < box.halfX + tag.halfX && Math.abs(box.y - tag.y) < box.halfY + tag.halfY);
+    });
+    if (!side) continue;
+    placed.set(mark.callsign, side);
+    full.push(tagAt(mark, side));
   }
-  return shown;
+  return placed;
 }
 
 export interface MapHost {
@@ -96,6 +127,7 @@ export function openMap(doc: Document, host: MapHost) {
   // --- What is on it
   const place = (mark: HTMLElement, { x, y }: Point) => { mark.style.transform = `translate(${x.toFixed(1)}px, ${(-y).toFixed(1)}px)`; };
 
+  // A parked one is a dot: its heading says little, and there are many of them.
   function createPlane(callsign: string) {
     const mark = button('', 'plane', () => host.ask(mark.hasAttribute('aria-current') ? 'none' : `track ${callsign}`));
     mark.innerHTML = `<svg aria-hidden="true" viewBox="-104 -104 208 208"><path fill="currentColor" d="${kPlane}"/></svg>`;
@@ -103,6 +135,7 @@ export function openMap(doc: Document, host: MapHost) {
     return mark;
   }
 
+  let sides = new Map<string, Side>();
   function draw() {
     if (!state?.map.shown) return;
     const s = state;
@@ -146,7 +179,7 @@ export function openMap(doc: Document, host: MapHost) {
       const spot = byBearing(plane.bearingDeg, plane.distanceNm * scale);
       const followed = plane.callsign === s.following?.callsign;
       // The followed one waits at the edge, so that it is never lost.
-      const over = Math.max(1, Math.abs(spot.x) / (half.x - 24), Math.abs(spot.y) / (half.y - 30));
+      const over = Math.max(1, Math.abs(spot.x) / (half.x - 40), Math.abs(spot.y) / (half.y - 30));
       if (!followed && (!onMap(spot) || plane.distanceNm > rangeNm * kReach)) continue;
       const shownAt = { x: spot.x / over, y: spot.y / over };
       planes.push({ plane, followed, callsign: plane.callsign, spot: followed ? shownAt : spot });
@@ -158,21 +191,27 @@ export function openMap(doc: Document, host: MapHost) {
       }
     }
     drawing.querySelector('.line')!.setAttribute('d', line);
-    // The followed one's first, then those in the air, the nearest first.
-    const rank = ({ plane, followed }: (typeof planes)[number]) => (followed ? 0 : onGround(plane.phase) ? 2 : 1);
-    const tagged = withTags(planes
-      .filter(({ plane, followed }) => followed || !onGround(plane.phase) || rangeNm < kFarNm)
-      .sort((a, b) => rank(a) - rank(b)));
+    // The most wanted callsigns first: the followed one's, then in the air, on the move and parked, the nearest first.
+    const isParked = ({ plane }: (typeof planes)[number]) => !plane.phase || plane.phase === 'stand';
+    const rank = (item: (typeof planes)[number]) => (item.followed ? 0 : isParked(item) ? 3 : onGround(item.plane.phase) ? 2 : 1);
+    const furthest = [Infinity, Infinity, kFarNm, kCloseNm];
+    const tagged = planes.filter((item) => rangeNm < furthest[rank(item)]!).sort((a, b) => rank(a) - rank(b));
+    const box = ({ x, y }: Point, halfX: number, halfY = halfX): Box => ({ x, y, halfX, halfY });
+    sides = placeTags(tagged.map(({ callsign, spot }) => ({ callsign, spot, was: sides.get(callsign) })), [
+      ...planes.filter((item) => item.followed || !isParked(item)).map(({ spot }) => box(spot, 9)),
+      ...(rangeNm < kCloseNm ? planes.filter(isParked).map(({ spot }) => box(spot, 3)) : []),
+      ...spots.map(({ spot }) => box(spot, 5)),
+      box({ x: 0, y: 0 }, 14),
+      ...[0.5, 1].map((times) => box({ x: 0, y: rangeNm * times * scale + 10 }, 24, 8)),
+      box({ x: 0, y: half.y - 24 }, half.x, 24), // the ranges
+    ], half);
     fill(at('map-planes'), planes, ({ plane }) => plane.callsign, createPlane, (mark, item) => {
       const { plane, spot, followed } = item;
-      const parked = onGround(plane.phase);
       mark.toggleAttribute('aria-current', followed);
-      mark.classList.toggle('grounded', parked);
+      mark.className = `plane ${isParked(item) ? 'dot parked' : !onGround(plane.phase) ? '' : rangeNm < kFarNm ? 'taxiing' : 'dot'} ${sides.get(plane.callsign) ?? (followed ? 'below' : 'untagged')}`;
       place(mark, spot);
       mark.querySelector('path')!.setAttribute('transform', `rotate(${plane.headingDeg ?? 0})`);
-      const [, tag] = mark.children;
-      say(tag!, plane.callsign);
-      mark.classList.toggle('untagged', !tagged.has(item));
+      say(mark.children[1]!, plane.callsign);
       const about = [plane.aircraftType, height(plane.altitudeFt, plane.phase)].filter(Boolean).join(', ');
       const tip = `${followed ? 'Stop following' : 'Follow'} ${plane.callsign}${about && ` (${about})`}`;
       if (mark.title !== tip) mark.ariaLabel = mark.title = tip;

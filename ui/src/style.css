@@ -110,14 +110,29 @@ td:last-child, th:last-child { padding-right: 0; }
 #map-marks { position: absolute; left: 50%; top: 50%; }
 .spot { position: absolute; width: 26px; height: 26px; margin: -13px; color: var(--quiet); }
 .spot::after { content: ""; display: block; width: 7px; height: 7px; margin: auto; border: 1.5px solid; }
-.plane { position: absolute; width: 60px; height: 40px; margin: -14px -30px; padding-top: 4px; font-size: 14px; line-height: 14px; font-weight: 600; display: flex; flex-direction: column; align-items: center; }
+.plane { position: absolute; display: flex; align-items: center; justify-content: center; width: 24px; height: 24px; margin: -12px; font-size: 14px; line-height: 14px; font-weight: 600; }
 .plane svg { flex: none; width: 20px; height: 20px; }
-.plane.grounded { color: var(--quiet); }
-.plane[aria-current] { z-index: 1; color: var(--amber); }
-.plane[aria-current] svg { width: 26px; height: 26px; margin: -3px 0 0; }
-.plane:hover, .plane:focus-visible { z-index: 2; }
-.plane.untagged:not(:hover, :focus-visible) span { display: none; }
-.plane:hover span { text-decoration: underline; }
+.plane span { position: absolute; left: 50%; top: 23px; transform: translateX(-50%); white-space: nowrap; }
+.plane.above span { top: -13px; }
+.plane.right span { left: 25px; top: 6px; transform: none; }
+.plane.left span { left: auto; right: 25px; top: 6px; transform: none; }
+.plane.taxiing { z-index: 1; }
+.plane.taxiing svg { width: 16px; height: 16px; }
+.plane.dot { width: 14px; height: 14px; margin: -7px; }
+.plane.dot svg { display: none; }
+.plane.dot::before { content: ""; width: 5px; height: 5px; border-radius: 50%; background: currentColor; }
+.plane.dot span { top: 18px; }
+.plane.dot.above span { top: -18px; }
+.plane.dot.right span { left: 20px; top: 1px; }
+.plane.dot.left span { right: 20px; top: 1px; }
+.plane.parked { color: #8797b3; font-weight: 400; }
+.plane:not(.dot, .taxiing) { z-index: 2; }
+.plane[aria-current] { z-index: 3; color: var(--amber); font-weight: 600; }
+.plane[aria-current]::before { display: none; }
+.plane[aria-current] svg { display: block; width: 26px; height: 26px; }
+.plane.untagged span { display: none; }
+.plane:hover, .plane:focus-visible { z-index: 4; color: var(--amber); }
+.plane:hover span, .plane:focus-visible span { display: block; padding: 1px 3px; margin: -1px -3px; border-radius: 3px; background: var(--chart); }
 #map-ranges, #map-menu .open { background: var(--chart); }
 #map-ranges { position: absolute; left: 28px; top: 12px; z-index: 3; display: flex; gap: 12px; }
 #map-menu { position: absolute; right: 28px; top: 12px; z-index: 3; }
