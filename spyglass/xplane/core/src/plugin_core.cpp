@@ -97,6 +97,7 @@ std::optional<CameraCall> PluginCore::received(const protocol::Intent& intent,
     }
     servedId_ = intent.acquireId;
     lostId_.reset();
+    lastShot_.reset();
     if (!intent.view) view_ = xplaneView;
     holding_ = true;
     return CameraCall::Take;
@@ -339,7 +340,7 @@ protocol::XplaneState PluginCore::report(const protocol::View& xplaneView) {
         r.acquireId = intent_ ? intent_->acquireId : 0;
     }
 
-    if (lastShot_ && intent_ && intent_->target == lastShot_->callsign) {
+    if (holding_ && lastShot_ && intent_ && intent_->target == lastShot_->callsign) {
         if (const auto state = sim::wireState(lastShot_->shot.state))
             r.target = protocol::TargetReport{
                 .aircraftType = lastShot_->shot.airframe.type,
