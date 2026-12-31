@@ -3,10 +3,12 @@
 import type { UIAircraft, UILog, UILogLine, UIMap, UIState, UIView } from '../../protocol/generated/ui/messages';
 import { tools } from './dom';
 import { openMap } from './map';
+import { openPhones } from './phones';
 import { current, settings, type Setting } from './settings';
+import { openTheme, type ThemeHost } from './theme';
 import { distance, headline, isAlert, links, note, noPlanes, phases, viewName } from './words';
 
-export interface Host {
+export interface Host extends ThemeHost {
   /** Asks Spyglass for a command, and gives the request's id. */
   ask(command: string): number;
   /** Asks Spyglass for the map to be like this. */
@@ -17,17 +19,19 @@ export interface Host {
 
 const kMostLines = 500;
 const kOther = 'other';
+/** What an answer is about. What is asked under Phone shows there by itself. */
+type Where = 'views' | 'planes' | 'settings' | 'phones';
 
 export function openPage(doc: Document, host: Host) {
   const { at, make, button, say, fill } = tools(doc);
 
   let state: UIState | undefined;
   // The request whose answer goes beside what it is about.
-  let asked: { id: number; where: 'views' | 'planes' | 'settings'; undoable: boolean } | undefined;
+  let asked: { id: number; where: Where; undoable: boolean } | undefined;
   let refused = ''; // why a setting wasn't taken
   let airport: string | undefined; // as picked, or the one the camera is at
 
-  function ask(command: string, where: 'views' | 'planes' | 'settings' = 'planes') {
+  function ask(command: string, where: Where = 'planes') {
     for (const id of ['views-note', 'planes-note']) say(at(id), '');
     refused = '';
     at('undo').hidden = true;
@@ -180,6 +184,8 @@ export function openPage(doc: Document, host: Host) {
   };
   const steps = at('map-menu');
   steps.querySelector('.open')!.addEventListener('click', (event) => openMenu(steps, event.currentTarget as HTMLElement));
+  const showPhones = openPhones(doc, (command) => ask(command, 'phones'), openMenu);
+  const showTheme = openTheme(doc, host, openMenu, closeMenus);
   const updates = settings.map((setting) => showSetting(setting));
 
   function showSetting(setting: Setting) {
@@ -188,7 +194,7 @@ export function openPage(doc: Document, host: Host) {
     open.setAttribute('aria-expanded', 'false');
     open.append(make('span', { className: 'name' }, setting.name), value);
     const choices = make('div', { className: 'choices' });
-    const group = make('div', { className: 'setting' }, make('span', { className: 'name' }, setting.name), open, choices);
+    const group = make('div', { className: setting.choices.length ? 'setting' : 'setting lone' }, make('span', { className: 'name' }, setting.name), open, choices);
     group.setAttribute('role', 'group');
     group.setAttribute('aria-label', setting.name);
 
@@ -205,7 +211,12 @@ export function openPage(doc: Document, host: Host) {
 
     const { amount } = setting;
     const input = amount && make('input', { type: 'number', min: String(amount.from), max: String(amount.to), step: String(amount.step), title: amount.tip ?? '', ariaLabel: `${amount.label}, ${amount.unit}` });
-    const label = input && make('label', { className: 'amount' }, make('span', { className: 'about' }, amount.label), make('span', {}, input, ` ${amount.unit}`), ...(amount.tip ? [make('small', { className: 'about' }, amount.tip)] : []));
+    // For a finger, on a phone.
+    const step = (by: 1 | -1) => Object.assign(button(by < 0 ? '−' : '+', 'step', () => {
+      const wanted = amount!.value(state!) + by * amount!.step;
+      if (wanted >= amount!.from && wanted <= amount!.to) ask(amount!.command(wanted), 'settings');
+    }), { ariaLabel: `${amount!.label}: ${by < 0 ? 'less' : 'more'}` });
+    const label = input && make('label', { className: 'amount' }, make('span', { className: 'about' }, amount.label), make('span', {}, step(-1), input, ` ${amount.unit}`, step(1)), ...(amount.tip ? [make('small', { className: 'about' }, amount.tip)] : []));
     if (label) choices.append(label);
     input?.addEventListener('change', () => {
       const typed = Math.round(Number(input.value));
@@ -284,6 +295,7 @@ export function openPage(doc: Document, host: Host) {
     const { where, undoable } = asked;
     asked = undefined;
     const text = note(s.answer.lines);
+    if (where === 'phones') return;
     if (where === 'settings') {
       // Otherwise the setting itself shows it.
       if (/^usage|must be/i.test(text)) refused = text;
@@ -295,7 +307,8 @@ export function openPage(doc: Document, host: Host) {
 
   function showState(s: UIState) {
     state = s;
-    doc.documentElement.classList.toggle('night', s.night);
+    showTheme(s.theme);
+    showPhones(s.phone);
     showCamera(s);
     showViews(s);
     showPlanes(s);

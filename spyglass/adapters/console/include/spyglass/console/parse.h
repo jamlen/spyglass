@@ -80,6 +80,23 @@ struct ClearTarget {};
 struct SetRange {
     session::Range range;
 };
+/// Open Spyglass's window, or close it (ADR 0021 rule 9).
+struct Ui {
+    bool on = true;
+};
+/// Let phones and tablets on the home network open Spyglass's page (ADR 0024).
+struct Phone {
+    enum class Ask {
+        /// Listen, and show a code to pair one with.
+        On,
+        Off,
+        /// Show a new code.
+        Code,
+        /// Have every device pair again.
+        Forget,
+    };
+    Ask ask;
+};
 /// How auto-zoom frames the target (issue #33).
 enum class AutoZoomMode {
     /// The view's own zoom.
@@ -170,10 +187,10 @@ struct Help {};
 struct Quit {};
 
 /// A command the user typed.
-using Command =
-    std::variant<Acquire, Release, Position, SaveView, LoadView, ListViews, DefaultView, DeleteView,
-                 UndeleteView, ImportViews, ExportViews, Track, ClearTarget, SetRange, AutoZoom, Cinematic,
-                 Voice, Label, SetLabelLook, SetLabelStyle, Radar, SetClickKey, Reset, Status, Help, Quit>;
+using Command = std::variant<Acquire, Release, Position, SaveView, LoadView, ListViews, DefaultView,
+                             DeleteView, UndeleteView, ImportViews, ExportViews, Track, ClearTarget, SetRange,
+                             Ui, Phone, AutoZoom, Cinematic, Voice, Label, SetLabelLook, SetLabelStyle, Radar,
+                             SetClickKey, Reset, Status, Help, Quit>;
 
 /// A line that isn't a command, with the line to show the user.
 struct Usage {

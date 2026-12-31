@@ -1,6 +1,7 @@
 // Builds the page into dist/index.html, one file with its script, style and fonts in it. With a file's name, as
 // CMake gives, it goes there instead, as the program's page.h; with --tests, the unit tests go into build/tests/.
 import { build } from 'esbuild';
+import { dirname } from 'node:path';
 import { mkdir, readFile, readdir, rm, writeFile } from 'node:fs/promises';
 
 const common = { bundle: true, logLevel: 'warning' };
@@ -36,8 +37,10 @@ if (process.argv.includes('--tests')) {
     .replace('/* style.css */', () => style)
     .replace('/* main.ts */', () => script.replaceAll('</script', '<\\/script'));
   const [header] = process.argv.slice(2);
-  if (header) await writeFile(header, inCpp(page));
-  else {
+  if (header) {
+    await mkdir(dirname(header), { recursive: true });
+    await writeFile(header, inCpp(page));
+  } else {
     await mkdir('dist', { recursive: true });
     await writeFile('dist/index.html', page);
   }

@@ -79,11 +79,46 @@ std::optional<std::size_t> Stream::write(std::string_view bytes) {
     }
 }
 
-std::optional<Failed> Listener::open(std::uint16_t port) {
+bool isHome(std::uint32_t address) {
+    const auto in = [&](std::uint32_t network, int bits) { return (address ^ network) >> (32 - bits) == 0; };
+    return in(0x7F000000, 8) || in(0x0A000000, 8) || in(0xAC100000, 12) || in(0xC0A80000, 16) ||
+           in(0xA9FE0000, 16) || in(0x64400000, 10);
+}
+
+std::optional<std::string> homeAddress() {
+    if (sockets::start() != 0) return std::nullopt;
+    std::optional<std::string> found;
+    // Connecting a UDP socket sends nothing: it only has the system pick the address it would send from.
+    const sockets::Handle s = socket(AF_INET, SOCK_DGRAM, IPPROTO_UDP);
+    if (s != kNone) {
+        // Common home routers come first, as with a VPN on, the way to the internet isn't the home network.
+        for (const std::uint32_t towards : {0xC0A80101U, 0xC0A80001U, 0x0A000001U, 0x08080808U}) {
+            sockaddr_in there = sockets::loopback(53);
+            there.sin_addr.s_addr = htonl(towards);
+            sockaddr_in here{};
+            sockets::Length length = sizeof here;
+            if (connect(s, reinterpret_cast<const sockaddr*>(&there), sizeof there) != 0 ||
+                getsockname(s, reinterpret_cast<sockaddr*>(&here), &length) != 0)
+                continue;
+            const std::uint32_t a = ntohl(here.sin_addr.s_addr);
+            if (isHome(towards) && a >> 8 != towards >> 8) continue;
+            if (a >> 24 == 127 || !isHome(a)) continue;
+            found = std::to_string(a >> 24) + "." + std::to_string(a >> 16 & 255) + "." +
+                    std::to_string(a >> 8 & 255) + "." + std::to_string(a & 255);
+            break;
+        }
+        sockets::closeHandle(s);
+    }
+    sockets::stop();
+    return found;
+}
+
+std::optional<Failed> Listener::open(std::uint16_t port, Reach reach) {
     close();
     if (const int error = sockets::start(); error != 0) return Failed{error};
     socket_ = socket(AF_INET, SOCK_STREAM, IPPROTO_TCP);
-    const sockaddr_in local = sockets::loopback(port);
+    sockaddr_in local = sockets::loopback(port);
+    if (reach == Reach::HomeNetwork) local.sin_addr.s_addr = htonl(INADDR_ANY);
     if (socket_ != kNone && preparePort(socket_) &&
         bind(socket_, reinterpret_cast<const sockaddr*>(&local), sizeof local) == 0 &&
         listen(socket_, SOMAXCONN) == 0 && sockets::makeNonBlocking(socket_))
@@ -103,12 +138,18 @@ void Listener::close() {
 
 std::variant<Empty, Stream, Failed> Listener::accept() {
     for (;;) {
-        const sockets::Handle accepted = ::accept(socket_, nullptr, nullptr);
+        sockaddr_in from{};
+        sockets::Length length = sizeof from;
+        const sockets::Handle accepted = ::accept(socket_, reinterpret_cast<sockaddr*>(&from), &length);
         if (accepted == kNone) {
             const int error = lastError();
             if (isGone(error) || isInterrupted(error)) continue;
             if (isEmpty(error)) return Empty{};
             return Failed{error};
+        }
+        if (!isHome(ntohl(from.sin_addr.s_addr))) {
+            sockets::closeHandle(accepted);
+            continue;
         }
         if (sockets::makeNonBlocking(accepted) && prepareStream(accepted)) return Stream(accepted);
         const Failed failed{lastError()};

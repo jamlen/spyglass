@@ -5,12 +5,13 @@
 #include <ole2.h>
 #include <WebView2.h>
 // clang-format on
+#include <dwmapi.h>
 #include <psapi.h>
 
 #include <atomic>
 #include <utility>
 
-#include "page.h"
+#include "spyglass/page.h"
 #include "spyglass/window/window.h"
 #include "words.h"
 
@@ -26,8 +27,7 @@ constexpr int kHeight = 860;
 // Inside the frame, for what the camera is on and nothing else.
 constexpr int kSmallWidth = 620;
 constexpr int kSmallHeight = 140;
-constexpr UINT kCloseMessage = WM_APP + 1;
-constexpr UINT kPokeMessage = WM_APP + 2;
+constexpr UINT kPokeMessage = WM_APP + 1;
 constexpr UINT_PTR kTimer = 1;
 constexpr UINT kSecondMs = 1000;
 // IDI_ICON1 in app/src/icon.rc.
@@ -154,17 +154,18 @@ struct Window::Impl {
     std::filesystem::path dataFolder;
     Events events;
     std::atomic<HWND> window{nullptr};
-    std::atomic<bool> closing{false};
     // A `kPokeMessage` is on its way, so another isn't needed.
     std::atomic<bool> poked{false};
     std::optional<Failure> failure;
+    // How many times the window has opened.
+    int turn = 0;
     // The size the window had before it was made small.
     std::optional<SIZE> large;
     Com<ICoreWebView2Environment> environment;
     Com<ICoreWebView2Controller> controller;
     Com<ICoreWebView2> page;
 
-    std::optional<Failure> run();
+    std::optional<Failure> run(Opening opening);
     static LRESULT CALLBACK received(HWND window, UINT message, WPARAM w, LPARAM l);
     LRESULT handle(HWND from, UINT message, WPARAM w, LPARAM l);
 
@@ -180,6 +181,7 @@ struct Window::Impl {
     void show() { page->NavigateToString(wide(kPage).c_str()); }
     void fit();
     void resize(bool shrink);
+    void colourFrame(bool dark);
     void setShown();
     void second();
     bool shown() const { return !IsIconic(window) && IsWindowVisible(window); }
@@ -196,7 +198,10 @@ LRESULT CALLBACK Window::Impl::received(HWND window, UINT message, WPARAM w, LPA
     return impl ? impl->handle(window, message, w, l) : DefWindowProcW(window, message, w, l);
 }
 
-std::optional<Failure> Window::Impl::run() {
+std::optional<Failure> Window::Impl::run(Opening opening) {
+    failure.reset();
+    large.reset();
+    ++turn;
     const HRESULT com = CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED);
     if (FAILED(com)) return Failure{"Windows' COM didn't start (" + hex(com) + ")"};
     SetThreadDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
@@ -234,9 +239,11 @@ std::optional<Failure> Window::Impl::run() {
     window = made;
     // As the program was asked to start: EuroScope starts it minimised, without the focus.
     ShowWindow(made, SW_SHOWDEFAULT);
+    // Windows may take a program's first `ShowWindow` as that whatever it says, so this is a second one.
+    if (opening == Opening::InSight) ShowWindow(made, SW_SHOWNORMAL);
     openPage();
-    // `close` may have come before there was a window to tell.
-    if (closing) PostQuitMessage(0);
+    // A poke may have come before there was a window to tell.
+    pass();
 
     MSG message;
     while (GetMessageW(&message, nullptr, 0, 0) > 0) {
@@ -256,14 +263,20 @@ std::optional<Failure> Window::Impl::run() {
 }
 
 void Window::Impl::openPage() {
-    const auto done =
-        callback<ICoreWebView2CreateCoreWebView2EnvironmentCompletedHandler, HRESULT,
-                 ICoreWebView2Environment*>([this](HRESULT result, ICoreWebView2Environment* given) {
+    const auto done = callback<ICoreWebView2CreateCoreWebView2EnvironmentCompletedHandler, HRESULT,
+                               ICoreWebView2Environment*>(
+        [this, mine = turn](HRESULT result, ICoreWebView2Environment* given) {
+            // For a window closed before its page was ready.
+            if (mine != turn) return;
             if (FAILED(result) || !given) return fail("WebView2 didn't start", result);
             environment = Com<ICoreWebView2Environment>::sharing(given);
-            const auto opened =
-                callback<ICoreWebView2CreateCoreWebView2ControllerCompletedHandler, HRESULT,
-                         ICoreWebView2Controller*>([this](HRESULT outcome, ICoreWebView2Controller* view) {
+            const auto opened = callback<ICoreWebView2CreateCoreWebView2ControllerCompletedHandler, HRESULT,
+                                         ICoreWebView2Controller*>(
+                [this, mine](HRESULT outcome, ICoreWebView2Controller* view) {
+                    if (mine != turn) {
+                        if (view) view->Close();
+                        return;
+                    }
                     if (FAILED(outcome) || !view) return fail("WebView2 didn't open the page", outcome);
                     gotController(view);
                 });
@@ -329,6 +342,7 @@ void Window::Impl::setUp() {
                 const std::string said = text ? narrow(text) : "";
                 CoTaskMemFree(text);
                 if (said == kSmall || said == kLarge) return resize(said == kSmall);
+                if (said.starts_with(kColours)) return colourFrame(said.ends_with(" dark"));
                 if (!said.empty()) events.received(said);
                 pass();
             })
@@ -372,6 +386,12 @@ void Window::Impl::resize(bool shrink) {
     SetWindowPos(window, nullptr, 0, 0, to.cx, to.cy, SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE);
 }
 
+// Windows before 10 20H1 has no dark frame, and says so, which changes nothing.
+void Window::Impl::colourFrame(bool dark) {
+    const BOOL on = dark ? TRUE : FALSE;
+    DwmSetWindowAttribute(window, DWMWA_USE_IMMERSIVE_DARK_MODE, &on, sizeof(on));
+}
+
 // A minimised window's page is put to sleep, so that it costs the sim next to nothing.
 void Window::Impl::setShown() {
     if (!controller || !page) return;
@@ -404,6 +424,7 @@ void Window::Impl::second() { events.everySecond({.shown = shown(), .pageBytes =
 
 void Window::Impl::pass() {
     poked = false;
+    if (!events.wanted()) return PostQuitMessage(0);
     if (!page) return;
     for (const std::string& message : events.take(shown())) page->PostWebMessageAsJson(wide(message).c_str());
 }
@@ -430,16 +451,13 @@ LRESULT Window::Impl::handle(HWND from, UINT message, WPARAM w, LPARAM l) {
             second();
             return 0;
         case WM_CLOSE:
-            // The app gives the camera back first, then calls `close`.
+            // The app gives the camera back first, then no longer wants the window.
             ShowWindow(from, SW_HIDE);
             pass();
             events.closed();
             return 0;
         case kPokeMessage:
             pass();
-            return 0;
-        case kCloseMessage:
-            PostQuitMessage(0);
             return 0;
         default:
             return DefWindowProcW(from, message, w, l);
@@ -453,16 +471,11 @@ Window::Window(std::filesystem::path dataFolder, Events events) : impl_(std::mak
 
 Window::~Window() = default;
 
-std::optional<Failure> Window::run() { return impl_->run(); }
+std::optional<Failure> Window::run(Opening opening) { return impl_->run(opening); }
 
 void Window::poke() {
     const HWND window = impl_->window;
     if (window && !impl_->poked.exchange(true)) PostMessageW(window, kPokeMessage, 0, 0);
-}
-
-void Window::close() {
-    impl_->closing = true;
-    if (const HWND window = impl_->window) PostMessageW(window, kCloseMessage, 0, 0);
 }
 
 }  // namespace spyglass::window

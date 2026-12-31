@@ -95,6 +95,9 @@ What each system offers for showing a web page in a program's own window:
    - How far away Spyglass follows an aircraft is a setting of its own, the
      same as the `range` command.
 9. **The terminal stays, as `spyglass --console`**, with every command.
+   - Until the window is the default, `ui on` opens it beside the terminal and
+     `ui off` closes it, from the terminal or EuroScope, while Spyglass runs on.
+     Spyglass remembers which, and starts the same way. It is off to start with.
    - It is for testing, for a fault report, and for a PC where the window can't
      open. If WebView2 is missing, Spyglass says so and opens the terminal.
    - The Windows installer looks for WebView2 and, if it is missing, offers to
@@ -104,13 +107,17 @@ What each system offers for showing a web page in a program's own window:
    - `spyglass.exe` becomes a windowed program, which opens a console only for
      `--console`. EuroScope's way of starting it still works.
 10. **Tablets and phones come after, as a second screen for the Spyglass on the
-    PC**, and get an ADR of their own. They would open the same page in their
+    PC**, and have an ADR of their own, ADR 0024. They would open the same page in their
     browser, over the home network. A phone gets a layout of its own: the
     aircraft followed on top, with tabs below for the map, the aircraft, the
     views and the settings. Importing and exporting stay on the PC. Listening on
     the network would be off until switched on, and each device paired with a
     code, since whoever reaches the page can move the camera. Nothing in the
     first version listens beyond the PC.
+11. **The window is light or dark as the user chooses**, with an icon at its top:
+    Light, Dark or System, which is how the computer is set and the default.
+    Spyglass remembers it, and the window's frame matches. It is apart from
+    `labels day` and `labels night`, which are about the picture in the sim.
 
 ## Alternatives rejected
 
@@ -151,12 +158,12 @@ What each system offers for showing a web page in a program's own window:
 Each is a pull request that leaves Spyglass working. The terminal stays the
 default until the last.
 
-1. **Prove the hosts.** `--window` opens an empty page on Windows and the Mac,
+1. **Prove the hosts.** `--window`, later also `ui on`, opens an empty page on Windows and the Mac,
    the loop moves to its own thread, and the cost is measured beside MSFS.
 2. **The messages.** `uiState` and `uiRequest`, answered by the controller and
    tested on the host.
 3. **The page, without the map:** the camera, the aircraft nearby, the saved
-   views, the settings and the log, by day and by night.
+   views, the settings and the log, light and dark.
 4. **The map**, with Hide map and Show map, and its four ranges.
 5. **Linux in the browser**, and importing and exporting views (ADR 0020).
 6. **The window becomes the default**, with the installers, the help and the

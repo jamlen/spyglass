@@ -30,6 +30,10 @@
 //   std::string text = nlohmann::json(uiState).dump();
 //   UiLog uiLog = nlohmann::json::parse(text);
 //   std::string text = nlohmann::json(uiLog).dump();
+//   PhoneHello phoneHello = nlohmann::json::parse(text);
+//   std::string text = nlohmann::json(phoneHello).dump();
+//   PhoneWelcome phoneWelcome = nlohmann::json::parse(text);
+//   std::string text = nlohmann::json(phoneWelcome).dump();
 
 #pragma once
 
@@ -564,7 +568,7 @@ namespace protocol {
      */
     enum class EsAutoZoom : int { OFF, ON, SPOTTER };
 
-    enum class EsRequestKind : int { ACQUIRE, RELEASE, NONE, TRACK, RANGE, AUTOZOOM, CINEMATIC, VOICE, POSITION, POSITION_SAVE, POSITION_LOAD, POSITION_LIST, POSITION_DEFAULT, POSITION_DELETE, LABEL, RESET, STATUS };
+    enum class EsRequestKind : int { ACQUIRE, RELEASE, NONE, TRACK, RANGE, UI, AUTOZOOM, CINEMATIC, VOICE, POSITION, POSITION_SAVE, POSITION_LOAD, POSITION_LIST, POSITION_DEFAULT, POSITION_DELETE, LABEL, RESET, STATUS };
 
     enum class EsLabel : int { OFF, ON, ACTIVE, ALL, AUTO, DAY, NIGHT, CARD, RADAR };
 
@@ -618,6 +622,10 @@ namespace protocol {
          */
         std::optional<double> rangeNm;
         /**
+         * Whether Spyglass's window is to be open: given for ui, and only for ui.
+         */
+        std::optional<bool> ui;
+        /**
          * A saved view's name: given for positionSave, positionLoad, positionDefault and
          * positionDelete, may be for acquire, and is null for any other kind.
          */
@@ -646,6 +654,11 @@ namespace protocol {
          * absent: none known.
          */
         std::optional<EsFlight> flight;
+        /**
+         * The Windows process id of the plugin's EuroScope, so a Spyglass that EuroScope started
+         * closes once the last one has (ADR 0013 rule 9).
+         */
+        std::optional<int64_t> processId;
         /**
          * The request requestId names; absent once the app has answered it, or before the first.
          */
@@ -1061,6 +1074,11 @@ namespace protocol {
         int64_t zoomIn;
     };
 
+    /**
+     * The window's colours (ADR 0021 rule 11); system: as the computer is set.
+     */
+    enum class UiTheme : int { SYSTEM, LIGHT, DARK };
+
     enum class UiRequestType : int { UI_REQUEST };
 
     /**
@@ -1072,7 +1090,8 @@ namespace protocol {
          */
         std::optional<std::string> command;
         /**
-         * One more than the last, for its answer to name.
+         * For its answer to name: one more than the last, from 1 in the window and from anywhere on
+         * a phone.
          */
         int64_t id;
         /**
@@ -1083,6 +1102,11 @@ namespace protocol {
          * Presses of the look and zoom keys, as in the sim (ADR 0012).
          */
         std::optional<UiPress> press;
+        /**
+         * The window's colours (ADR 0021 rule 11); system: as the computer is set; null: as they
+         * are.
+         */
+        std::optional<UiTheme> theme;
         UiRequestType type;
         int64_t v;
     };
@@ -1195,6 +1219,27 @@ namespace protocol {
         std::optional<AircraftPhase> phase;
     };
 
+    struct UiPhone {
+        /**
+         * What to open on one; null: this PC is on no home network.
+         */
+        std::optional<std::string> address;
+        /**
+         * The six digits to type there, while a code works.
+         */
+        std::optional<std::string> code;
+        int64_t connected;
+        /**
+         * Why it can't listen.
+         */
+        std::optional<std::string> failure;
+        /**
+         * Whether Spyglass listens for them.
+         */
+        bool on;
+        int64_t paired;
+    };
+
     enum class UiSim : int { MSFS, XPLANE };
 
     enum class UiStateType : int { UI_STATE };
@@ -1274,13 +1319,13 @@ namespace protocol {
          */
         std::vector<UiAircraft> nearby;
         /**
-         * Whether it is night in the sim, where the camera is. False if that isn't known.
-         */
-        bool night;
-        /**
          * The fastest it swings there.
          */
         double panDegPerSecond;
+        /**
+         * Phones and tablets (ADR 0024); null on one of them.
+         */
+        std::optional<UiPhone> phone;
         /**
          * How far from the camera an aircraft can be followed.
          */
@@ -1290,6 +1335,10 @@ namespace protocol {
          * The sim connected, or null.
          */
         std::optional<UiSim> sim;
+        /**
+         * The window's colours (ADR 0021 rule 11); system: as the computer is set.
+         */
+        UiTheme theme;
         UiStateType type;
         int64_t v;
         /**
@@ -1322,6 +1371,47 @@ namespace protocol {
         bool fresh;
         std::vector<UiLogLine> lines;
         UiLogType type;
+        int64_t v;
+    };
+
+    enum class PhoneHelloType : int { PHONE_HELLO };
+
+    /**
+     * Phone or tablet to app: its first message, with one of the two (ADR 0024 rule 7).
+     */
+    struct PhoneHello {
+        /**
+         * The code that Spyglass shows on the PC.
+         */
+        std::optional<std::string> code;
+        /**
+         * The key it was given when it was paired.
+         */
+        std::optional<std::string> key;
+        PhoneHelloType type;
+        int64_t v;
+    };
+
+    enum class PhoneWelcomeType : int { PHONE_WELCOME };
+
+    /**
+     * App to phone or tablet: the answer to its phoneHello. After a refusal the connection
+     * closes.
+     */
+    struct PhoneWelcome {
+        /**
+         * The key it has from now on; null when it had one, or was refused.
+         */
+        std::optional<std::string> key;
+        /**
+         * Why it was refused, to show the user; null: it wasn't.
+         */
+        std::optional<std::string> refused;
+        /**
+         * Names this run of Spyglass: a page that met another has to load itself again.
+         */
+        std::string run;
+        PhoneWelcomeType type;
         int64_t v;
     };
 }
@@ -1455,6 +1545,9 @@ namespace protocol {
     void from_json(const json & j, UiAircraft & x);
     void to_json(json & j, const UiAircraft & x);
 
+    void from_json(const json & j, UiPhone & x);
+    void to_json(json & j, const UiPhone & x);
+
     void from_json(const json & j, UiView & x);
     void to_json(json & j, const UiView & x);
 
@@ -1466,6 +1559,12 @@ namespace protocol {
 
     void from_json(const json & j, UiLog & x);
     void to_json(json & j, const UiLog & x);
+
+    void from_json(const json & j, PhoneHello & x);
+    void to_json(json & j, const PhoneHello & x);
+
+    void from_json(const json & j, PhoneWelcome & x);
+    void to_json(json & j, const PhoneWelcome & x);
 
     void from_json(const json & j, Others & x);
     void to_json(json & j, const Others & x);
@@ -1536,6 +1635,9 @@ namespace protocol {
     void from_json(const json & j, DeckStatusType & x);
     void to_json(json & j, const DeckStatusType & x);
 
+    void from_json(const json & j, UiTheme & x);
+    void to_json(json & j, const UiTheme & x);
+
     void from_json(const json & j, UiRequestType & x);
     void to_json(json & j, const UiRequestType & x);
 
@@ -1547,6 +1649,12 @@ namespace protocol {
 
     void from_json(const json & j, UiLogType & x);
     void to_json(json & j, const UiLogType & x);
+
+    void from_json(const json & j, PhoneHelloType & x);
+    void to_json(json & j, const PhoneHelloType & x);
+
+    void from_json(const json & j, PhoneWelcomeType & x);
+    void to_json(json & j, const PhoneWelcomeType & x);
 
     inline void from_json(const json & j, Nudge& x) {
         if (!j.is_object()) throw std::runtime_error("Expected object");
@@ -1915,6 +2023,7 @@ namespace protocol {
         x.lonDeg = get_stack_optional<double>(j, "lonDeg");
         x.panDegPerSecond = get_stack_optional<double>(j, "panDegPerSecond");
         x.rangeNm = get_stack_optional<double>(j, "rangeNm");
+        x.ui = get_stack_optional<bool>(j, "ui");
         x.view = get_stack_optional<std::string>(j, "view");
         x.voice = get_stack_optional<bool>(j, "voice");
         x.voiceStaySeconds = get_stack_optional<double>(j, "voiceStaySeconds");
@@ -1933,6 +2042,7 @@ namespace protocol {
         j["lonDeg"] = x.lonDeg;
         j["panDegPerSecond"] = x.panDegPerSecond;
         j["rangeNm"] = x.rangeNm;
+        j["ui"] = x.ui;
         j["view"] = x.view;
         j["voice"] = x.voice;
         j["voiceStaySeconds"] = x.voiceStaySeconds;
@@ -1941,6 +2051,7 @@ namespace protocol {
     inline void from_json(const json & j, EsRequest& x) {
         if (!j.is_object()) throw std::runtime_error("Expected object");
         x.flight = get_stack_optional<EsFlight>(j, "flight");
+        x.processId = get_stack_optional<int64_t>(j, "processId");
         x.request = get_stack_optional<EsCommand>(j, "request");
         if (j.find("requestId") != j.end() && !j.at("requestId").is_number_integer()) throw std::runtime_error("Expected integer");
         x.requestId = j.at("requestId").get<int64_t>();
@@ -1955,6 +2066,7 @@ namespace protocol {
     inline void to_json(json & j, const EsRequest & x) {
         j = json::object();
         j["flight"] = x.flight;
+        j["processId"] = x.processId;
         j["request"] = x.request;
         j["requestId"] = x.requestId;
         j["seq"] = x.seq;
@@ -2365,6 +2477,8 @@ namespace protocol {
         x.map = get_stack_optional<UiNewMap>(j, "map");
         j.at("press");
         x.press = get_stack_optional<UiPress>(j, "press");
+        j.at("theme");
+        x.theme = get_stack_optional<UiTheme>(j, "theme");
         x.type = j.at("type").get<UiRequestType>();
         if (j.find("v") != j.end() && !j.at("v").is_number_integer()) throw std::runtime_error("Expected integer");
         x.v = j.at("v").get<int64_t>();
@@ -2376,6 +2490,7 @@ namespace protocol {
         j["id"] = x.id;
         j["map"] = x.map;
         j["press"] = x.press;
+        j["theme"] = x.theme;
         j["type"] = x.type;
         j["v"] = x.v;
     }
@@ -2487,6 +2602,31 @@ namespace protocol {
         j["phase"] = x.phase;
     }
 
+    inline void from_json(const json & j, UiPhone& x) {
+        if (!j.is_object()) throw std::runtime_error("Expected object");
+        j.at("address");
+        x.address = get_stack_optional<std::string>(j, "address");
+        j.at("code");
+        x.code = get_stack_optional<std::string>(j, "code");
+        if (j.find("connected") != j.end() && !j.at("connected").is_number_integer()) throw std::runtime_error("Expected integer");
+        x.connected = j.at("connected").get<int64_t>();
+        j.at("failure");
+        x.failure = get_stack_optional<std::string>(j, "failure");
+        x.on = j.at("on").get<bool>();
+        if (j.find("paired") != j.end() && !j.at("paired").is_number_integer()) throw std::runtime_error("Expected integer");
+        x.paired = j.at("paired").get<int64_t>();
+    }
+
+    inline void to_json(json & j, const UiPhone & x) {
+        j = json::object();
+        j["address"] = x.address;
+        j["code"] = x.code;
+        j["connected"] = x.connected;
+        j["failure"] = x.failure;
+        j["on"] = x.on;
+        j["paired"] = x.paired;
+    }
+
     inline void from_json(const json & j, UiView& x) {
         if (!j.is_object()) throw std::runtime_error("Expected object");
         x.headingDeg = j.at("headingDeg").get<double>();
@@ -2534,13 +2674,15 @@ namespace protocol {
         x.moved = j.at("moved").get<bool>();
         if (j.at("nearby").size() > 60) throw std::runtime_error("Too many items");
         x.nearby = j.at("nearby").get<std::vector<UiAircraft>>();
-        x.night = j.at("night").get<bool>();
         x.panDegPerSecond = j.at("panDegPerSecond").get<double>();
+        j.at("phone");
+        x.phone = get_stack_optional<UiPhone>(j, "phone");
         x.rangeNm = j.at("rangeNm").get<double>();
         if (j.find("seq") != j.end() && !j.at("seq").is_number_integer()) throw std::runtime_error("Expected integer");
         x.seq = j.at("seq").get<int64_t>();
         j.at("sim");
         x.sim = get_stack_optional<UiSim>(j, "sim");
+        x.theme = j.at("theme").get<UiTheme>();
         x.type = j.at("type").get<UiStateType>();
         if (j.find("v") != j.end() && !j.at("v").is_number_integer()) throw std::runtime_error("Expected integer");
         x.v = j.at("v").get<int64_t>();
@@ -2569,11 +2711,12 @@ namespace protocol {
         j["map"] = x.map;
         j["moved"] = x.moved;
         j["nearby"] = x.nearby;
-        j["night"] = x.night;
         j["panDegPerSecond"] = x.panDegPerSecond;
+        j["phone"] = x.phone;
         j["rangeNm"] = x.rangeNm;
         j["seq"] = x.seq;
         j["sim"] = x.sim;
+        j["theme"] = x.theme;
         j["type"] = x.type;
         j["v"] = x.v;
         j["views"] = x.views;
@@ -2606,6 +2749,46 @@ namespace protocol {
         j = json::object();
         j["fresh"] = x.fresh;
         j["lines"] = x.lines;
+        j["type"] = x.type;
+        j["v"] = x.v;
+    }
+
+    inline void from_json(const json & j, PhoneHello& x) {
+        if (!j.is_object()) throw std::runtime_error("Expected object");
+        j.at("code");
+        x.code = get_stack_optional<std::string>(j, "code");
+        j.at("key");
+        x.key = get_stack_optional<std::string>(j, "key");
+        x.type = j.at("type").get<PhoneHelloType>();
+        if (j.find("v") != j.end() && !j.at("v").is_number_integer()) throw std::runtime_error("Expected integer");
+        x.v = j.at("v").get<int64_t>();
+    }
+
+    inline void to_json(json & j, const PhoneHello & x) {
+        j = json::object();
+        j["code"] = x.code;
+        j["key"] = x.key;
+        j["type"] = x.type;
+        j["v"] = x.v;
+    }
+
+    inline void from_json(const json & j, PhoneWelcome& x) {
+        if (!j.is_object()) throw std::runtime_error("Expected object");
+        j.at("key");
+        x.key = get_stack_optional<std::string>(j, "key");
+        j.at("refused");
+        x.refused = get_stack_optional<std::string>(j, "refused");
+        x.run = j.at("run").get<std::string>();
+        x.type = j.at("type").get<PhoneWelcomeType>();
+        if (j.find("v") != j.end() && !j.at("v").is_number_integer()) throw std::runtime_error("Expected integer");
+        x.v = j.at("v").get<int64_t>();
+    }
+
+    inline void to_json(json & j, const PhoneWelcome & x) {
+        j = json::object();
+        j["key"] = x.key;
+        j["refused"] = x.refused;
+        j["run"] = x.run;
         j["type"] = x.type;
         j["v"] = x.v;
     }
@@ -2761,6 +2944,7 @@ namespace protocol {
             {"none", EsRequestKind::NONE},
             {"track", EsRequestKind::TRACK},
             {"range", EsRequestKind::RANGE},
+            {"ui", EsRequestKind::UI},
             {"autozoom", EsRequestKind::AUTOZOOM},
             {"cinematic", EsRequestKind::CINEMATIC},
             {"voice", EsRequestKind::VOICE},
@@ -2788,6 +2972,7 @@ namespace protocol {
             case EsRequestKind::NONE: j = "none"; break;
             case EsRequestKind::TRACK: j = "track"; break;
             case EsRequestKind::RANGE: j = "range"; break;
+            case EsRequestKind::UI: j = "ui"; break;
             case EsRequestKind::AUTOZOOM: j = "autozoom"; break;
             case EsRequestKind::CINEMATIC: j = "cinematic"; break;
             case EsRequestKind::VOICE: j = "voice"; break;
@@ -2980,6 +3165,22 @@ namespace protocol {
         }
     }
 
+    inline void from_json(const json & j, UiTheme & x) {
+        if (j == "system") x = UiTheme::SYSTEM;
+        else if (j == "light") x = UiTheme::LIGHT;
+        else if (j == "dark") x = UiTheme::DARK;
+        else { throw std::runtime_error("Cannot deserialize to enumeration \"UiTheme\""); }
+    }
+
+    inline void to_json(json & j, const UiTheme & x) {
+        switch (x) {
+            case UiTheme::SYSTEM: j = "system"; break;
+            case UiTheme::LIGHT: j = "light"; break;
+            case UiTheme::DARK: j = "dark"; break;
+            default: throw std::runtime_error("Unexpected value in enumeration \"UiTheme\": " + std::to_string(static_cast<int>(x)));
+        }
+    }
+
     inline void from_json(const json & j, UiRequestType & x) {
         if (j == "uiRequest") x = UiRequestType::UI_REQUEST;
         else { throw std::runtime_error("Cannot deserialize to enumeration \"UiRequestType\""); }
@@ -3027,6 +3228,30 @@ namespace protocol {
         switch (x) {
             case UiLogType::UI_LOG: j = "uiLog"; break;
             default: throw std::runtime_error("Unexpected value in enumeration \"UiLogType\": " + std::to_string(static_cast<int>(x)));
+        }
+    }
+
+    inline void from_json(const json & j, PhoneHelloType & x) {
+        if (j == "phoneHello") x = PhoneHelloType::PHONE_HELLO;
+        else { throw std::runtime_error("Cannot deserialize to enumeration \"PhoneHelloType\""); }
+    }
+
+    inline void to_json(json & j, const PhoneHelloType & x) {
+        switch (x) {
+            case PhoneHelloType::PHONE_HELLO: j = "phoneHello"; break;
+            default: throw std::runtime_error("Unexpected value in enumeration \"PhoneHelloType\": " + std::to_string(static_cast<int>(x)));
+        }
+    }
+
+    inline void from_json(const json & j, PhoneWelcomeType & x) {
+        if (j == "phoneWelcome") x = PhoneWelcomeType::PHONE_WELCOME;
+        else { throw std::runtime_error("Cannot deserialize to enumeration \"PhoneWelcomeType\""); }
+    }
+
+    inline void to_json(json & j, const PhoneWelcomeType & x) {
+        switch (x) {
+            case PhoneWelcomeType::PHONE_WELCOME: j = "phoneWelcome"; break;
+            default: throw std::runtime_error("Unexpected value in enumeration \"PhoneWelcomeType\": " + std::to_string(static_cast<int>(x)));
         }
     }
 }

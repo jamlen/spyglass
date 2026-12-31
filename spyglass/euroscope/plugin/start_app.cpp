@@ -33,7 +33,8 @@ StartResult startInstalledApp() {
     const auto folder = installedFolder();
     if (!folder) return NotInstalled{};
     const std::wstring path = *folder + L"\\spyglass.exe";
-    std::wstring commandLine = L"\"" + path + L"\"";
+    // With EuroScope's process id, the app closes when EuroScope does.
+    std::wstring commandLine = L"\"" + path + L"\" --euroscope=" + std::to_wstring(GetCurrentProcessId());
     STARTUPINFOW startup{};
     startup.cb = sizeof startup;
     startup.dwFlags = STARTF_USESHOWWINDOW;

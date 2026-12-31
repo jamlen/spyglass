@@ -16,7 +16,7 @@
     "id": {
       "type": "integer",
       "minimum": 1,
-      "description": "One more than the last, for its answer to name."
+      "description": "For its answer to name: one more than the last, from 1 in the window and from anywhere on a phone."
     },
     "command": {
       "type": [
@@ -105,6 +105,23 @@
           "type": "null"
         }
       ]
+    },
+    "theme": {
+      "description": "The window's colours (ADR 0021 rule 11); system: as the computer is set; null: as they are.",
+      "anyOf": [
+        {
+          "type": "string",
+          "title": "UiTheme",
+          "enum": [
+            "system",
+            "light",
+            "dark"
+          ]
+        },
+        {
+          "type": "null"
+        }
+      ]
     }
   },
   "required": [
@@ -113,7 +130,8 @@
     "id",
     "command",
     "press",
-    "map"
+    "map",
+    "theme"
   ],
   "additionalProperties": false
 }

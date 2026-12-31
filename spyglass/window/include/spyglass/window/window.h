@@ -27,7 +27,10 @@ struct Health {
 
 /// What the window tells the app, on the thread that called `Window::run`.
 struct Events {
-    /// The user closed it. It has gone from the screen, and `run` goes on until `Window::close`.
+    /// Whether the window is to stay open. Asked after `poke`.
+    std::function<bool()> wanted;
+    /// The user closed it. It has gone from the screen, and `run` goes on until it isn't
+    /// `wanted`.
     std::function<void()> closed;
     /// The page said something.
     std::function<void(std::string)> received;
@@ -36,6 +39,14 @@ struct Events {
     std::function<std::vector<std::string>(bool shown)> take;
     /// Once a second.
     std::function<void(const Health&)> everySecond;
+};
+
+/// How the window comes up.
+enum class Opening {
+    /// As the program was asked to start: minimised perhaps.
+    AsStarted,
+    /// Where the user sees it.
+    InSight,
 };
 
 /// The window. One at a time.
@@ -47,15 +58,13 @@ class Window {
     Window(const Window&) = delete;
     Window& operator=(const Window&) = delete;
 
-    /// Opens the window and runs it until `close`. Call it once, on the program's main thread, the only one
-    /// macOS allows windows on. A failure means there is no window, or no longer.
-    std::optional<Failure> run();
+    /// Opens the window and runs it until it isn't `wanted`; it can be opened again after. Only on the
+    /// program's main thread, the only one macOS allows windows on. A failure means there is no window, or
+    /// no longer.
+    std::optional<Failure> run(Opening opening);
 
-    /// Has the window ask `take` for messages soon. For any thread, and at any time.
+    /// Has the window ask `wanted`, and `take` for messages, soon. For any thread, and at any time.
     void poke();
-
-    /// Takes the window away and ends `run`. For any thread, and at any time.
-    void close();
 
   private:
     struct Impl;
