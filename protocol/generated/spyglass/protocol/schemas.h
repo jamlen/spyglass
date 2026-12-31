@@ -1882,6 +1882,23 @@ inline constexpr const char* uiRequest = R"schema({
           "type": "null"
         }
       ]
+    },
+    "theme": {
+      "description": "The window's colours (ADR 0021 rule 11); system: as the computer is set; null: as they are.",
+      "anyOf": [
+        {
+          "type": "string",
+          "title": "UiTheme",
+          "enum": [
+            "system",
+            "light",
+            "dark"
+          ]
+        },
+        {
+          "type": "null"
+        }
+      ]
     }
   },
   "required": [
@@ -1890,7 +1907,8 @@ inline constexpr const char* uiRequest = R"schema({
     "id",
     "command",
     "press",
-    "map"
+    "map",
+    "theme"
   ],
   "additionalProperties": false
 }
@@ -2349,9 +2367,15 @@ inline constexpr const char* uiState = R"schema({
       "maxLength": 100,
       "description": "Why the sim took the camera back, as in `you changed view in MSFS`, until it is taken again; null otherwise."
     },
-    "night": {
-      "type": "boolean",
-      "description": "Whether it is night in the sim, where the camera is. False if that isn't known."
+    "theme": {
+      "type": "string",
+      "title": "UiTheme",
+      "enum": [
+        "system",
+        "light",
+        "dark"
+      ],
+      "description": "The window's colours (ADR 0021 rule 11); system: as the computer is set."
     },
     "map": {
       "type": "object",
@@ -2396,7 +2420,7 @@ inline constexpr const char* uiState = R"schema({
     "camera",
     "cameraAt",
     "lost",
-    "night",
+    "theme",
     "following",
     "autoZoom",
     "zoom",

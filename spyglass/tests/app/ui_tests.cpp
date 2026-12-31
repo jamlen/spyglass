@@ -246,10 +246,10 @@ TEST_CASE("a state fits its schema, and is sent as UTF-8 whatever it holds") {
 
 TEST_CASE("a request from the page is checked") {
     const auto good = link::parseUiRequest(
-        R"({"v":2,"type":"uiRequest","id":1,"command":"release","press":null,"map":null})");
+        R"({"v":2,"type":"uiRequest","id":1,"command":"release","press":null,"map":null,"theme":null})");
     CHECK(std::get<protocol::UiRequest>(good).command == "release");
-    const auto bad =
-        link::parseUiRequest(R"({"v":2,"type":"uiRequest","id":0,"command":null,"press":null,"map":null})");
+    const auto bad = link::parseUiRequest(
+        R"({"v":2,"type":"uiRequest","id":0,"command":null,"press":null,"map":null,"theme":null})");
     CHECK(std::get<link::LinkError>(bad).error == link::ParseError::Schema);
 }
 
@@ -341,10 +341,18 @@ TEST_CASE("the window is told why the sim took the camera back, until it is held
     CHECK_FALSE(stateNow(c, kT0 + 3s).lost);
 }
 
-TEST_CASE("the window is told when it is night in the sim") {
-    using namespace std::chrono;
-    Controller c = shownIn(holding());
-    const label::Utc midnight = sys_days{2026y / 12 / 30}, noon = midnight + 12h;
-    CHECK(c.uiState(kT0 + 1s, {}, midnight)->night);
-    CHECK_FALSE(c.uiState(kT0 + 2s, {}, noon)->night);
+TEST_CASE("the window's colours are the system's until chosen, and are kept between runs") {
+    Controller c = shownIn(connected());
+    CHECK(stateNow(c).theme == protocol::UiTheme::SYSTEM);
+    auto dark = chooses(1, std::nullopt);
+    dark.theme = protocol::UiTheme::DARK;
+    CHECK(c.received(dark, kT0).empty());
+    CHECK(stateNow(c, kT0 + 2s).theme == protocol::UiTheme::DARK);
+    c.received(chooses(2, "release"), kT0);
+    CHECK(c.themeSetting() == "dark");
+    Controller next = connected();
+    next.restoreTheme(c.themeSetting());
+    CHECK(next.themeSetting() == "dark");
+    next.restoreTheme("pink");
+    CHECK(next.themeSetting() == "dark");
 }

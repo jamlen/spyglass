@@ -19,14 +19,17 @@ const webview2 = window.chrome?.webview;
 const host = webview2 ?? window.webkit?.messageHandlers.spyglass;
 let id = 0;
 const send = (what: Partial<UIRequest>) => {
-  const request: UIRequest = { v: linkVersion, type: 'uiRequest', id: ++id, command: null, press: null, map: null, ...what };
+  const request: UIRequest = { v: linkVersion, type: 'uiRequest', id: ++id, command: null, press: null, map: null, theme: null, ...what };
   host?.postMessage(JSON.stringify(request));
   return id;
 };
 const page = openPage(document, {
   ask: (command) => send({ command }),
   setMap: (map) => send({ map }),
-  // Both words are the window's own (spyglass/window).
+  setTheme: (theme) => send({ theme }),
+  systemDark: window.matchMedia('(prefers-color-scheme: dark)'),
+  // These words are the window's own (spyglass/window).
+  colourFrame: (theme, dark) => host?.postMessage(`colours ${theme} ${dark ? 'dark' : 'light'}`),
   resize: host && ((small) => host.postMessage(small ? 'small' : 'large')),
 });
 window.spyglassNews = (message) => page.received(message);

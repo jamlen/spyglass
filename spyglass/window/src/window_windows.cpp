@@ -5,6 +5,7 @@
 #include <ole2.h>
 #include <WebView2.h>
 // clang-format on
+#include <dwmapi.h>
 #include <psapi.h>
 
 #include <atomic>
@@ -180,6 +181,7 @@ struct Window::Impl {
     void show() { page->NavigateToString(wide(kPage).c_str()); }
     void fit();
     void resize(bool shrink);
+    void colourFrame(bool dark);
     void setShown();
     void second();
     bool shown() const { return !IsIconic(window) && IsWindowVisible(window); }
@@ -329,6 +331,7 @@ void Window::Impl::setUp() {
                 const std::string said = text ? narrow(text) : "";
                 CoTaskMemFree(text);
                 if (said == kSmall || said == kLarge) return resize(said == kSmall);
+                if (said.starts_with(kColours)) return colourFrame(said.ends_with(" dark"));
                 if (!said.empty()) events.received(said);
                 pass();
             })
@@ -370,6 +373,12 @@ void Window::Impl::resize(bool shrink) {
         to = {frame.right - frame.left, frame.bottom - frame.top};
     }
     SetWindowPos(window, nullptr, 0, 0, to.cx, to.cy, SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE);
+}
+
+// Windows before 10 20H1 has no dark frame, and says so, which changes nothing.
+void Window::Impl::colourFrame(bool dark) {
+    const BOOL on = dark ? TRUE : FALSE;
+    DwmSetWindowAttribute(window, DWMWA_USE_IMMERSIVE_DARK_MODE, &on, sizeof(on));
 }
 
 // A minimised window's page is put to sleep, so that it costs the sim next to nothing.

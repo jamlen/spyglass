@@ -420,6 +420,18 @@ std::string modeName(console::LabelLook look) {
     throw std::invalid_argument("[APP-LABEL-LOOK] unknown label look");
 }
 
+std::string themeName(protocol::UiTheme theme) {
+    switch (theme) {
+        case protocol::UiTheme::LIGHT:
+            return "light";
+        case protocol::UiTheme::DARK:
+            return "dark";
+        case protocol::UiTheme::SYSTEM:
+            break;
+    }
+    return "system";
+}
+
 std::string modeName(console::LabelStyle style) {
     switch (style) {
         case console::LabelStyle::Card:
@@ -1351,6 +1363,13 @@ void Controller::restoreMap(const std::string& settings) {
     setMap(map, refused);
 }
 
+std::string Controller::themeSetting() const { return themeName(theme_); }
+
+void Controller::restoreTheme(const std::string& setting) {
+    for (const auto theme : {protocol::UiTheme::SYSTEM, protocol::UiTheme::LIGHT, protocol::UiTheme::DARK})
+        if (themeName(theme) == setting) theme_ = theme;
+}
+
 std::vector<std::string> Controller::labelsMissing() {
     std::optional<std::string> note;
     if (labelsOthers() && active_ == Sim::XPlane && !pluginListsOthers_)
@@ -1365,10 +1384,6 @@ std::vector<std::string> Controller::labelsMissing() {
 
 bool Controller::labelsNight(label::Utc now) const {
     if (look_ != console::LabelLook::Auto) return look_ == console::LabelLook::Night;
-    return nightInSim(now);
-}
-
-bool Controller::nightInSim(label::Utc now) const {
     return simView_ && label::isNight(simView_->latDeg, simView_->lonDeg, simTime_.value_or(now));
 }
 
@@ -1911,13 +1926,13 @@ std::vector<std::string> Controller::received(const protocol::UiRequest& r, Cloc
     }
     if (r.press) turn(r.press->lookRight, r.press->lookUp, r.press->zoomIn, out);
     if (r.map) setMap({.rangeNm = r.map->rangeNm, .rangesNm = r.map->rangesNm, .shown = r.map->shown}, out);
+    if (r.theme) theme_ = *r.theme;
     uiAnswer_ = protocol::UiAnswer{.id = r.id, .lines = out};
     if (r.command) out.insert(out.begin(), "Window: " + *r.command);
     return out;
 }
 
-std::optional<protocol::UiState> Controller::uiState(Clock::time_point now, const PlanOf& plan,
-                                                     std::optional<label::Utc> clock) {
+std::optional<protocol::UiState> Controller::uiState(Clock::time_point now, const PlanOf& plan) {
     if (!windowShown_ || (uiSent_ && now - uiCheckedAt_ < kUiStateEvery)) return std::nullopt;
     uiCheckedAt_ = now;
     const auto here = airportAtCamera();
@@ -1940,11 +1955,11 @@ std::optional<protocol::UiState> Controller::uiState(Clock::time_point now, cons
         .map = map_,
         .moved = nudgeRightSteps_ != 0 || nudgeUpSteps_ != 0,
         .nearby = {},
-        .night = clock && nightInSim(*clock),
         .panDegPerSecond = panDegPerSecond_,
         .rangeNm = range_.nm(),
         .seq = uiSent_ ? uiSent_->seq : 0,
         .sim = std::nullopt,
+        .theme = theme_,
         .type = protocol::UiStateType::UI_STATE,
         .v = protocol::schema::kLinkVersion,
         .views = {},

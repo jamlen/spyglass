@@ -239,9 +239,6 @@ class Controller {
     /// for the sim's when the sim doesn't say.
     bool labelsNight(label::Utc now) const;
 
-    /// Whether it is night where the sim's camera is, `now` as for `labelsNight`. False if neither is known.
-    bool nightInSim(label::Utc now) const;
-
     /// Whether the sim is to look for the other aircraft near the camera: for `labelsOthers`, while it is
     /// held.
     bool neighboursWanted() const;
@@ -257,10 +254,8 @@ class Controller {
     /// Gives an aircraft's flight plan from VATSIM's data, or null.
     using PlanOf = std::function<const vatsim::Plan*(const std::string& callsign)>;
 
-    /// The state to send the window now: on a change, at most every `kUiStateEvery`, while it shows. `clock`
-    /// is the real time, as for `labelsNight`; without it the window isn't told of the night.
-    std::optional<protocol::UiState> uiState(Clock::time_point now, const PlanOf& plan = {},
-                                             std::optional<label::Utc> clock = std::nullopt);
+    /// The state to send the window now: on a change, at most every `kUiStateEvery`, while it shows.
+    std::optional<protocol::UiState> uiState(Clock::time_point now, const PlanOf& plan = {});
 
     /// Whether the sim is to look for the aircraft near the camera in any direction: while the camera is held
     /// and the Stream Deck or the window shows them.
@@ -274,6 +269,11 @@ class Controller {
     std::string mapSettings() const;
     /// Takes them from the run before. What isn't as `mapSettings` writes it is left out.
     void restoreMap(const std::string& settings);
+
+    /// The window's colours, as in "dark", to keep between runs.
+    std::string themeSetting() const;
+    /// Takes them from the run before. What isn't as `themeSetting` writes it is left out.
+    void restoreTheme(const std::string& setting);
 
     /// Whether the window shows aircraft near the camera, and so their routes from VATSIM's data.
     bool routesWanted() const;
@@ -485,6 +485,7 @@ class Controller {
     std::vector<sim::Nearby> uiNearby_;
     std::optional<Clock::time_point> uiNearbyAt_;
     protocol::UiMap map_{.rangeNm = 3, .rangesNm = {1, 3, 5, 10}, .shown = true};
+    protocol::UiTheme theme_ = protocol::UiTheme::SYSTEM;
     // The view removed last, for `position undo`, its place in the list, and whether it was marked as the
     // default.
     struct Removed {

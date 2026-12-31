@@ -1061,6 +1061,11 @@ namespace protocol {
         int64_t zoomIn;
     };
 
+    /**
+     * The window's colours (ADR 0021 rule 11); system: as the computer is set.
+     */
+    enum class UiTheme : int { SYSTEM, LIGHT, DARK };
+
     enum class UiRequestType : int { UI_REQUEST };
 
     /**
@@ -1083,6 +1088,11 @@ namespace protocol {
          * Presses of the look and zoom keys, as in the sim (ADR 0012).
          */
         std::optional<UiPress> press;
+        /**
+         * The window's colours (ADR 0021 rule 11); system: as the computer is set; null: as they
+         * are.
+         */
+        std::optional<UiTheme> theme;
         UiRequestType type;
         int64_t v;
     };
@@ -1274,10 +1284,6 @@ namespace protocol {
          */
         std::vector<UiAircraft> nearby;
         /**
-         * Whether it is night in the sim, where the camera is. False if that isn't known.
-         */
-        bool night;
-        /**
          * The fastest it swings there.
          */
         double panDegPerSecond;
@@ -1290,6 +1296,10 @@ namespace protocol {
          * The sim connected, or null.
          */
         std::optional<UiSim> sim;
+        /**
+         * The window's colours (ADR 0021 rule 11); system: as the computer is set.
+         */
+        UiTheme theme;
         UiStateType type;
         int64_t v;
         /**
@@ -1535,6 +1545,9 @@ namespace protocol {
 
     void from_json(const json & j, DeckStatusType & x);
     void to_json(json & j, const DeckStatusType & x);
+
+    void from_json(const json & j, UiTheme & x);
+    void to_json(json & j, const UiTheme & x);
 
     void from_json(const json & j, UiRequestType & x);
     void to_json(json & j, const UiRequestType & x);
@@ -2365,6 +2378,8 @@ namespace protocol {
         x.map = get_stack_optional<UiNewMap>(j, "map");
         j.at("press");
         x.press = get_stack_optional<UiPress>(j, "press");
+        j.at("theme");
+        x.theme = get_stack_optional<UiTheme>(j, "theme");
         x.type = j.at("type").get<UiRequestType>();
         if (j.find("v") != j.end() && !j.at("v").is_number_integer()) throw std::runtime_error("Expected integer");
         x.v = j.at("v").get<int64_t>();
@@ -2376,6 +2391,7 @@ namespace protocol {
         j["id"] = x.id;
         j["map"] = x.map;
         j["press"] = x.press;
+        j["theme"] = x.theme;
         j["type"] = x.type;
         j["v"] = x.v;
     }
@@ -2534,13 +2550,13 @@ namespace protocol {
         x.moved = j.at("moved").get<bool>();
         if (j.at("nearby").size() > 60) throw std::runtime_error("Too many items");
         x.nearby = j.at("nearby").get<std::vector<UiAircraft>>();
-        x.night = j.at("night").get<bool>();
         x.panDegPerSecond = j.at("panDegPerSecond").get<double>();
         x.rangeNm = j.at("rangeNm").get<double>();
         if (j.find("seq") != j.end() && !j.at("seq").is_number_integer()) throw std::runtime_error("Expected integer");
         x.seq = j.at("seq").get<int64_t>();
         j.at("sim");
         x.sim = get_stack_optional<UiSim>(j, "sim");
+        x.theme = j.at("theme").get<UiTheme>();
         x.type = j.at("type").get<UiStateType>();
         if (j.find("v") != j.end() && !j.at("v").is_number_integer()) throw std::runtime_error("Expected integer");
         x.v = j.at("v").get<int64_t>();
@@ -2569,11 +2585,11 @@ namespace protocol {
         j["map"] = x.map;
         j["moved"] = x.moved;
         j["nearby"] = x.nearby;
-        j["night"] = x.night;
         j["panDegPerSecond"] = x.panDegPerSecond;
         j["rangeNm"] = x.rangeNm;
         j["seq"] = x.seq;
         j["sim"] = x.sim;
+        j["theme"] = x.theme;
         j["type"] = x.type;
         j["v"] = x.v;
         j["views"] = x.views;
@@ -2977,6 +2993,22 @@ namespace protocol {
         switch (x) {
             case DeckStatusType::DECK_STATUS: j = "deckStatus"; break;
             default: throw std::runtime_error("Unexpected value in enumeration \"DeckStatusType\": " + std::to_string(static_cast<int>(x)));
+        }
+    }
+
+    inline void from_json(const json & j, UiTheme & x) {
+        if (j == "system") x = UiTheme::SYSTEM;
+        else if (j == "light") x = UiTheme::LIGHT;
+        else if (j == "dark") x = UiTheme::DARK;
+        else { throw std::runtime_error("Cannot deserialize to enumeration \"UiTheme\""); }
+    }
+
+    inline void to_json(json & j, const UiTheme & x) {
+        switch (x) {
+            case UiTheme::SYSTEM: j = "system"; break;
+            case UiTheme::LIGHT: j = "light"; break;
+            case UiTheme::DARK: j = "dark"; break;
+            default: throw std::runtime_error("Unexpected value in enumeration \"UiTheme\": " + std::to_string(static_cast<int>(x)));
         }
     }
 
