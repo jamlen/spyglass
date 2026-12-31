@@ -95,7 +95,7 @@ async function latestRelease() {
 
 const release = await latestRelease();
 const systems = [
-  { id: "windows", name: "Windows", ending: "-windows-setup.exe", sims: "Microsoft Flight Simulator 2024 and X-Plane 12", has: "The app, the EuroScope plugin, the X-Plane plugin, and labels" },
+  { id: "windows", name: "Windows", ending: "-windows-setup.exe", sims: "Microsoft Flight Simulator 2024 and X-Plane 12", has: "The app, labels, and plugins for EuroScope, X-Plane and Stream Deck" },
   { id: "mac", name: "Mac", ending: "-mac.pkg", sims: "X-Plane 12", has: "The app and the X-Plane plugin, not yet tried in a real X-Plane" },
   { id: "linux", name: "Linux", ending: "-linux.run", sims: "X-Plane 12", has: "The app and the X-Plane plugin, not yet tried in a real X-Plane. For 64-bit Intel and AMD" },
 ];

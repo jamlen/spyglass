@@ -1,0 +1,36 @@
+<!--{"title":"Spyglass's window, phones and tablets","description":"Open Spyglass's window with its map, and use it from a phone or tablet on your home network.","class":"page"}-->
+<div class="text">
+<h1>Window, phone and tablet</h1>
+<p class="lead">See the aircraft around your camera on a map, and pick one with a click or a tap.</p>
+<p>This needs Spyglass 0.3.0 or later. The window works on Windows and the Mac. On Linux, use a phone or tablet instead.</p>
+
+<h2 id="open">Open the window</h2>
+<p>Type this in Spyglass or in EuroScope's <strong>Spyglass</strong> message tab. Spyglass remembers it for the next time it starts.</p>
+<pre><code>ui on</code></pre>
+<img src="{{root}}img/window.webp" width="1800" height="1239" loading="lazy" alt="Spyglass's window, with the map on the left, and the aircraft nearby and saved views on the right">
+<ul>
+<li><strong>Take the camera</strong> with the button at the top. The same button gives it back.</li>
+<li><strong>Follow an aircraft</strong> by clicking it on the map or in the list. Click it again to stop.</li>
+<li><strong>The map</strong> has the camera in the middle, as an amber ring. The beam shows where it looks. Small squares are your saved views, and aircraft on stand are left out.</li>
+<li><strong>Your saved views</strong> are below the list. Click one to go to it.</li>
+<li><strong>The settings</strong> are along the bottom: auto-zoom, labels, how far to follow an aircraft, and how the camera moves to a new one.</li>
+</ul>
+<p>To go back to typing alone, type <code>ui off</code>. Closing the window itself also closes Spyglass, and gives the camera back.</p>
+
+<h2 id="phone">Use a phone or tablet</h2>
+<p>It opens in the phone's browser, so there is nothing to install. Both have to be on the same home network.</p>
+<ol class="steps">
+<li><p>Choose <strong>Phone</strong> at the top of the window, or type:</p><pre><code>phone on</code></pre></li>
+<li><p>If Windows asks whether Spyglass may use the network, allow private networks.</p></li>
+<li><p>Point your phone's camera at the picture in the window. Without the window, open the address that Spyglass shows and type its six-digit code.</p></li>
+</ol>
+<p>Each device needs a code once. Type <code>phone</code> to get a new one for another device, <code>phone forget</code> to make them all ask again, and <code>phone off</code> to let none connect.</p>
+<p class="note">What is sent isn't encrypted, so turn this on only in a network you trust. Someone else on it could copy a device's key and move your camera, but they can't reach anything else on your PC.</p>
+
+<h2 id="phone-trouble">The page doesn't open on my phone</h2>
+<ul>
+<li>Check that the phone is on your home Wi-Fi and not on mobile data or a guest network.</li>
+<li>In <strong>Windows Security → Firewall</strong>, check that Spyglass is allowed on private networks, and that Windows has your network down as private.</li>
+<li>Type <code>phone</code> for a new code. Each one works for ten minutes, on one device.</li>
+</ul>
+</div>
