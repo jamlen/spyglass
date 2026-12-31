@@ -151,7 +151,7 @@ class SpyglassPlugIn : public ES::CPlugIn {
   public:
     SpyglassPlugIn()
         : CPlugIn(ES::COMPATIBILITY_CODE, kName, SPYGLASS_VERSION, SPYGLASS_AUTHOR, SPYGLASS_COPYRIGHT_ANSI),
-          core_(epochMs(), loadDrawsOnRadar(), loadClickKey()),
+          core_(epochMs(), loadDrawsOnRadar(), loadClickKey(), GetCurrentProcessId()),
           savedDrawsOnRadar_(core_.drawsOnRadar()),
           savedClickKey_(core_.clickKey()) {
         gPlugIn = this;

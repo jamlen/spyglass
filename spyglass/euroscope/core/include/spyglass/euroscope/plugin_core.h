@@ -115,9 +115,10 @@ class PluginCore {
   public:
     /// Request ids start above `loadMs`, the load time in ms since the epoch, so a reloaded plugin's
     /// ids are new to the app. `drawsOnRadar` and `clickKey` are the `radar` and `click` settings
-    /// kept from the last session.
+    /// kept from the last session. `processId` is EuroScope's, which every snapshot carries.
     explicit PluginCore(std::int64_t loadMs, bool drawsOnRadar = true,
-                        console::ClickKey clickKey = console::ClickKey::Ctrl);
+                        console::ClickKey clickKey = console::ClickKey::Ctrl,
+                        std::optional<std::int64_t> processId = std::nullopt);
 
     /// Whether the camera and saved views are drawn on the radar screen, which `.spyglass radar on|off`
     /// sets (ADR 0013 rule 10). The adapter keeps it for the next session.
@@ -213,6 +214,7 @@ class PluginCore {
     std::vector<std::string> ctrlClicked(const Click& click, const std::optional<std::string>& callsign);
 
     std::int64_t requestId_;
+    std::optional<std::int64_t> processId_;
     bool drawsOnRadar_;
     console::ClickKey clickKey_;
     std::optional<protocol::EsCommand> pending_;

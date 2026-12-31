@@ -30,8 +30,10 @@
 #include <utility>
 #include <vector>
 
+#include "process.h"
 #include "spyglass/app/arguments.h"
 #include "spyglass/app/controller.h"
+#include "spyglass/app/euroscope_watch.h"
 #include "spyglass/app/loop_gaps.h"
 #include "spyglass/app/share_views.h"
 #include "spyglass/app/ui_link.h"
@@ -280,8 +282,8 @@ struct Shared {
     app::UiLink ui;
 };
 
-// The camera's loop, until the user quits.
-int run(const std::shared_ptr<spdlog::logger>& log, Shared* window) {
+// The camera's loop, until the user quits, or every EuroScope has closed if one started Spyglass.
+int run(const std::shared_ptr<spdlog::logger>& log, std::optional<std::uint32_t> startedBy, Shared* window) {
     const auto show = [&](const std::vector<std::string>& lines, spdlog::logger& to) {
         print(lines, to);
         if (window)
@@ -291,6 +293,8 @@ int run(const std::shared_ptr<spdlog::logger>& log, Shared* window) {
     Udp xplane(0, *log);
     constexpr udp::Peer xplanePlugin{kPluginPort};
     Udp euroScope(kEuroScopePort, *log);
+    app::EuroScopeWatch euroScopes(startedBy,
+                                   [&log](std::uint32_t id) { return app::watchProcess(id, *log); });
     app::WebSocketServer browser(*log, app::kBrowserExtension);
     struct DeckLink {
         app::DeckKind kind;
@@ -399,11 +403,17 @@ int run(const std::shared_ptr<spdlog::logger>& log, Shared* window) {
                 auto lines = controller.received(std::get<protocol::XplaneState>(message), now);
                 notices.insert(notices.end(), lines.begin(), lines.end());
             });
-        euroScope.drain<protocol::EsRequest>(link::parseEsRequest, "EuroScope plugin", notices,
-                                             [&](protocol::EsRequest request, udp::Peer from) {
-                                                 auto lines = controller.received(request, now, from.port);
-                                                 notices.insert(notices.end(), lines.begin(), lines.end());
-                                             });
+        euroScope.drain<protocol::EsRequest>(
+            link::parseEsRequest, "EuroScope plugin", notices,
+            [&](protocol::EsRequest request, udp::Peer from) {
+                if (request.processId) euroScopes.heard(static_cast<std::uint32_t>(*request.processId));
+                auto lines = controller.received(request, now, from.port);
+                notices.insert(notices.end(), lines.begin(), lines.end());
+            });
+        if (euroScopes.allClosed() && !app::stopRequested()) {
+            notices.push_back("EuroScope has closed, so Spyglass closes too");
+            app::requestStop();
+        }
         const auto fromBrowser = browser.poll(now);
         for (const auto& message : fromBrowser.messages) {
             const auto parsed = link::parseFromBrowser(message);
@@ -554,9 +564,10 @@ int run(const std::shared_ptr<spdlog::logger>& log, Shared* window) {
 }
 
 // `run`, with what ends it early said and logged. Nothing may leave a thread by an exception.
-int runSafely(const std::shared_ptr<spdlog::logger>& log, Shared* window = nullptr) {
+int runSafely(const std::shared_ptr<spdlog::logger>& log, std::optional<std::uint32_t> startedBy,
+              Shared* window = nullptr) {
     try {
-        return run(log, window);
+        return run(log, startedBy, window);
     } catch (const std::exception& e) {
         std::cerr << e.what() << std::endl;
         log->critical("[APP-FATAL] {}", e.what());
@@ -588,7 +599,7 @@ int runWithWindow(const std::shared_ptr<spdlog::logger>& log) {
     opened = &window;
     int code = 1;
     std::thread loop([&] {
-        code = runSafely(log, &shared);
+        code = runSafely(log, std::nullopt, &shared);
         window.close();
     });
     if (const auto failure = window.run()) {
@@ -632,7 +643,11 @@ int main(int argc, char** argv) {
     try {
         const auto log = openLog();
         log->info("[APP-START] Spyglass started");
-        code = std::holds_alternative<app::RunWindow>(invocation) ? runWithWindow(log) : runSafely(log);
+        std::optional<std::uint32_t> startedBy;
+        if (const auto* started = std::get_if<app::RunForEuroScope>(&invocation))
+            startedBy = started->process;
+        code = std::holds_alternative<app::RunWindow>(invocation) ? runWithWindow(log)
+                                                                  : runSafely(log, startedBy);
     } catch (const std::exception& e) {
         std::cerr << e.what() << std::endl;
     }

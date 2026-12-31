@@ -788,6 +788,15 @@ inline constexpr const char* esRequest = R"schema({
       "minimum": 0,
       "description": "Raised for each request; the first is above the plugin's load time in ms since the epoch, so ids are new across reloads."
     },
+    "processId": {
+      "type": [
+        "integer",
+        "null"
+      ],
+      "minimum": 1,
+      "maximum": 4294967295,
+      "description": "The Windows process id of the plugin's EuroScope, so a Spyglass that EuroScope started closes once the last one has (ADR 0013 rule 9)."
+    },
     "request": {
       "description": "The request requestId names; absent once the app has answered it, or before the first.",
       "anyOf": [
