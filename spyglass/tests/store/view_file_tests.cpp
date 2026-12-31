@@ -17,6 +17,7 @@ protocol::SavedViews savedAt(const protocol::View& view) {
     return {{protocol::AirportViews{std::nullopt, "EGKK", {{"tower", view}}}},
             std::nullopt,
             std::nullopt,
+            std::nullopt,
             std::nullopt};
 }
 const protocol::SavedViews kSaved = savedAt(kTowerView);

@@ -287,6 +287,7 @@ TEST_CASE("encoded saved views parse back the same") {
             "tower", "EGKK", {{"tower", protocol::View{106.1, 269, 51.154355, -0.183988, -5, 2}}}}},
         std::nullopt,
         std::nullopt,
+        std::nullopt,
         std::nullopt};
     CHECK(std::get<protocol::SavedViews>(link::parseSavedViews(link::encode(saved)))
               .airports.at(0)

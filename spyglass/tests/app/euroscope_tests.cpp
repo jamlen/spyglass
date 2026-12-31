@@ -645,6 +645,7 @@ TEST_CASE("saved views far from the camera aren't sent") {
             std::nullopt, "EGCC", {{"tower", protocol::View{124.9, 240, 53.361379, -2.271891, -3, 4}}}}},
         std::nullopt,
         std::nullopt,
+        std::nullopt,
         std::nullopt});
     withPlugin(c);
     CHECK_FALSE(c.esStatus(kT0 + 2s)->views.has_value());
@@ -656,8 +657,11 @@ TEST_CASE("at most 16 saved views are sent, the nearest") {
     for (int i = 0; i < 20; ++i)
         views.push_back(
             {"v" + std::to_string(i), protocol::View{100, 0, 51.154355 + i * 0.001, -0.183988, 0, 1}});
-    c.load(protocol::SavedViews{
-        {protocol::AirportViews{std::nullopt, "EGKK", views}}, std::nullopt, std::nullopt, std::nullopt});
+    c.load(protocol::SavedViews{{protocol::AirportViews{std::nullopt, "EGKK", views}},
+                                std::nullopt,
+                                std::nullopt,
+                                std::nullopt,
+                                std::nullopt});
     withPlugin(c);
     const auto sent = *c.esStatus(kT0 + 2s)->views;
     CHECK((sent.size() == app::kEsMaxViews && sent.back().name == "v15"));
