@@ -11,6 +11,11 @@ in its own EuroScope message tab.
 
 - **Ctrl+click an aircraft** to follow it. Ctrl+click another to switch to it.
   Ctrl+click the one followed to stop following it.
+- `.spyglass click alt` makes it Alt+click instead, and `click shift`
+  Shift+click, such as when Ctrl is your push-to-talk key. `click ctrl` goes
+  back. It also applies to saved views, and is kept for the next session, in
+  `%LOCALAPPDATA%\Spyglass\euroscope.ini`. The rest of this page says Ctrl+click
+  for whichever key you set.
 - `.spyglass` followed by any console command but `quit`,
   `position import` and `position export`, such as
   `.spyglass track BAW31A` or `.spyglass autozoom spotter`, does what the
@@ -23,6 +28,13 @@ in its own EuroScope message tab.
 - `.spyglass range 10` keeps following an aircraft that flies away until it is
   10 NM from the camera, instead of 5. It takes 1 to 20, and Spyglass
   remembers it.
+- `.spyglass voice on` moves the camera to whichever aircraft is transmitting,
+  on the frequencies you receive in TrackAudio, which must run on the same PC
+  (ADR 0023). With the older Audio for VATSIM client instead, load the RDF plugin
+  in EuroScope too: Spyglass hears from it who is transmitting. An aircraft you
+  choose yourself keeps the camera until you stop following it. `.spyglass voice off` ends it. The camera stays on each
+  aircraft for at least 4 seconds; `.spyglass voice 10` makes that 10. It takes
+  1 to 60, and Spyglass remembers it.
 - In the Spyglass message tab, type the command alone, as `track BAW31A`.
 - `.spyglass labels on` shows a label on the aircraft followed, in the sim's
   picture: callsign, airline, route, type, altitude and distance (ADR 0015).

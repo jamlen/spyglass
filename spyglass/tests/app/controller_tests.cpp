@@ -282,6 +282,8 @@ TEST_CASE("radar says it is EuroScope's") {
     Controller c = connected();
     CHECK(c.command(console::Radar{false}, kT0) ==
           Lines{"radar only works in EuroScope: type .spyglass radar on|off"});
+    CHECK(c.command(console::SetClickKey{console::ClickKey::Alt}, kT0) ==
+          Lines{"click only works in EuroScope: type .spyglass click ctrl|alt|shift"});
 }
 
 TEST_CASE("quit ends the app") {
@@ -535,16 +537,16 @@ TEST_CASE("status shows the camera, view, target and link") {
           Lines{"camera: held", "view: 51.154355, -0.183988, 106.1 m, heading 269, pitch -5, zoom 2.0",
                 "auto-zoom: off", "cinematic: on, at up to 30 degrees a second", "framing: centred",
                 "labels: off", "target: following EZY41PR, 2.3 km away, size unknown", "range: 5 NM",
-                "sim: X-Plane, connected", "airport: none: name one, as position list EGCC"});
+                "sim: X-Plane, connected", "airport: none: name one, as position list EGCC", "voice: off"});
 }
 
 TEST_CASE("status before anything is known says so") {
     Controller c(session::Range::standard());
-    CHECK(c.command(console::Status{}, kT0) == Lines{"camera: not held", "view: MSFS's own", "auto-zoom: off",
-                                                     "cinematic: on, at up to 30 degrees a second",
-                                                     "framing: centred", "labels: off", "target: none",
-                                                     "range: 5 NM", "sim: MSFS, not connected",
-                                                     "airport: none: name one, as position list EGCC"});
+    CHECK(c.command(console::Status{}, kT0) ==
+          Lines{"camera: not held", "view: MSFS's own", "auto-zoom: off",
+                "cinematic: on, at up to 30 degrees a second", "framing: centred", "labels: off",
+                "target: none", "range: 5 NM", "sim: MSFS, not connected",
+                "airport: none: name one, as position list EGCC", "voice: off"});
 }
 
 TEST_CASE("help lists the commands") {
@@ -565,7 +567,7 @@ console::ViewRef ref(const char* icao, const char* name) {
 }
 
 protocol::SavedViews saved(std::vector<protocol::AirportViews> airports) {
-    return protocol::SavedViews{std::move(airports), std::nullopt, std::nullopt, std::nullopt};
+    return protocol::SavedViews{std::move(airports), std::nullopt, std::nullopt, std::nullopt, std::nullopt};
 }
 
 protocol::AirportViews at(const char* icao, std::vector<protocol::NamedView> views,
@@ -670,7 +672,7 @@ TEST_CASE("an ICAO typed wins over the airport in context") {
 
 TEST_CASE("status says which airport is in context, and why") {
     Controller c = withViews();
-    CHECK(c.command(console::Status{}, kT0).back() == "airport: EGKK, whose views are nearby");
+    CHECK(c.command(console::Status{}, kT0).at(9) == "airport: EGKK, whose views are nearby");
 }
 
 TEST_CASE("position load moves the camera to the saved view") {
@@ -791,6 +793,36 @@ TEST_CASE("position delete removes the view") {
 TEST_CASE("position delete says so") {
     Controller c = withViews();
     CHECK(c.command(console::DeleteView{ref("EGCC", "tower")}, kT0) == Lines{"removed EGCC tower"});
+}
+
+TEST_CASE("a view brought back has its place again, and so is the default if it was the first") {
+    Controller c = holding();
+    c.windowShown(true);
+    for (const char* name : {"tower", "pier", "roof"}) c.command(console::SaveView{ref("EGCC", name)}, kT0);
+    c.command(console::DeleteView{ref("EGCC", "tower")}, kT0);
+    CHECK_FALSE(c.uiState(kT0 + 1s)->views.empty());
+    c.command(console::UndeleteView{}, kT0);
+    const auto views = c.uiState(kT0 + 2s)->views;
+    REQUIRE(views.size() == 3);
+    CHECK(views[0].name == "tower");
+    CHECK(views[0].isDefault);
+    CHECK(views[2].name == "roof");
+}
+
+TEST_CASE("the view removed last can be brought back, once, as the default if it was") {
+    Controller c = holding();
+    CHECK(c.command(console::UndeleteView{}, kT0) ==
+          Lines{"no view has been removed since Spyglass started"});
+    c.command(console::SaveView{ref("EGCC", "tower")}, kT0);
+    c.command(console::SaveView{ref("EGCC", "pier")}, kT0);
+    c.command(console::DefaultView{ref("EGCC", "pier")}, kT0);
+    c.command(console::DeleteView{ref("EGCC", "pier")}, kT0);
+    CHECK(c.command(console::UndeleteView{}, kT0) == Lines{"brought back EGCC pier"});
+    CHECK(c.command(console::DefaultView{ref("EGCC", "pier")}, kT0).size() == 1);
+    c.command(console::DeleteView{ref("EGCC", "tower")}, kT0);
+    c.command(console::SaveView{ref("EGCC", "tower")}, kT0);
+    CHECK(c.command(console::UndeleteView{}, kT0) ==
+          Lines{"there is another EGCC tower now: delete that first"});
 }
 
 TEST_CASE("loaded views aren't to be saved again") {

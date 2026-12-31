@@ -21,11 +21,30 @@ export interface UIRequest {
      */
     id: number;
     /**
+     * How the map is to be, all of it; null: as it is.
+     */
+    map: UINewMap | null;
+    /**
      * Presses of the look and zoom keys, as in the sim (ADR 0012).
      */
     press: UIPress | null;
     type:  "uiRequest";
     v:     number;
+}
+
+/**
+ * The map (ADR 0021 rule 8).
+ */
+export interface UINewMap {
+    /**
+     * The one picked: one of `rangesNm`.
+     */
+    rangeNm: number;
+    /**
+     * The ranges to pick from, the shortest first, no two alike.
+     */
+    rangesNm: [number, number, number, number, ...number[]];
+    shown:    boolean;
 }
 
 export interface UIPress {
@@ -88,13 +107,27 @@ export interface UIState {
     labelNote:  null | string;
     labelStyle: DeckLabelStyle;
     /**
+     * Why the sim took the camera back, as in `you changed view in MSFS`, until it is taken
+     * again; null otherwise.
+     */
+    lost: null | string;
+    /**
+     * The map (ADR 0021 rule 8).
+     */
+    map: UIMap;
+    /**
      * Whether the look keys moved the aircraft off the centre.
      */
     moved: boolean;
     /**
-     * The aircraft near the held camera, in any direction, the nearest first.
+     * The aircraft near the held camera, in any direction, the nearest first, and those on
+     * stand after the others.
      */
     nearby: UIAircraft[];
+    /**
+     * Whether it is night in the sim, where the camera is. False if that isn't known.
+     */
+    night: boolean;
     /**
      * The fastest it swings there.
      */
@@ -149,11 +182,15 @@ export type BrowserCamera = "free" | "asking" | "held";
 
 export interface UICameraAt {
     /**
-     * The view's heading when it follows no aircraft; following one, it faces the aircraft.
+     * Where it looks now, to 1 degree, whatever it follows.
      */
     headingDeg: number;
     latDeg:     number;
     lonDeg:     number;
+    /**
+     * The angle its picture is wide, to 0.5 degrees: smaller when zoomed in.
+     */
+    widthDeg: number;
 }
 
 export interface UIFollowing {
@@ -161,7 +198,11 @@ export interface UIFollowing {
      * Its ICAO type designator, or null if not known.
      */
     aircraftType: null | string;
-    callsign:     string;
+    /**
+     * Its height above mean sea level in feet, to 100, or null if not known.
+     */
+    altitudeFt: number | null;
+    callsign:   string;
     /**
      * Where it flies to.
      */
@@ -192,17 +233,48 @@ export type DeckLabelLook = "auto" | "day" | "night";
 
 export type DeckLabelStyle = "card" | "radar";
 
+/**
+ * The map (ADR 0021 rule 8).
+ */
+export interface UIMap {
+    /**
+     * The one picked: one of `rangesNm`.
+     */
+    rangeNm: number;
+    /**
+     * The ranges to pick from, the shortest first, no two alike.
+     */
+    rangesNm: [number, number, number, number, ...number[]];
+    shown:    boolean;
+}
+
 export interface UIAircraft {
     /**
      * Its ICAO type designator, or null if not known.
      */
     aircraftType: null | string;
-    callsign:     string;
-    distanceNm:   number;
+    /**
+     * Its height above mean sea level in feet, to 100, or null if not known.
+     */
+    altitudeFt: number | null;
+    /**
+     * Its true bearing from the camera.
+     */
+    bearingDeg: number;
+    callsign:   string;
+    /**
+     * Where it flies to.
+     */
+    destination: null | string;
+    distanceNm:  number;
     /**
      * Its true heading, or null if not known.
      */
     headingDeg: number | null;
+    /**
+     * Where it flies from, an ICAO code, or null if not known.
+     */
+    origin: null | string;
     /**
      * taxi: on the ground, and has moved in the last 5 minutes. stand: on the ground otherwise.
      * departing: on the ground, faster than 30 kt, and hasn't just landed. approach: coming
@@ -462,9 +534,15 @@ const typeMap: any = {
     "UIRequest": o([
         { json: "command", js: "command", typ: u(null, s("", 1, 100)) },
         { json: "id", js: "id", typ: n(i(0), 1, undefined) },
+        { json: "map", js: "map", typ: u(r("UINewMap"), null) },
         { json: "press", js: "press", typ: u(r("UIPress"), null) },
         { json: "type", js: "type", typ: r("UIRequestType") },
         { json: "v", js: "v", typ: i(0) },
+    ], false),
+    "UINewMap": o([
+        { json: "rangeNm", js: "rangeNm", typ: n(3.14, 0.5, 40) },
+        { json: "rangesNm", js: "rangesNm", typ: a(n(3.14, 0.5, 40), 4, 4) },
+        { json: "shown", js: "shown", typ: true },
     ], false),
     "UIPress": o([
         { json: "lookRight", js: "lookRight", typ: n(i(0), -50, 50) },
@@ -485,8 +563,11 @@ const typeMap: any = {
         { json: "labelLook", js: "labelLook", typ: r("DeckLabelLook") },
         { json: "labelNote", js: "labelNote", typ: u(null, s("", undefined, 300)) },
         { json: "labelStyle", js: "labelStyle", typ: r("DeckLabelStyle") },
+        { json: "lost", js: "lost", typ: u(null, s("", undefined, 100)) },
+        { json: "map", js: "map", typ: r("UIMap") },
         { json: "moved", js: "moved", typ: true },
         { json: "nearby", js: "nearby", typ: a(r("UIAircraft"), undefined, 60) },
+        { json: "night", js: "night", typ: true },
         { json: "panDegPerSecond", js: "panDegPerSecond", typ: 3.14 },
         { json: "rangeNm", js: "rangeNm", typ: 3.14 },
         { json: "seq", js: "seq", typ: n(i(0), 0, undefined) },
@@ -508,9 +589,11 @@ const typeMap: any = {
         { json: "headingDeg", js: "headingDeg", typ: n(3.14, 0, undefined) },
         { json: "latDeg", js: "latDeg", typ: n(3.14, -90, 90) },
         { json: "lonDeg", js: "lonDeg", typ: n(3.14, -180, 180) },
+        { json: "widthDeg", js: "widthDeg", typ: n(3.14, undefined, 180) },
     ], false),
     "UIFollowing": o([
         { json: "aircraftType", js: "aircraftType", typ: u(null, s("", undefined, 4)) },
+        { json: "altitudeFt", js: "altitudeFt", typ: u(i(0), null) },
         { json: "callsign", js: "callsign", typ: s("", 1, 16) },
         { json: "destination", js: "destination", typ: u(null, s("", undefined, 4)) },
         { json: "distanceNm", js: "distanceNm", typ: u(n(3.14, 0, undefined), null) },
@@ -518,11 +601,20 @@ const typeMap: any = {
         { json: "origin", js: "origin", typ: u(null, s("", undefined, 4)) },
         { json: "phase", js: "phase", typ: u(undefined, u(r("AircraftPhase"), null)) },
     ], false),
+    "UIMap": o([
+        { json: "rangeNm", js: "rangeNm", typ: n(3.14, 0.5, 40) },
+        { json: "rangesNm", js: "rangesNm", typ: a(n(3.14, 0.5, 40), 4, 4) },
+        { json: "shown", js: "shown", typ: true },
+    ], false),
     "UIAircraft": o([
         { json: "aircraftType", js: "aircraftType", typ: u(null, s("", undefined, 4)) },
+        { json: "altitudeFt", js: "altitudeFt", typ: u(i(0), null) },
+        { json: "bearingDeg", js: "bearingDeg", typ: n(3.14, 0, 360) },
         { json: "callsign", js: "callsign", typ: s("", 1, 16) },
+        { json: "destination", js: "destination", typ: u(null, s("", undefined, 4)) },
         { json: "distanceNm", js: "distanceNm", typ: n(3.14, 0, undefined) },
         { json: "headingDeg", js: "headingDeg", typ: u(n(3.14, 0, 360), null) },
+        { json: "origin", js: "origin", typ: u(null, s("", undefined, 4)) },
         { json: "phase", js: "phase", typ: u(r("AircraftPhase"), null) },
     ], false),
     "UIView": o([

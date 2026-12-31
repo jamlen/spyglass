@@ -2,7 +2,7 @@
 // to the X-Plane plugin on UDP 127.0.0.1:52702 (ADR 0011), and the EuroScope plugin's requests on
 // 127.0.0.1:52703 (ADR 0013), the browser extension's WebSocket on 127.0.0.1:52701
 // (ADR 0014), and the Stream Deck plugins' on 127.0.0.1:52704
-// and 52705 (ADR 0022).
+// and 52705 (ADR 0022). While `voice` is on, it listens to TrackAudio's on 127.0.0.1:49080 (ADR 0023).
 // The composition root: everything it wires is in the core libraries.
 // The log, spyglass.log, and the named views (issue #44), positions.json, are in dataDir().
 #include <spdlog/sinks/rotating_file_sink.h>
@@ -41,6 +41,8 @@
 #include "spyglass/overlay/overlay.h"
 #include "spyglass/store/setting_file.h"
 #include "spyglass/store/view_file.h"
+#include "spyglass/trackaudio/link.h"
+#include "spyglass/trackaudio/message.h"
 #include "spyglass/udp/loopback.h"
 #include "spyglass/vatsim/download.h"
 #include "spyglass/vatsim/plans.h"
@@ -298,6 +300,7 @@ int run(const std::shared_ptr<spdlog::logger>& log, Shared* window) {
     };
     std::array<DeckLink, 2> decks{{{app::DeckKind::StreamDeck, app::kStreamDeck, {*log, app::kStreamDeck}},
                                    {app::DeckKind::StreamDock, app::kStreamDock, {*log, app::kStreamDock}}}};
+    trackaudio::Link trackAudio;
     msfs::SimConnectLink msfsLink(*log);
     overlay::Overlay overlay(*log, dataDir() / "logos");
     const TimerResolution timer;
@@ -316,6 +319,9 @@ int run(const std::shared_ptr<spdlog::logger>& log, Shared* window) {
     const store::SettingFile labelFile(dataDir() / "label-style.txt");
     if (const auto kept = labelFile.load()) controller.restoreLabels(*kept);
     std::string savedLabels = controller.labelSettings();
+    const store::SettingFile mapFile(dataDir() / "map.txt");
+    if (const auto kept = mapFile.load()) controller.restoreMap(*kept);
+    std::string savedMap = controller.mapSettings();
     std::optional<std::pair<sim::Sim, bool>> labelInPicture;
     vatsim::Lookup plans;
     vatsim::Download download;
@@ -386,11 +392,13 @@ int run(const std::shared_ptr<spdlog::logger>& log, Shared* window) {
             auto lines = controller.received(sim::Sim::Msfs, *report, now);
             notices.insert(notices.end(), lines.begin(), lines.end());
         }
-        xplane.drain<protocol::XplaneState>(link::parseXplaneState, "X-Plane plugin", notices,
-                                            [&](protocol::XplaneState state, udp::Peer) {
-                                                auto lines = controller.received(state, now);
-                                                notices.insert(notices.end(), lines.begin(), lines.end());
-                                            });
+        xplane.drain<link::FromXplane>(
+            link::parseFromXplane, "X-Plane plugin", notices, [&](link::FromXplane message, udp::Peer) {
+                if (const auto* nearby = std::get_if<protocol::XplaneNearby>(&message))
+                    return controller.received(*nearby);
+                auto lines = controller.received(std::get<protocol::XplaneState>(message), now);
+                notices.insert(notices.end(), lines.begin(), lines.end());
+            });
         euroScope.drain<protocol::EsRequest>(link::parseEsRequest, "EuroScope plugin", notices,
                                              [&](protocol::EsRequest request, udp::Peer from) {
                                                  auto lines = controller.received(request, now, from.port);
@@ -436,6 +444,17 @@ int run(const std::shared_ptr<spdlog::logger>& log, Shared* window) {
             }
             if (fromDeck.closed) controller.deckClosed(deck.kind);
         }
+        const auto voices = trackAudio.poll(controller.voiceWanted(), now);
+        if (!voices.failure.empty()) log->error("[VOICE-LINK] {}", voices.failure);
+        const auto voiceLines = controller.trackAudio(trackAudio.connected());
+        notices.insert(notices.end(), voiceLines.begin(), voiceLines.end());
+        for (const auto& message : voices.messages) {
+            const auto parsed = trackaudio::parse(message);
+            if (const auto* bad = std::get_if<trackaudio::Bad>(&parsed))
+                log->error("[VOICE-MESSAGE] dropped a message from TrackAudio: {}", bad->detail);
+            if (const auto* transmission = std::get_if<session::Transmission>(&parsed))
+                controller.received(*transmission, now);
+        }
         const auto ticked = controller.tick(now);
         notices.insert(notices.end(), ticked.begin(), ticked.end());
         show(notices, *log);
@@ -459,16 +478,19 @@ int run(const std::shared_ptr<spdlog::logger>& log, Shared* window) {
         const auto planOf = [&](const std::string& callsign) { return plans.find(callsign); };
         const auto tags = controller.tags(planOf);
         const auto radar = controller.radarTags(planOf);
-        if (!tags.empty() || std::ranges::any_of(radar, [](const auto& t) { return !t.followed; }))
+        if (!tags.empty() || std::ranges::any_of(radar, [](const auto& t) { return !t.followed; }) ||
+            controller.routesWanted())
             plans.wantNear(now);
         if (plans.due(now)) download.start();
         // In MSFS's own picture when its label panel is open, so a stream of MSFS has it; otherwise over the
         // sim, in a window of Spyglass's.
         const auto label = controller.label();
         const bool msfs = controller.activeSim() == sim::Sim::Msfs;
-        const bool night = controller.labelsNight(
-            std::chrono::floor<std::chrono::seconds>(std::chrono::system_clock::now()));
-        msfsLink.wantNeighbours(msfs && controller.neighboursWanted(), msfs && controller.nearbyWanted());
+        const auto clock = std::chrono::floor<std::chrono::seconds>(std::chrono::system_clock::now());
+        const bool night = controller.labelsNight(clock);
+        const auto nearbyNm = msfs ? controller.nearbyNm() : std::nullopt;
+        msfsLink.wantNeighbours(msfs && controller.neighboursWanted(),
+                                nearbyNm ? std::optional(*nearbyNm * 1852) : std::nullopt);
         msfsLink.wantPanel(msfs && controller.labelsWanted(), now);
         const bool inPicture =
             controller.labelsRadar()
@@ -504,7 +526,7 @@ int run(const std::shared_ptr<spdlog::logger>& log, Shared* window) {
         if (const auto status = controller.deckStatus(now))
             for (DeckLink& deck : decks) deck.server.send(link::encode(*status));
         if (window)
-            if (const auto state = controller.uiState(now)) window->ui.send(*state);
+            if (const auto state = controller.uiState(now, planOf, clock)) window->ui.send(*state);
         if (const auto views = controller.viewsToSave(); views && canSave && now >= saveRetryAt) {
             if (const auto error = viewFile.save(*views)) {
                 log->error("[APP-VIEW-SAVE] {}", error->detail);
@@ -518,6 +540,10 @@ int run(const std::shared_ptr<spdlog::logger>& log, Shared* window) {
         if (const auto labels = controller.labelSettings(); labels != savedLabels) {
             savedLabels = labels;
             if (const auto error = labelFile.save(labels)) log->error("[APP-LABEL-SAVE] {}", error->detail);
+        }
+        if (const auto map = controller.mapSettings(); map != savedMap) {
+            savedMap = map;
+            if (const auto error = mapFile.save(map)) log->error("[APP-MAP-SAVE] {}", error->detail);
         }
         if (controller.quitting()) break;
         std::this_thread::sleep_for(kLoopEvery);

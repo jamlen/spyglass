@@ -82,6 +82,15 @@ SaveResult SavedViews::save(const Icao& icao, const ViewName& name, const View& 
     return SaveResult::Added;
 }
 
+SaveResult SavedViews::saveAt(std::size_t place, const Icao& icao, const ViewName& name, const View& view) {
+    const SaveResult result = save(icao, name, view);
+    if (result != SaveResult::Added) return result;
+    auto& views = mutableAt(icao)->views;
+    if (place < views.size())
+        std::rotate(views.begin() + static_cast<std::ptrdiff_t>(place), views.end() - 1, views.end());
+    return result;
+}
+
 Merged SavedViews::merge(const AirportViews& theirs) {
     Merged merged;
     const bool isNew = !at(theirs.icao);

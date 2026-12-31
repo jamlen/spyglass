@@ -48,7 +48,7 @@ TEST_CASE("the window's commands do what the same typed command does") {
 TEST_CASE("an answer names its request and says what the terminal does") {
     Controller c = shownIn(connected());
     CHECK_FALSE(stateNow(c).answer);
-    c.received(chooses(7, "autozoom on"), kT0 + 1s);
+    c.received(chooses(7, "autozoom wide"), kT0 + 1s);
     const auto s = stateNow(c, kT0 + 2s);
     REQUIRE(s.answer);
     CHECK(s.answer->id == 7);
@@ -96,7 +96,7 @@ TEST_CASE("a state goes to the window on a change, at most ten times a second") 
     Controller c = shownIn(connected());
     CHECK(c.uiState(kT0)->seq == 0);
     CHECK_FALSE(c.uiState(kT0 + 2s));
-    c.received(chooses(1, "autozoom on"), kT0 + 2s);
+    c.received(chooses(1, "autozoom wide"), kT0 + 2s);
     CHECK_FALSE(c.uiState(kT0 + 2s + 50ms));
     CHECK(c.uiState(kT0 + 2s + 100ms)->seq == 1);
 }
@@ -145,27 +145,85 @@ TEST_CASE("the sim is asked for the aircraft nearby only while the window shows"
     c.windowShown(true);
     CHECK(c.nearbyWanted());
     c.tick(kT0);
-    CHECK(c.outgoing(kT0)->nearby == true);
+    CHECK(c.outgoing(kT0)->nearbyNm == app::kNearbyNm);
     c.windowShown(false);
     c.tick(kT0);
-    CHECK_FALSE(c.outgoing(kT0)->nearby);
+    CHECK_FALSE(c.outgoing(kT0)->nearbyNm);
 }
 
 TEST_CASE("the window gets the aircraft nearby") {
     Controller c = shownIn(holding());
     c.tick(kT0);
-    auto r = report(protocol::CameraHold::HELD, 1, sentSeq(c, kT0));
-    r.nearby = {{.aircraftType = "A320",
-                 .callsign = "EZY1",
-                 .headingDeg = 91,
-                 .phase = protocol::AircraftPhase::TAXI,
-                 .rangeM = 1852}};
-    c.received(r, kT0);
+    c.received(nearbyAre({{.aircraftType = "A320",
+                           .bearingDeg = 271.5,
+                           .callsign = "EZY1",
+                           .headingDeg = 91,
+                           .phase = protocol::AircraftPhase::TAXI,
+                           .rangeM = 1852}}));
     const auto s = stateNow(c);
     REQUIRE(s.nearby.size() == 1);
     CHECK(s.nearby[0].callsign == "EZY1");
     CHECK(s.nearby[0].distanceNm == doctest::Approx(1));
+    CHECK(s.nearby[0].bearingDeg == 271.5);
     CHECK(s.nearby[0].phase == protocol::AircraftPhase::TAXI);
+}
+
+TEST_CASE("the window is told where the camera looks now, and how wide, whatever its saved view") {
+    Controller c = shownIn(holding());
+    auto r = report(protocol::CameraHold::HELD, 1, sentSeq(c, kT0));
+    r.gaze = protocol::XplaneGaze{.headingDeg = 359.7, .widthDeg = 12.3};
+    c.received(r, kT0);
+    const auto at = stateNow(c).cameraAt;
+    CHECK(at->headingDeg == 0);
+    CHECK(at->widthDeg == 12.5);
+    // An older plugin doesn't say.
+    r.gaze.reset();
+    c.received(r, kT0);
+    CHECK(stateNow(c, kT0 + 2s).cameraAt->headingDeg == kTowerView.headingDeg);
+}
+
+TEST_CASE("the window is told where the aircraft nearby are once a second") {
+    Controller c = shownIn(holding());
+    const auto isAt = [&](double bearing) {
+        c.received(nearbyAre({{.bearingDeg = bearing, .callsign = "EZY1", .rangeM = 1852}}));
+    };
+    isAt(10);
+    CHECK(stateNow(c).nearby.at(0).bearingDeg == 10);
+    isAt(20);
+    CHECK_FALSE(c.uiState(kT0 + 1500ms));
+    CHECK(stateNow(c, kT0 + 2s).nearby.at(0).bearingDeg == 20);
+    c.command(console::Release{}, kT0);
+    CHECK(stateNow(c, kT0 + 3s).nearby.empty());
+}
+
+TEST_CASE("the map asks for the aircraft out to its edge, and keeps its ranges between runs") {
+    Controller c = shownIn(holding());
+    auto wide = chooses(1, std::nullopt);
+    wide.map = protocol::UiNewMap{.rangeNm = 20, .rangesNm = {0.5, 2.5, 8, 20}, .shown = true};
+    CHECK(c.received(wide, kT0).empty());
+    c.tick(kT0);
+    CHECK(c.outgoing(kT0)->nearbyNm == 30);
+    CHECK(stateNow(c).map.rangesNm == std::vector<double>{0.5, 2.5, 8, 20});
+    CHECK(c.mapSettings() == "0.5 2.5 8 20 20 shown");
+    Controller next = connected();
+    next.restoreMap(c.mapSettings());
+    CHECK(next.mapSettings() == c.mapSettings());
+    next.restoreMap("1 2 x");
+    CHECK(next.mapSettings() == c.mapSettings());
+    wide.map->shown = false;
+    c.received(wide, kT0);
+    CHECK(c.nearbyNm() == app::kNearbyNm);
+}
+
+TEST_CASE("ranges the map can't have are refused") {
+    for (const std::vector<double>& ranges :
+         {std::vector<double>{1, 3, 3, 10}, {10, 5, 3, 1}, {0.4, 3, 5, 10}, {3, 5, 10, 41}, {1, 2, 5, 10}}) {
+        Controller c = shownIn(connected());
+        auto bad = chooses(1, std::nullopt);
+        bad.map = protocol::UiNewMap{.rangeNm = 3, .rangesNm = ranges, .shown = true};
+        CHECK(c.received(bad, kT0).size() == 1);
+        CHECK(c.mapSettings() == "1 3 5 10 3 shown");
+    }
 }
 
 TEST_CASE("the window gets the saved views and which is the airport's default") {
@@ -187,10 +245,11 @@ TEST_CASE("a state fits its schema, and is sent as UTF-8 whatever it holds") {
 }
 
 TEST_CASE("a request from the page is checked") {
-    const auto good =
-        link::parseUiRequest(R"({"v":2,"type":"uiRequest","id":1,"command":"release","press":null})");
+    const auto good = link::parseUiRequest(
+        R"({"v":2,"type":"uiRequest","id":1,"command":"release","press":null,"map":null})");
     CHECK(std::get<protocol::UiRequest>(good).command == "release");
-    const auto bad = link::parseUiRequest(R"({"v":2,"type":"uiRequest","id":0,"command":null,"press":null})");
+    const auto bad =
+        link::parseUiRequest(R"({"v":2,"type":"uiRequest","id":0,"command":null,"press":null,"map":null})");
     CHECK(std::get<link::LinkError>(bad).error == link::ParseError::Schema);
 }
 
@@ -224,7 +283,7 @@ TEST_CASE("the window gets only the newest state") {
     ui.received("ready");
     ui.take(true);
     ui.send(*c.uiState(kT0));
-    c.received(chooses(1, "autozoom on"), kT0);
+    c.received(chooses(1, "autozoom wide"), kT0);
     ui.send(*c.uiState(kT0 + 1s));
     const auto got = ui.take(true);
     REQUIRE(got.size() == 1);
@@ -253,4 +312,39 @@ TEST_CASE("the page's requests go to the loop in order, once") {
     ui.received("b");
     CHECK(ui.requests() == Lines{"a", "b"});
     CHECK(ui.requests().empty());
+}
+
+TEST_CASE("the window is told the heights and routes of the aircraft nearby") {
+    Controller c = shownIn(holding());
+    CHECK_FALSE(c.routesWanted());
+    c.received(nearbyAre({{.aircraftType = "A320", .altM = 213, .callsign = "EIN15K", .rangeM = 1852},
+                          {.aircraftType = "B738", .callsign = "RYR1", .rangeM = 3704}}));
+    CHECK(c.routesWanted());
+    const vatsim::Plan filed{.origin = "EGLL", .destination = "LOCAL", .aircraftType = "A20N"};
+    const auto s = c.uiState(
+        kT0 + 1s, [&](const std::string& callsign) { return callsign == "EIN15K" ? &filed : nullptr; });
+    REQUIRE(s->nearby.size() == 2);
+    CHECK(s->nearby[0].altitudeFt == 700);
+    CHECK(s->nearby[0].origin == "EGLL");
+    CHECK_FALSE(s->nearby[0].destination);
+    CHECK(s->nearby[0].aircraftType == "A20N");
+    CHECK(s->nearby[1].altitudeFt == 0);
+    CHECK(s->nearby[1].aircraftType == "B738");
+}
+
+TEST_CASE("the window is told why the sim took the camera back, until it is held again") {
+    Controller c = shownIn(following("BAW31A"));
+    CHECK_FALSE(stateNow(c).lost);
+    c.received(report(protocol::CameraHold::LOST, 1, sentSeq(c, kT0)), kT0);
+    CHECK(stateNow(c, kT0 + 2s).lost == "you changed view in X-Plane");
+    c.received(chooses(1, "acquire"), kT0 + 2s);
+    CHECK_FALSE(stateNow(c, kT0 + 3s).lost);
+}
+
+TEST_CASE("the window is told when it is night in the sim") {
+    using namespace std::chrono;
+    Controller c = shownIn(holding());
+    const label::Utc midnight = sys_days{2026y / 12 / 30}, noon = midnight + 12h;
+    CHECK(c.uiState(kT0 + 1s, {}, midnight)->night);
+    CHECK_FALSE(c.uiState(kT0 + 2s, {}, noon)->night);
 }

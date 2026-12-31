@@ -280,68 +280,31 @@
         }
       ]
     },
-    "nearby": {
+    "gaze": {
       "type": [
-        "array",
+        "object",
         "null"
       ],
-      "maxItems": 20,
-      "description": "The aircraft near the camera in any direction, when the intent asks for them and the camera is held, the nearest first, and those on stand after the others (ADR 0022).",
-      "items": {
-        "type": "object",
-        "title": "NearbyAircraft",
-        "properties": {
-          "callsign": {
-            "type": "string",
-            "minLength": 1,
-            "maxLength": 16
-          },
-          "aircraftType": {
-            "type": [
-              "string",
-              "null"
-            ],
-            "minLength": 2,
-            "maxLength": 4,
-            "description": "Its ICAO type designator; absent if the sim doesn't give it."
-          },
-          "headingDeg": {
-            "type": [
-              "number",
-              "null"
-            ],
-            "description": "Its true heading; absent if not known."
-          },
-          "rangeM": {
-            "type": "number",
-            "minimum": 0,
-            "description": "From the camera."
-          },
-          "phase": {
-            "description": "taxi: on the ground, and has moved in the last 5 minutes. stand: on the ground otherwise. departing: on the ground, faster than 30 kt, and hasn't just landed. approach: coming down below 4,000 ft above the ground, or levelled off since, and until it slows down once landed. flying: any other in the air. Absent or null if its height isn't known.",
-            "anyOf": [
-              {
-                "title": "AircraftPhase",
-                "type": "string",
-                "enum": [
-                  "stand",
-                  "taxi",
-                  "departing",
-                  "approach",
-                  "flying"
-                ]
-              },
-              {
-                "type": "null"
-              }
-            ]
-          }
+      "title": "XplaneGaze",
+      "description": "Where the held camera looks in this frame, with what it follows, the nudge and any swing in it; absent while it isn't held, and from an older plugin.",
+      "properties": {
+        "headingDeg": {
+          "type": "number",
+          "minimum": 0,
+          "exclusiveMaximum": 360,
+          "description": "True."
         },
-        "required": [
-          "callsign",
-          "rangeM"
-        ]
-      }
+        "widthDeg": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "maximum": 180,
+          "description": "The angle the picture is wide."
+        }
+      },
+      "required": [
+        "headingDeg",
+        "widthDeg"
+      ]
     }
   },
   "required": [

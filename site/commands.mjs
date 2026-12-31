@@ -61,6 +61,12 @@ export const groups = [
       },
       { id: "position-delete", form: "position delete [ICAO] <view>", what: "Removes a saved view." },
       {
+        id: "position-undo",
+        form: "position undo",
+        what: "Brings back the view you removed last, until you close Spyglass.",
+        note: "This works in Spyglass's own window, not in EuroScope.",
+      },
+      {
         id: "position-import",
         form: "position import <zip>",
         what: "Adds the views in a zip file someone shared. The easy way is to drop the file on Spyglass's window and press Enter, with no command. Leave it zipped.",
@@ -115,6 +121,26 @@ export const groups = [
           ["cinematic 15", "Swing slowly, such as for a video"],
         ],
         note: "This turns <code>cinematic</code> on. Spyglass remembers the speed, also after <code>cinematic off</code>.",
+      },
+      {
+        id: "voice",
+        form: "voice on|off",
+        what: "Moves the camera to whichever aircraft is transmitting, on the frequencies you receive in TrackAudio. TrackAudio must be running on the same PC. With the older Audio for VATSIM client instead, load the RDF plugin in EuroScope, next to Spyglass's. It is off when Spyglass starts.",
+        examples: [
+          ["voice on", "Go to each aircraft near the camera as its pilot talks"],
+          ["voice off", "Stay on the aircraft followed now"],
+        ],
+        note: "The camera doesn't leave an aircraft that is still transmitting. If you choose an aircraft yourself, the camera stays on it until you type <code>none</code>. Controllers, ATIS and pilots who use text don't move it.",
+      },
+      {
+        id: "voice-time",
+        form: "voice <seconds>",
+        what: "Sets the shortest time the camera stays on an aircraft before it goes to the next one that transmits, from 1 to 60 seconds. It starts at 4.",
+        examples: [
+          ["voice 10", "Stay at least 10 seconds on each aircraft"],
+          ["voice 2", "Keep up with a busy frequency"],
+        ],
+        note: "This turns <code>voice</code> on. Spyglass remembers the time, also after <code>voice off</code>.",
       },
     ],
   },
@@ -191,6 +217,12 @@ export const groups = [
         id: "radar",
         form: "radar on|off",
         what: "Shows or hides the camera and your saved views on EuroScope's radar screen. Your choice is remembered. Ctrl+click on aircraft works either way.",
+        note: "Only in EuroScope.",
+      },
+      {
+        id: "click",
+        form: "click ctrl|alt|shift",
+        what: "Sets the key to hold when you click an aircraft or a saved view on EuroScope's radar screen. It is Ctrl until you change it. If Ctrl is your push-to-talk key, use <code>click alt</code>. Your choice is remembered.",
         note: "Only in EuroScope.",
       },
       {

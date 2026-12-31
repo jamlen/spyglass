@@ -60,6 +60,11 @@ const json_validator& esStatusValidator() {
     return validator;
 }
 
+const json_validator& nearbyValidator() {
+    static const json_validator validator = validatorFor(protocol::schema::xplaneNearby);
+    return validator;
+}
+
 const json_validator& browserSelectionValidator() {
     static const json_validator validator = validatorFor(protocol::schema::browserSelection);
     return validator;
@@ -146,6 +151,12 @@ Parsed<protocol::XplaneState> parseXplaneState(std::string_view datagram) {
     return parse<protocol::XplaneState>(datagram, stateValidator());
 }
 
+Parsed<FromXplane> parseFromXplane(std::string_view datagram) {
+    if (typeOf(datagram) == "xplaneNearby")
+        return widened<FromXplane>(parse<protocol::XplaneNearby>(datagram, nearbyValidator()));
+    return widened<FromXplane>(parseXplaneState(datagram));
+}
+
 Parsed<protocol::EsRequest> parseEsRequest(std::string_view datagram) {
     return parse<protocol::EsRequest>(datagram, esRequestValidator());
 }
@@ -175,6 +186,8 @@ Parsed<protocol::SavedViews> parseSavedViews(std::string_view text) {
 std::string encode(const protocol::Intent& message) { return json(message).dump(); }
 
 std::string encode(const protocol::XplaneState& message) { return json(message).dump(); }
+
+std::string encode(const protocol::XplaneNearby& message) { return json(message).dump(); }
 
 std::string encode(const protocol::XplaneLabels& message) { return json(message).dump(); }
 

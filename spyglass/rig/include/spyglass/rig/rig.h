@@ -92,6 +92,9 @@ struct Nudge {
 /// says what `viewWidthPerRange` is. Nothing when it is behind the camera.
 std::optional<Nudge> placeInView(Enu target, Aim aim, double viewWidthPerRange, double zoom);
 
+/// The angle a view is wide at `zoom`, in degrees.
+double viewWidthDeg(double viewWidthPerRange, double zoom);
+
 /// What the session wants from the camera. The session validates it: every number finite, and the
 /// zoom above 0.
 struct Intent {

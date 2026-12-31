@@ -73,8 +73,9 @@ class Neighbours {
   public:
     explicit Neighbours(NeighbourTuning tuning) : tuning_(tuning) {}
 
-    /// Look for them to give `seen`, `around` or both; with neither, stop and forget them.
-    void want(bool seen, bool around = false);
+    /// Look for them to give `seen`, or `around` out to `aroundM` metres from the camera, or both; with
+    /// neither, stop and forget them.
+    void want(bool seen, std::optional<double> aroundM = std::nullopt);
 
     /// The time, for staleness and scans.
     void at(Clock::time_point now);
@@ -112,9 +113,10 @@ class Neighbours {
     /// while the camera moves to a new target.
     std::vector<sim::Neighbour> seen(const std::optional<std::string>& target) const;
 
-    /// Those within `kNearFlyingM` of the camera in any direction, `target` too but not the user's own, the
-    /// nearest first. Those on stand come after the others, as there may not be room for all.
-    std::vector<sim::Nearby> around() const;
+    /// Those within the distance asked for of the camera, in any direction, the followed one too but not the
+    /// user's own, the nearest first. Those on stand come after the others, so of more than `most` they are
+    /// the first left out.
+    std::vector<sim::Nearby> around(std::size_t most) const;
 
     /// Where `callsign` is in its flight, however far away it is, as long as it is listed.
     std::optional<Phase> phaseOf(std::string_view callsign) const;
@@ -153,7 +155,7 @@ class Neighbours {
     };
 
     void put(Aircraft& a, rig::GeoPoint position, double headingDeg);
-    bool wanted() const { return wantSeen_ || wantAround_; }
+    bool wanted() const { return wantSeen_ || aroundM_; }
     // Within `kOwnWithinM` of the user's aircraft.
     bool own(const Aircraft& a) const;
     bool active(const Aircraft& a) const;
@@ -161,7 +163,8 @@ class Neighbours {
     static double nearM(const Aircraft& a) { return a.flying ? kNearFlyingM : kNearM; }
 
     NeighbourTuning tuning_;
-    bool wantSeen_ = false, wantAround_ = false;
+    bool wantSeen_ = false;
+    std::optional<double> aroundM_;
     std::map<std::uint32_t, Aircraft> aircraft_;
     std::optional<Clock::time_point> scannedAt_, framedAt_;
     std::optional<rig::GeoPoint> camera_, user_;

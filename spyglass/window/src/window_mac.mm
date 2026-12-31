@@ -7,6 +7,7 @@
 
 #include "page.h"
 #include "spyglass/window/window.h"
+#include "words.h"
 
 @interface SpyglassHost
     : NSObject <NSApplicationDelegate, NSWindowDelegate, WKNavigationDelegate, WKScriptMessageHandler>
@@ -21,6 +22,8 @@
     NSWindow* _window;
     WKWebView* _page;
     NSTimer* _timer;
+    // The size of the window's content, before it was made small.
+    NSSize _large;
     BOOL _told;
 }
 
@@ -37,6 +40,7 @@
     NSApp.mainMenu = bar;
 
     const NSRect frame = NSMakeRect(0, 0, 1200, 860);
+    _large = frame.size;
     const NSWindowStyleMask style = NSWindowStyleMaskTitled | NSWindowStyleMaskClosable |
                                     NSWindowStyleMaskMiniaturizable | NSWindowStyleMaskResizable;
     _window = [[NSWindow alloc] initWithContentRect:frame
@@ -124,8 +128,25 @@
 - (void)userContentController:(WKUserContentController*)__unused controller
       didReceiveScriptMessage:(WKScriptMessage*)message {
     if (![message.body isKindOfClass:[NSString class]]) return;
-    _events->received(((NSString*)message.body).UTF8String);
+    const std::string said = ((NSString*)message.body).UTF8String;
+    if (said == spyglass::window::kSmall || said == spyglass::window::kLarge) {
+        [self resize:said == spyglass::window::kSmall];
+        return;
+    }
+    _events->received(said);
     [self pass];
+}
+
+// The window keeps its top left corner.
+- (void)resize:(BOOL)small {
+    // A full-screen window has no size to change.
+    if (_window.styleMask & NSWindowStyleMaskFullScreen) return;
+    if (small) _large = _window.contentView.frame.size;
+    const NSRect was = _window.frame;
+    const NSSize inside = small ? NSMakeSize(620, 140) : _large;
+    NSRect frame = [_window frameRectForContentRect:NSMakeRect(0, 0, inside.width, inside.height)];
+    frame.origin = NSMakePoint(NSMinX(was), NSMaxY(was) - NSHeight(frame));
+    [_window setFrame:frame display:YES];
 }
 
 // The page is ours, and nothing else is to be shown in its place.

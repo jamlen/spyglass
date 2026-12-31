@@ -287,6 +287,7 @@ TEST_CASE("encoded saved views parse back the same") {
             "tower", "EGKK", {{"tower", protocol::View{106.1, 269, 51.154355, -0.183988, -5, 2}}}}},
         std::nullopt,
         std::nullopt,
+        std::nullopt,
         std::nullopt};
     CHECK(std::get<protocol::SavedViews>(link::parseSavedViews(link::encode(saved)))
               .airports.at(0)
@@ -349,6 +350,35 @@ TEST_CASE("an EuroScope cinematic request may carry a speed within the limits, a
         CAPTURE(bad);
         CHECK(errorOf(link::parseEsRequest(esRequest(bad))) == ParseError::Schema);
     }
+}
+
+TEST_CASE("an EuroScope voice request carries its setting, and no other kind does") {
+    const auto parsed = link::parseEsRequest(esRequest(R"({"kind":"voice","voice":true})"));
+    CHECK(std::get<protocol::EsRequest>(parsed).request->voice == true);
+    CHECK(errorOf(link::parseEsRequest(esRequest(R"({"kind":"voice"})"))) == ParseError::Schema);
+    CHECK(errorOf(link::parseEsRequest(esRequest(R"({"kind":"status","voice":true})"))) ==
+          ParseError::Schema);
+    const auto timed =
+        link::parseEsRequest(esRequest(R"({"kind":"voice","voice":true,"voiceStaySeconds":8})"));
+    CHECK(std::get<protocol::EsRequest>(timed).request->voiceStaySeconds == 8);
+    for (const char* bad : {R"({"kind":"voice","voice":true,"voiceStaySeconds":0})",
+                            R"({"kind":"voice","voice":true,"voiceStaySeconds":61})",
+                            R"({"kind":"status","voiceStaySeconds":8})"}) {
+        CAPTURE(bad);
+        CHECK(errorOf(link::parseEsRequest(esRequest(bad))) == ParseError::Schema);
+    }
+}
+
+TEST_CASE("an EuroScope request may carry who transmits") {
+    const auto with = [](const char* transmitting) {
+        return link::parseEsRequest(
+            std::string(R"({"v":2,"type":"esRequest","seq":0,"requestId":1,"transmitting":)") + transmitting +
+            "}");
+    };
+    CHECK(std::get<protocol::EsRequest>(with(R"(["BAW1"])")).transmitting ==
+          std::vector<std::string>{"BAW1"});
+    CHECK_FALSE(std::get<protocol::EsRequest>(with("null")).transmitting);
+    CHECK(errorOf(with(R"(["EGLL_TWR"])")) == ParseError::Schema);
 }
 
 TEST_CASE("an EuroScope range request carries a distance within the limits, and no other kind does") {

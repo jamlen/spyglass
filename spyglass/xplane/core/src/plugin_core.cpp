@@ -14,6 +14,8 @@ namespace spyglass::xplane {
 
 namespace {
 
+constexpr double kMetresPerNm = 1852;
+
 rig::GeoPoint position(const protocol::View& v) { return {v.latDeg, v.lonDeg, v.altM}; }
 
 }  // namespace
@@ -109,7 +111,8 @@ void PluginCore::lost() {
 }
 
 void PluginCore::traffic(const std::vector<TcasAircraft>& aircraft, Clock::time_point now) {
-    neighbours_.want(othersWanted(), nearbyWanted());
+    neighbours_.want(othersWanted(),
+                     nearbyWanted() ? std::optional(*intent_->nearbyNm * kMetresPerNm) : std::nullopt);
     neighbours_.at(now);
     for (const TcasAircraft& a : aircraft)
         neighbours_.listed(a.modeS, a.flightId, a.position, tcasAirframe(a.icaoType),
@@ -149,16 +152,25 @@ protocol::OthersReport PluginCore::others() const {
     return out;
 }
 
-std::vector<protocol::NearbyAircraft> PluginCore::nearby() const {
-    std::vector<protocol::NearbyAircraft> out;
-    for (const sim::Nearby& n : neighbours_.around()) {
-        if (out.size() == kMostNearby) break;
-        out.push_back({.aircraftType = n.type,
-                       .callsign = n.callsign,
-                       .headingDeg = n.headingDeg ? std::optional(std::round(*n.headingDeg)) : std::nullopt,
-                       .phase = sim::wirePhase(n.phase),
-                       .rangeM = std::round(n.rangeM)});
+std::optional<protocol::XplaneNearby> PluginCore::nearbyReport(Clock::time_point now) {
+    if (!nearbyWanted()) {
+        nearbySentAt_.reset();
+        return std::nullopt;
     }
+    if (nearbySentAt_ && now - *nearbySentAt_ < kNearbyReportEvery) return std::nullopt;
+    nearbySentAt_ = now;
+    protocol::XplaneNearby out{.aircraft = {},
+                               .type = protocol::XplaneNearbyType::XPLANE_NEARBY,
+                               .v = protocol::schema::kLinkVersion};
+    for (const sim::Nearby& n : neighbours_.around(kMostNearby))
+        out.aircraft.push_back(
+            {.aircraftType = n.type,
+             .altM = std::round(n.altM),
+             .bearingDeg = std::round(n.bearingDeg * 10) / 10,
+             .callsign = n.callsign,
+             .headingDeg = n.headingDeg ? std::optional(std::round(*n.headingDeg)) : std::nullopt,
+             .phase = sim::wirePhase(n.phase),
+             .rangeM = std::round(n.rangeM)});
     return out;
 }
 
@@ -263,6 +275,7 @@ Pose PluginCore::frame(Clock::time_point now, double viewWidthPerRange) {
     if (!trafficWanted()) neighbours_.want(false);
     neighbours_.framed(position(v), soon, viewWidthPerRange);
     shownZoom_ = shot.zoom;
+    gaze_ = sim::Gaze{shot.aim.headingDeg, rig::viewWidthDeg(viewWidthPerRange, shot.zoom)};
     if (target)
         lastShot_ = Shot{*intent_->target, shot};
     else
@@ -327,11 +340,14 @@ protocol::XplaneState PluginCore::report(const protocol::View& xplaneView) {
     r.drawsLabels = drawsLabels_;
     if (intent_) r.appliedSeq = intent_->seq;
     if (othersWanted()) r.others = others();
-    if (nearbyWanted()) r.nearby = nearby();
 
     if (holding_) {
         r.camera = protocol::CameraHold::HELD;
         r.acquireId = *servedId_;
+        if (gaze_)
+            r.gaze =
+                protocol::XplaneGaze{.headingDeg = std::fmod(std::fmod(gaze_->headingDeg, 360) + 360, 360),
+                                     .widthDeg = gaze_->widthDeg};
     } else if (lostId_ && intent_ && intent_->hold && intent_->acquireId == *lostId_) {
         r.camera = protocol::CameraHold::LOST;
         r.acquireId = *lostId_;

@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; font-src data:">
+<title>Spyglass</title>
+<style>/* style.css */</style>
+</head>
+<body>
+<header>
+  <div class="bar"><span id="links" role="status"></span><button type="button" id="map-toggle" class="tall-only">Hide map</button><button type="button" id="log-toggle" class="tall-only" aria-expanded="false" aria-controls="log">Show log</button><button type="button" id="size" hidden></button></div>
+  <section class="now" aria-label="What the camera sees">
+    <div class="headline" role="status"><h1 id="title"></h1><p id="detail" class="tall-only"></p><p id="brief"></p></div>
+    <div class="actions">
+      <button type="button" class="outlined tall-only" id="centre" title="Put the aircraft back in the centre of the picture" hidden>Centre</button>
+      <button type="button" class="outlined tall-only" id="stop" hidden>Stop following</button>
+      <button type="button" class="solid" id="hold" disabled></button>
+    </div>
+  </section>
+</header>
+<div class="middle tall-only">
+<section id="map" aria-label="Map">
+  <svg id="map-drawing" aria-hidden="true" width="2200" height="2200" viewBox="-1100 -1100 2200 2200">
+    <g class="rings"><circle/><circle/><circle/></g>
+    <text></text><text></text>
+    <g class="camera"><g class="aim"><path class="beam"/><path class="tick" d="M0-13V-46"/></g><path class="line"/><circle r="10"/></g>
+  </svg>
+  <div id="map-marks"><div id="map-views"></div><div id="map-planes"></div></div>
+  <div id="map-ranges" role="group" aria-label="Map range"></div>
+  <div id="map-menu"><button type="button" class="open" aria-expanded="false" title="Change the map’s four ranges">Ranges</button>
+    <div id="map-steps" role="group" aria-label="Map ranges">
+      <div><input inputmode="decimal" aria-label="Range 1, in NM" aria-describedby="map-help"><input inputmode="decimal" aria-label="Range 2, in NM" aria-describedby="map-help"><input inputmode="decimal" aria-label="Range 3, in NM" aria-describedby="map-help"><input inputmode="decimal" aria-label="Range 4, in NM" aria-describedby="map-help"><span>NM</span></div>
+      <p id="map-help" role="status"></p>
+    </div>
+  </div>
+</section>
+<main>
+  <section class="views" aria-label="Saved views">
+    <h2><span id="views-title">Saved views</span> <select id="airport" aria-label="Airport"></select></h2>
+    <div id="views"></div>
+    <form id="save">
+      <input id="icao" class="code" aria-label="Airport's ICAO code" placeholder="ICAO" maxlength="4" autocomplete="off" spellcheck="false" hidden>
+      <input id="view-name" aria-label="Name for this view" placeholder="Name what you see now" maxlength="32" autocomplete="off" spellcheck="false">
+      <button type="submit" class="word" id="save-view">Save view</button>
+    </form>
+    <p class="note" role="status"><span id="views-note"></span> <button type="button" id="undo" hidden>Undo</button></p>
+  </section>
+  <section class="planes" aria-label="Aircraft nearby">
+    <form id="find">
+      <h2>Aircraft nearby</h2>
+      <input id="callsign" aria-label="Follow a callsign" placeholder="Follow a callsign" maxlength="16" autocomplete="off" spellcheck="false">
+    </form>
+    <p class="note" role="status" id="planes-note"></p>
+    <table id="planes" hidden>
+      <thead><tr><th></th><th>Callsign</th><th>Type</th><th class="wide">From</th><th class="wide">To</th><th>Phase</th><th class="number">Distance</th></tr></thead>
+      <tbody id="moving"></tbody>
+      <tbody id="stand-row" hidden><tr><td></td><td colspan="6"><button type="button" id="stand-toggle" aria-expanded="false" aria-controls="stand"><span class="phase stand">On stand</span> <span id="stand-count"></span></button></td></tr></tbody>
+      <tbody id="stand" hidden></tbody>
+    </table>
+    <p id="no-planes"></p>
+  </section>
+</main>
+</div>
+<footer class="tall-only">
+  <section id="log" aria-label="Log" hidden><div id="lines" tabindex="0"></div><button type="button" class="word" id="copy">Copy</button></section>
+  <p id="settings-note" role="status" hidden></p>
+  <section id="settings" aria-label="Picture settings"></section>
+</footer>
+<script>/* main.ts */</script>
+</body>
+</html>

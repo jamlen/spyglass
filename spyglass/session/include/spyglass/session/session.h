@@ -19,6 +19,8 @@ enum class Source {
     Browser,
     /// Spyglass's own console (ADR 0007).
     Console,
+    /// Whoever is transmitting (ADR 0023).
+    Voice,
 };
 
 /// A camera view: where the camera is, where it looks, and its zoom. Only valid views exist.
@@ -164,7 +166,7 @@ class Session {
         ownership::Clock::time_point at;
     };
 
-    static constexpr std::size_t kSources = 3;
+    static constexpr std::size_t kSources = 4;
 
     std::optional<View> home_;
     Range range_;
