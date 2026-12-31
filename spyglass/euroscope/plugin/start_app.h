@@ -20,7 +20,8 @@ struct StartFailed {
 
 using StartResult = std::variant<Started, NotInstalled, StartFailed>;
 
-/// Starts the installed spyglass.exe in its own window, minimised and without taking the focus.
+/// Starts the installed spyglass.exe in its own window, minimised and without taking the focus. It
+/// closes once every EuroScope has.
 StartResult startInstalledApp();
 
 }  // namespace spyglass::euroscope

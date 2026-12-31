@@ -23,6 +23,15 @@ TEST_CASE("--window opens the window") {
     CHECK(std::holds_alternative<app::RunWindow>(app::parseArguments(Args{"--window"})));
 }
 
+TEST_CASE("--euroscope names the EuroScope that started Spyglass") {
+    CHECK(std::get<app::RunForEuroScope>(app::parseArguments(Args{"--euroscope=4242"})).process == 4242);
+    for (const auto* bad : {"--euroscope", "--euroscope=", "--euroscope=0", "--euroscope=-1",
+                            "--euroscope=12x", "--euroscope=99999999999"}) {
+        CAPTURE(bad);
+        CHECK(std::holds_alternative<app::BadArguments>(app::parseArguments(Args{bad})));
+    }
+}
+
 TEST_CASE("--version shows the version") {
     CHECK(std::holds_alternative<app::ShowVersion>(app::parseArguments(Args{"--version"})));
 }

@@ -32,8 +32,10 @@
 #include <utility>
 #include <vector>
 
+#include "process.h"
 #include "spyglass/app/arguments.h"
 #include "spyglass/app/controller.h"
+#include "spyglass/app/euroscope_watch.h"
 #include "spyglass/app/loop_gaps.h"
 #include "spyglass/app/phone_server.h"
 #include "spyglass/app/share_views.h"
@@ -291,9 +293,9 @@ struct Shared {
     app::WindowSwitch window;
 };
 
-// The camera's loop, until the user quits.
-int run(const std::shared_ptr<spdlog::logger>& log, bool turnWindowOn, Shared& shared,
-        window::Window& window) {
+// The camera's loop, until the user quits, or every EuroScope has closed if one started Spyglass.
+int run(const std::shared_ptr<spdlog::logger>& log, bool turnWindowOn, std::optional<std::uint32_t> startedBy,
+        Shared& shared, window::Window& window) {
     app::PhoneServer phones(window::kPage, [] { return static_cast<std::uint32_t>(std::random_device{}()); });
     const auto say = [&](const std::string& line) {
         const auto at = app::UiLink::WallClock::now();
@@ -309,6 +311,8 @@ int run(const std::shared_ptr<spdlog::logger>& log, bool turnWindowOn, Shared& s
     Udp xplane(0, *log);
     constexpr udp::Peer xplanePlugin{kPluginPort};
     Udp euroScope(kEuroScopePort, *log);
+    app::EuroScopeWatch euroScopes(startedBy,
+                                   [&log](std::uint32_t id) { return app::watchProcess(id, *log); });
     app::WebSocketServer browser(*log, app::kBrowserExtension);
     struct DeckLink {
         app::DeckKind kind;
@@ -432,11 +436,17 @@ int run(const std::shared_ptr<spdlog::logger>& log, bool turnWindowOn, Shared& s
                 auto lines = controller.received(std::get<protocol::XplaneState>(message), now);
                 notices.insert(notices.end(), lines.begin(), lines.end());
             });
-        euroScope.drain<protocol::EsRequest>(link::parseEsRequest, "EuroScope plugin", notices,
-                                             [&](protocol::EsRequest request, udp::Peer from) {
-                                                 auto lines = controller.received(request, now, from.port);
-                                                 notices.insert(notices.end(), lines.begin(), lines.end());
-                                             });
+        euroScope.drain<protocol::EsRequest>(
+            link::parseEsRequest, "EuroScope plugin", notices,
+            [&](protocol::EsRequest request, udp::Peer from) {
+                if (request.processId) euroScopes.heard(static_cast<std::uint32_t>(*request.processId));
+                auto lines = controller.received(request, now, from.port);
+                notices.insert(notices.end(), lines.begin(), lines.end());
+            });
+        if (euroScopes.allClosed() && !app::stopRequested()) {
+            notices.push_back("EuroScope has closed, so Spyglass closes too");
+            app::requestStop();
+        }
         const auto fromBrowser = browser.poll(now);
         for (const auto& message : fromBrowser.messages) {
             const auto parsed = link::parseFromBrowser(message);
@@ -601,10 +611,10 @@ int run(const std::shared_ptr<spdlog::logger>& log, bool turnWindowOn, Shared& s
 }
 
 // `run`, with what ends it early said and logged. Nothing may leave a thread by an exception.
-int runSafely(const std::shared_ptr<spdlog::logger>& log, bool turnWindowOn, Shared& shared,
-              window::Window& window) {
+int runSafely(const std::shared_ptr<spdlog::logger>& log, bool turnWindowOn,
+              std::optional<std::uint32_t> startedBy, Shared& shared, window::Window& window) {
     try {
-        return run(log, turnWindowOn, shared, window);
+        return run(log, turnWindowOn, startedBy, shared, window);
     } catch (const std::exception& e) {
         std::cerr << e.what() << std::endl;
         log->critical("[APP-FATAL] {}", e.what());
@@ -614,7 +624,8 @@ int runSafely(const std::shared_ptr<spdlog::logger>& log, bool turnWindowOn, Sha
 
 // The camera's loop on a thread of its own, so a slow page can't hold a frame up, and Spyglass's window
 // (ADR 0021), whenever it is on, on this one, the main one, as macOS demands.
-int runWithWindow(const std::shared_ptr<spdlog::logger>& log, bool turnWindowOn) {
+int runWithWindow(const std::shared_ptr<spdlog::logger>& log, bool turnWindowOn,
+                  std::optional<std::uint32_t> startedBy) {
     window::Window* opened = nullptr;
     Shared shared{.gaps = {}, .ui = app::UiLink([&opened] { opened->poke(); }), .window = {}};
     std::optional<app::Clock::time_point> measuresAt;
@@ -637,7 +648,7 @@ int runWithWindow(const std::shared_ptr<spdlog::logger>& log, bool turnWindowOn)
     opened = &window;
     int code = 1;
     std::thread loop([&] {
-        code = runSafely(log, turnWindowOn, shared, window);
+        code = runSafely(log, turnWindowOn, startedBy, shared, window);
         shared.window.finish();
         window.poke();
     });
@@ -685,7 +696,10 @@ int main(int argc, char** argv) {
     try {
         const auto log = openLog();
         log->info("[APP-START] Spyglass started");
-        code = runWithWindow(log, std::holds_alternative<app::RunWindow>(invocation));
+        std::optional<std::uint32_t> startedBy;
+        if (const auto* started = std::get_if<app::RunForEuroScope>(&invocation))
+            startedBy = started->process;
+        code = runWithWindow(log, std::holds_alternative<app::RunWindow>(invocation), startedBy);
     } catch (const std::exception& e) {
         std::cerr << e.what() << std::endl;
     }

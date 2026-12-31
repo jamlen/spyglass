@@ -10,6 +10,7 @@ add_executable(spyglass_tests main.cpp rig/callsign_tests.cpp rig/geo_tests.cpp 
   vatsim/plans_tests.cpp
   app/controller_tests.cpp
   app/euroscope_tests.cpp
+  app/euroscope_watch_tests.cpp
   app/browser_tests.cpp
   app/deck_tests.cpp
   app/voice_tests.cpp

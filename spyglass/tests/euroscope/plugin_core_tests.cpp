@@ -844,6 +844,12 @@ TEST_CASE("the flight plan's wake category is sent, and a change of it alone") {
 
 // --- Who transmits, overheard from RDF (ADR 0023 rule 9)
 
+TEST_CASE("every snapshot says which process EuroScope is") {
+    PluginCore core(kLoadMs, true, console::ClickKey::Ctrl, 4242);
+    CHECK(core.outgoing(kT0).value().processId == 4242);
+    CHECK(core.outgoing(kT0 + 2s).value().processId == 4242);
+}
+
 TEST_CASE("who transmits goes to the app at once, only while RDF is loaded") {
     PluginCore core = heard();
     CHECK_FALSE(core.outgoing(kT0 + 2s).value().transmitting);

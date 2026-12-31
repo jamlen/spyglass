@@ -69,7 +69,7 @@ ids (ADR 0011). This link does the same.
    the epoch, so a reloaded plugin's are new. Once `esStatus` says the app
    answered the id, the snapshot carries the id without the request. It
    is sent at once on a new request, and at least once a second.
-   It also carries who transmits, when the RDF plugin is loaded (ADR 0023 rule 9).
+   It also carries the process id of its EuroScope (rule 9), and who transmits, when the RDF plugin is loaded (ADR 0023 rule 9).
 3. **The app carries out a request whose id isn't the last it carried
    out.** A resent snapshot changes nothing. A request is a command from
    the EuroScope source: `track` and `none` choose through the session as
@@ -127,9 +127,15 @@ ids (ADR 0011). This link does the same.
 9. **The plugin starts the app if it isn't running.** When it has heard no
    `esStatus` 3 s after loading, it starts the `spyglass.exe` the installer
    recorded (ADR 0016 rule 6), minimised and without taking the focus. It
-   does so once per load, so an app the user closes stays closed. Closing
-   EuroScope leaves the app running, as it also works without EuroScope. With
-   no installed app, or if it can't be started, the message tab says so.
+   does so once per load, so an app the user closes stays closed.
+   With no installed app, or if it can't be started, the message tab says so.
+   **An app that EuroScope started closes with it.** The plugin passes
+   EuroScope's process id in `--euroscope=`, and each `esRequest` carries its
+   own. Once every EuroScope process the app knows of has ended, it stops as
+   `quit` does, giving the camera back. It watches the processes, so a crash
+   counts too, and a EuroScope that is only busy, or has only unloaded the
+   plugin, doesn't. An app the user started stays open, as it also works
+   without EuroScope.
 10. **`radar off` hides everything the plugin draws,** and `radar on` shows it
     again, as the marks can distract a controller. The plugin answers it
     itself, so it works without the app, and the console refuses it. Hidden
@@ -177,6 +183,11 @@ ids (ADR 0011). This link does the same.
   plugin's id 1 could match the last id the app carried out.
 - **The plugin formats the status from the camera's state.** It would copy
   the console's wording into a second place, which would drift.
+- **Closing the app when the link goes quiet.** It needs no process ids, but
+  EuroScope can hold its thread for seconds (rule 6), and the app would close
+  under a EuroScope still in use.
+- **The plugin asking the app to close as it unloads.** A EuroScope that
+  crashes or is ended sends nothing, and the app would stay.
 - **A status line drawn on the radar screen.** It showed what Spyglass
   followed at a glance, but it covered EuroScope's own menu bar, and the
   message tab already says each change.

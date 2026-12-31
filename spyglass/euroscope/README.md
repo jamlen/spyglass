@@ -104,15 +104,17 @@ which opens when the plugin loads. It also says when Spyglass connects and
 when it stops answering.
 
 The plugin starts Spyglass once each time it loads. If you close Spyglass, it
-stays closed until you start it or restart EuroScope. Closing EuroScope leaves
-Spyglass running.
+stays closed until you start it or restart EuroScope. A Spyglass that
+EuroScope started closes when EuroScope does, and gives the camera back. One that
+you started yourself stays open.
 
 ## Two EuroScopes at once
 
 Load the plugin in each EuroScope on the PC, such as one for the air and one
 for the ground. Both use the one Spyglass: the latest Ctrl+click or command from
 either wins, and both show the camera and what it follows. The camera keeps its
-aircraft until the last EuroScope closes. Both write to the same log.
+aircraft until the last EuroScope closes. A Spyglass that EuroScope started
+stays open until then too. Both write to the same log.
 
 ## Logs
 

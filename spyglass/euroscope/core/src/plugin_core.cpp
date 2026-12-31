@@ -226,8 +226,9 @@ std::string helpIntro(console::ClickKey key) {
            console::nameOf(key) + "+click an aircraft to follow it";
 }
 
-PluginCore::PluginCore(std::int64_t loadMs, bool drawsOnRadar, console::ClickKey clickKey)
-    : requestId_(loadMs), drawsOnRadar_(drawsOnRadar), clickKey_(clickKey) {}
+PluginCore::PluginCore(std::int64_t loadMs, bool drawsOnRadar, console::ClickKey clickKey,
+                       std::optional<std::int64_t> processId)
+    : requestId_(loadMs), processId_(processId), drawsOnRadar_(drawsOnRadar), clickKey_(clickKey) {}
 
 std::optional<std::vector<std::string>> PluginCore::command(std::string_view line, Clock::time_point now) {
     if (!startsWithCommand(line)) return std::nullopt;
@@ -411,6 +412,7 @@ std::optional<protocol::EsRequest> PluginCore::outgoing(Clock::time_point now) {
     sendNow_ = false;
     sentAt_ = now;
     return protocol::EsRequest{.flight = flight_,
+                               .processId = processId_,
                                .request = pending_,
                                .requestId = requestId_,
                                .seq = seq_++,

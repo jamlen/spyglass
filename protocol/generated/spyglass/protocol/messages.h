@@ -655,6 +655,11 @@ namespace protocol {
          */
         std::optional<EsFlight> flight;
         /**
+         * The Windows process id of the plugin's EuroScope, so a Spyglass that EuroScope started
+         * closes once the last one has (ADR 0013 rule 9).
+         */
+        std::optional<int64_t> processId;
+        /**
          * The request requestId names; absent once the app has answered it, or before the first.
          */
         std::optional<EsCommand> request;
@@ -2046,6 +2051,7 @@ namespace protocol {
     inline void from_json(const json & j, EsRequest& x) {
         if (!j.is_object()) throw std::runtime_error("Expected object");
         x.flight = get_stack_optional<EsFlight>(j, "flight");
+        x.processId = get_stack_optional<int64_t>(j, "processId");
         x.request = get_stack_optional<EsCommand>(j, "request");
         if (j.find("requestId") != j.end() && !j.at("requestId").is_number_integer()) throw std::runtime_error("Expected integer");
         x.requestId = j.at("requestId").get<int64_t>();
@@ -2060,6 +2066,7 @@ namespace protocol {
     inline void to_json(json & j, const EsRequest & x) {
         j = json::object();
         j["flight"] = x.flight;
+        j["processId"] = x.processId;
         j["request"] = x.request;
         j["requestId"] = x.requestId;
         j["seq"] = x.seq;
