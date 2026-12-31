@@ -202,3 +202,75 @@ TEST_CASE("settings saved before voice's time could be set leave it at 4 seconds
     CHECK(c.command(console::Voice{true, 4}, kT0).at(0).ends_with("for at least 4 seconds each"));
     CHECK_FALSE(c.viewsToSave());
 }
+
+// --- Through RDF
+
+namespace {
+
+Lines esSays(Controller& c, std::optional<std::vector<std::string>> transmitting, Clock::time_point now,
+             app::EsPlugin from = 1) {
+    return c.received(
+        protocol::EsRequest{
+            .requestId = 0, .seq = 0, .transmitting = std::move(transmitting), .type = {}, .v = 2},
+        now, from);
+}
+
+// Voice on, without TrackAudio but with RDF in EuroScope.
+Controller throughRdf() {
+    Controller c = holding();
+    esSays(c, Lines{}, kT0);
+    c.command(console::Voice{true}, kT0);
+    CHECK(c.trackAudio(false) ==
+          Lines{"voice: TrackAudio isn't connected: listening through RDF in EuroScope"});
+    reports(c, kT0);
+    return c;
+}
+
+}  // namespace
+
+TEST_CASE("without TrackAudio, the camera goes to those EuroScope hears through RDF") {
+    Controller c = throughRdf();
+    CHECK(esSays(c, Lines{"BAW1"}, kT0).empty());
+    CHECK(ticks(c, kT0) == Lines{"Voice: BAW1"});
+    esSays(c, Lines{"BAW1", "EZY2"}, kT0 + 5s);
+    CHECK(ticks(c, kT0 + 5s).empty());
+    esSays(c, Lines{"EZY2"}, kT0 + 6s);
+    CHECK(ticks(c, kT0 + 6s) == Lines{"Voice: EZY2"});
+}
+
+TEST_CASE("the same list again starts no transmission") {
+    Controller c = throughRdf();
+    esSays(c, Lines{"BAW1"}, kT0);
+    ticks(c, kT0);
+    c.command(console::ClearTarget{}, kT0 + 1s);
+    c.command(console::Voice{false}, kT0 + 1s);
+    c.command(console::Voice{true}, kT0 + 1s);
+    esSays(c, Lines{"BAW1"}, kT0 + 10s);
+    CHECK(ticks(c, kT0 + 10s).empty());
+}
+
+TEST_CASE("an aircraft counts as finished once the EuroScope that heard it is gone") {
+    Controller c = throughRdf();
+    esSays(c, Lines{"BAW1"}, kT0);
+    ticks(c, kT0);
+    esSays(c, std::nullopt, kT0 + 4s, 2);
+    const auto gone = ticks(c, kT0 + 6s);
+    CHECK(std::ranges::find(gone, "voice: RDF has gone: the camera stays where it is") != gone.end());
+    begins(c, "EZY2", kT0 + 6s);
+    CHECK(ticks(c, kT0 + 6s) == Lines{"Voice: EZY2"});
+}
+
+TEST_CASE("where voice listens is said when it changes, and in the status") {
+    Controller c = holding();
+    c.command(console::Voice{true}, kT0);
+    CHECK(c.trackAudio(false) == Lines{"voice: TrackAudio isn't running on this PC: start it"});
+    esSays(c, std::nullopt, kT0);
+    CHECK(esSays(c, Lines{}, kT0) ==
+          Lines{"voice: TrackAudio isn't connected: listening through RDF in EuroScope"});
+    CHECK(esSays(c, Lines{}, kT0).empty());
+    CHECK(c.command(console::Status{}, kT0).back() ==
+          "voice: on, for at least 4 seconds each, through RDF in EuroScope");
+    CHECK(c.trackAudio(true) == Lines{"voice: TrackAudio connected"});
+    CHECK(esSays(c, std::nullopt, kT0).empty());
+    CHECK(c.trackAudio(false) == Lines{"voice: TrackAudio closed: the camera stays where it is"});
+}

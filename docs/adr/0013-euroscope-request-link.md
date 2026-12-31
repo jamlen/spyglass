@@ -67,6 +67,7 @@ ids (ADR 0011). This link does the same.
    the epoch, so a reloaded plugin's are new. Once `esStatus` says the app
    answered the id, the snapshot carries the id without the request. It
    is sent at once on a new request, and at least once a second.
+   It also carries who transmits, when the RDF plugin is loaded (ADR 0023 rule 9).
 3. **The app carries out a request whose id isn't the last it carried
    out.** A resent snapshot changes nothing. A request is a command from
    the EuroScope source: `track` and `none` choose through the session as

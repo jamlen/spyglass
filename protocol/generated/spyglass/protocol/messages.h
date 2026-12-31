@@ -655,6 +655,11 @@ namespace protocol {
          */
         int64_t requestId;
         int64_t seq;
+        /**
+         * The aircraft whose transmissions the user hears now, as the voice client tells the RDF
+         * plugin in this EuroScope (ADR 0023 rule 9); absent or null: RDF isn't loaded.
+         */
+        std::optional<std::vector<std::string>> transmitting;
         EsRequestType type;
         int64_t v;
     };
@@ -1939,6 +1944,7 @@ namespace protocol {
         x.requestId = j.at("requestId").get<int64_t>();
         if (j.find("seq") != j.end() && !j.at("seq").is_number_integer()) throw std::runtime_error("Expected integer");
         x.seq = j.at("seq").get<int64_t>();
+        x.transmitting = get_stack_optional<std::vector<std::string>>(j, "transmitting");
         x.type = j.at("type").get<EsRequestType>();
         if (j.find("v") != j.end() && !j.at("v").is_number_integer()) throw std::runtime_error("Expected integer");
         x.v = j.at("v").get<int64_t>();
@@ -1950,6 +1956,7 @@ namespace protocol {
         j["request"] = x.request;
         j["requestId"] = x.requestId;
         j["seq"] = x.seq;
+        j["transmitting"] = x.transmitting;
         j["type"] = x.type;
         j["v"] = x.v;
     }

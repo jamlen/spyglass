@@ -1242,6 +1242,18 @@ inline constexpr const char* esRequest = R"schema({
         }
       ]
     },
+    "transmitting": {
+      "description": "The aircraft whose transmissions the user hears now, as the voice client tells the RDF plugin in this EuroScope (ADR 0023 rule 9); absent or null: RDF isn't loaded.",
+      "type": [
+        "array",
+        "null"
+      ],
+      "maxItems": 16,
+      "items": {
+        "type": "string",
+        "pattern": "^[A-Z0-9]{1,16}$"
+      }
+    },
     "flight": {
       "description": "The flight plan of the aircraft the app says it follows, for its label (ADR 0015); absent: none known.",
       "anyOf": [

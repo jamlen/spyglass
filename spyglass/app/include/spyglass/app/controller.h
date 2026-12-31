@@ -178,7 +178,8 @@ class Controller {
     /// Whether to listen to TrackAudio: `voice` is on (ADR 0023).
     bool voiceWanted() const { return voice_; }
 
-    /// Whether TrackAudio is connected, once known. Returns what to show when that changed.
+    /// Whether TrackAudio is connected, once known. Returns what to show when that changes where `voice`
+    /// hears who transmits.
     std::vector<std::string> trackAudio(std::optional<bool> connected);
 
     /// An aircraft started or ended a transmission. `tick` moves the camera.
@@ -386,6 +387,11 @@ class Controller {
     std::vector<std::string> cinematic(const console::Cinematic& wanted, Clock::time_point now);
     std::vector<std::string> setVoice(const console::Voice& wanted);
     std::string voiceText() const;
+    // Where `voice` hears who transmits: TrackAudio, or RDF while that isn't connected.
+    enum class VoiceFrom { Unknown, Nowhere, TrackAudio, Rdf };
+    VoiceFrom voiceFrom() const;
+    // What to show if that changed since it was last told.
+    std::vector<std::string> voiceFromChanged();
     // The aircraft the user chose while `voice` is on, which the camera stays with until they stop.
     std::optional<rig::Callsign> voiceWaitsFor() const;
     // Whether `voice` may go to `callsign`: it is near the camera.
@@ -498,11 +504,16 @@ class Controller {
         Clock::time_point heardAt{};
         // The flight plan it last sent, for the label.
         std::optional<protocol::EsFlight> flight;
+        // The aircraft it last said transmit, or nothing if it has no RDF to hear them from.
+        std::optional<std::vector<std::string>> transmitting;
         std::int64_t answeredId = 0;
         std::vector<std::string> lines;
         std::optional<protocol::EsStatus> sent;
         Clock::time_point sentAt{};
     };
+    // `es` now hears `next` transmit: those that began and ended since its last list.
+    void transmitting(EuroScope& es, const std::optional<std::vector<std::string>>& next,
+                      Clock::time_point now);
     std::map<EsPlugin, EuroScope> euroScopes_;
     // What VATSIM's data last said, and of which aircraft.
     std::string vatsimFor_;
@@ -568,6 +579,8 @@ class Controller {
     bool chosenOverVoice_ = false;
     // Whether TrackAudio is connected, as last told.
     std::optional<bool> trackAudio_;
+    // As last told.
+    VoiceFrom voiceFrom_ = VoiceFrom::Unknown;
 };
 
 }  // namespace spyglass::app

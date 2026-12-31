@@ -827,3 +827,32 @@ TEST_CASE("the flight plan's wake category is sent, and a change of it alone") {
     core.flightPlan(euroscope::FlightPlan{"LTFM", "EGCC", "B38M", "M"});
     CHECK(core.outgoing(kT0).value().flight.value().wake == "M");
 }
+
+// --- Who transmits, overheard from RDF (ADR 0023 rule 9)
+
+TEST_CASE("who transmits goes to the app at once, only while RDF is loaded") {
+    PluginCore core = heard();
+    CHECK_FALSE(core.outgoing(kT0 + 2s).value().transmitting);
+    core.rdfLoaded(true);
+    CHECK(core.outgoing(kT0).value().transmitting == std::vector<std::string>{});
+    core.rdfLoaded(true);
+    CHECK_FALSE(core.outgoing(kT0));
+    core.transmitting("BAW1:EZY2");
+    CHECK(core.outgoing(kT0).value().transmitting == std::vector<std::string>{"BAW1", "EZY2"});
+    core.transmitting("BAW1:EZY2");
+    CHECK_FALSE(core.outgoing(kT0));
+    core.transmitting("");
+    CHECK(core.outgoing(kT0).value().transmitting == std::vector<std::string>{});
+    core.rdfLoaded(false);
+    CHECK_FALSE(core.outgoing(kT0).value().transmitting);
+}
+
+TEST_CASE("only aircraft count among those who transmit, each once") {
+    PluginCore core = heard();
+    core.transmitting("EGLL_TWR:baw1:BAW1::G-ABCD:TOOLONGTOBEACALLSIGN");
+    CHECK(core.outgoing(kT0).value().transmitting == std::vector<std::string>{"BAW1", "GABCD"});
+    std::string many;
+    for (int i = 0; i < 30; ++i) many += "BAW" + std::to_string(i) + ":";
+    core.transmitting(many);
+    CHECK(core.outgoing(kT0).value().transmitting->size() == 16);
+}

@@ -30,8 +30,9 @@ in its own EuroScope message tab.
   remembers it.
 - `.spyglass voice on` moves the camera to whichever aircraft is transmitting,
   on the frequencies you receive in TrackAudio, which must run on the same PC
-  (ADR 0023). An aircraft you choose yourself keeps the camera until you stop
-  following it. `.spyglass voice off` ends it. The camera stays on each
+  (ADR 0023). With the older Audio for VATSIM client instead, load the RDF plugin
+  in EuroScope too: Spyglass hears from it who is transmitting. An aircraft you
+  choose yourself keeps the camera until you stop following it. `.spyglass voice off` ends it. The camera stays on each
   aircraft for at least 4 seconds; `.spyglass voice 10` makes that 10. It takes
   1 to 60, and Spyglass remembers it.
 - In the Spyglass message tab, type the command alone, as `track BAW31A`.

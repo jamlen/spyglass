@@ -357,6 +357,29 @@ void PluginCore::flightPlan(const std::optional<FlightPlan>& plan) {
     sendNow_ = true;
 }
 
+void PluginCore::rdfLoaded(bool loaded) {
+    if (loaded == transmitting_.has_value()) return;
+    transmitting_.reset();
+    if (loaded) transmitting_.emplace();
+    sendNow_ = true;
+}
+
+void PluginCore::transmitting(std::string_view callsigns) {
+    std::vector<std::string> next;
+    while (!callsigns.empty() && next.size() < kMostTransmitting) {
+        const auto end = callsigns.find(':');
+        // Controllers and ATIS have an underscore (EGLL_TWR), which no aircraft's callsign may.
+        const auto aircraft = rig::Callsign::parse(callsigns.substr(0, end));
+        callsigns = end == std::string_view::npos ? std::string_view{} : callsigns.substr(end + 1);
+        if (aircraft && aircraft->value().size() <= kLongestCallsign &&
+            std::ranges::find(next, aircraft->value()) == next.end())
+            next.push_back(aircraft->value());
+    }
+    if (transmitting_ == next) return;
+    transmitting_ = std::move(next);
+    sendNow_ = true;
+}
+
 std::optional<Clock::duration> StallWatch::tick(Clock::time_point now) {
     const std::optional<Clock::time_point> last = std::exchange(last_, now);
     if (!last || now - *last <= kStallAfter) return std::nullopt;
@@ -384,6 +407,7 @@ std::optional<protocol::EsRequest> PluginCore::outgoing(Clock::time_point now) {
                                .request = pending_,
                                .requestId = requestId_,
                                .seq = seq_++,
+                               .transmitting = transmitting_,
                                .type = protocol::EsRequestType::ES_REQUEST,
                                .v = protocol::schema::kLinkVersion};
 }
