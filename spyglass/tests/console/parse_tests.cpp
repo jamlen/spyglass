@@ -130,6 +130,7 @@ TEST_CASE("help lists every command") {
           "labels card|radar               label with airline and route, or as a controller's radar label\n"
           "reset                           centre the aircraft again after the look keys\n"
           "status                          show the camera, target and X-Plane link\n"
+          "position undo                   bring back the view removed last\n"
           "position import <zip>           add the views in a file someone shared\n"
           "position export [ICAO]          put an airport's saved views in a zip file to share\n"
           "position export all             put every saved view in one\n"
@@ -139,13 +140,14 @@ TEST_CASE("help lists every command") {
           "To import a zip file of views, you can also drop it on this window and press Enter.");
 }
 
-TEST_CASE("EuroScope's help is the console's with radar in place of what needs its window") {
+TEST_CASE("EuroScope's help is the console's with radar and click in place of what needs its window") {
     std::string console = helpText();
-    const auto first = console.find("position import");
+    const auto first = console.find("position undo");
     console.erase(first, console.find("Without an ICAO") - first);
     console.erase(console.find("\nTo import"));
     const std::string radar =
-        "radar on|off                    draw the camera and saved views on the radar screen, or hide them\n";
+        "radar on|off                    draw the camera and saved views on the radar screen, or hide them\n"
+        "click ctrl|alt|shift            the key to hold when you click an aircraft to follow it\n";
     console.insert(console.find("Without an ICAO"), radar);
     CHECK(helpText(Front::EuroScope) == console);
 }
@@ -159,6 +161,19 @@ TEST_CASE("radar without on or off shows its usage") {
     for (const char* bad : {"radar", "radar maybe", "radar off now"}) {
         CAPTURE(bad);
         CHECK(usage(parse(bad)) == "usage: radar on|off");
+    }
+}
+
+TEST_CASE("click parses its key in any case") {
+    CHECK(std::get<SetClickKey>(std::get<Command>(parse("click CTRL"))).key == ClickKey::Ctrl);
+    CHECK(std::get<SetClickKey>(std::get<Command>(parse("click alt"))).key == ClickKey::Alt);
+    CHECK(std::get<SetClickKey>(std::get<Command>(parse("click Shift"))).key == ClickKey::Shift);
+}
+
+TEST_CASE("click without a key it knows shows its usage") {
+    for (const char* bad : {"click", "click space", "click alt now"}) {
+        CAPTURE(bad);
+        CHECK(usage(parse(bad)) == "usage: click ctrl|alt|shift");
     }
 }
 
@@ -340,6 +355,8 @@ TEST_CASE("position default takes the view") {
 
 TEST_CASE("position delete takes the view") {
     CHECK(command<DeleteView>("position delete egcc tower").ref.icao->value() == "EGCC");
+    command<UndeleteView>("position undo");
+    CHECK(usage(parse("position undo tower")) == "usage: position undo");
 }
 
 TEST_CASE("position delete without a name shows its usage") {
@@ -360,7 +377,8 @@ TEST_CASE("position list with a word that isn't an ICAO shows its usage") {
 
 TEST_CASE("position with a word that names no action shows both usages") {
     CHECK(usage(parse("position go tower")) ==
-          "usage: position <lat> <lon> [alt m MSL], or position save|load|list|default|delete|import|export");
+          "usage: position <lat> <lon> [alt m MSL], or position "
+          "save|load|list|default|delete|undo|import|export");
 }
 
 TEST_CASE("pos is short for position with a view") {

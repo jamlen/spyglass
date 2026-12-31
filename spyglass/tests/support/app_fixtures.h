@@ -6,6 +6,7 @@
 #include <vector>
 
 #include "spyglass/app/controller.h"
+#include "spyglass/protocol/schemas.h"
 
 namespace spyglass::testing {
 
@@ -60,6 +61,13 @@ inline app::Controller connected() {
 }
 
 // A controller holding the camera at the tower view.
+/// The aircraft near the camera, as X-Plane's plugin sends them.
+inline protocol::XplaneNearby nearbyAre(std::vector<protocol::NearbyAircraft> aircraft) {
+    return {.aircraft = std::move(aircraft),
+            .type = protocol::XplaneNearbyType::XPLANE_NEARBY,
+            .v = protocol::schema::kLinkVersion};
+}
+
 inline app::Controller holding() {
     app::Controller c = connected();
     c.command(console::Acquire{}, kT0);

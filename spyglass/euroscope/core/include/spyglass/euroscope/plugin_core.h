@@ -7,6 +7,7 @@
 #include <string_view>
 #include <vector>
 
+#include "spyglass/console/parse.h"
 #include "spyglass/protocol/messages.h"
 
 /// The EuroScope plugin's logic (ADR 0013 rule 7), free of the EuroScope SDK so it is tested on the
@@ -43,26 +44,27 @@ class StallWatch {
 };
 
 /// What `.spyglass` alone answers.
-inline constexpr const char* kUsage =
-    "Spyglass: .spyglass help lists the commands; or Ctrl+click an aircraft to follow it, and again to stop";
+std::string usage(console::ClickKey key);
 
 /// What `.spyglass position import` and `position export` answer: their files are the app's.
 inline constexpr const char* kShareInConsole =
     "Spyglass: position import and position export only work in Spyglass's own window";
+
+/// What `.spyglass position undo` answers.
+inline constexpr const char* kUndoInSpyglass = "Spyglass: position undo only works in Spyglass's own window";
 
 /// What `.spyglass quit` answers: EuroScope doesn't close Spyglass.
 inline constexpr const char* kQuitInConsole = "Spyglass: quit only works in Spyglass's own window";
 
 /// What `.spyglass radar on` and `radar off` answer.
 inline constexpr const char* kRadarOn = "radar on: the camera and saved views are drawn on the radar screen";
-inline constexpr const char* kRadarOff =
-    "radar off: the camera and saved views aren't drawn on the radar screen; Ctrl+click an aircraft still "
-    "follows it";
+std::string radarOff(console::ClickKey key);
+
+/// What `.spyglass click` answers once `key` is set.
+std::string clickKeySet(console::ClickKey key);
 
 /// The line `.spyglass help` starts with, before the commands EuroScope takes.
-inline constexpr const char* kHelpIntro =
-    "Spyglass: type .spyglass and one of these (in the Spyglass tab, the command alone), or Ctrl+click an "
-    "aircraft to follow it";
+std::string helpIntro(console::ClickKey key);
 
 /// How far along the view's heading `CameraMark::ahead` is: far enough to give the drawn line its direction.
 inline constexpr double kAheadM = 1000;
@@ -107,12 +109,18 @@ struct FlightPlan {
 class PluginCore {
   public:
     /// Request ids start above `loadMs`, the load time in ms since the epoch, so a reloaded plugin's
-    /// ids are new to the app. `drawsOnRadar` is the `radar` setting kept from the last session.
-    explicit PluginCore(std::int64_t loadMs, bool drawsOnRadar = true);
+    /// ids are new to the app. `drawsOnRadar` and `clickKey` are the `radar` and `click` settings
+    /// kept from the last session.
+    explicit PluginCore(std::int64_t loadMs, bool drawsOnRadar = true,
+                        console::ClickKey clickKey = console::ClickKey::Ctrl);
 
     /// Whether the camera and saved views are drawn on the radar screen, which `.spyglass radar on|off`
     /// sets (ADR 0013 rule 10). The adapter keeps it for the next session.
     bool drawsOnRadar() const { return drawsOnRadar_; }
+
+    /// The key that makes a left click pick an aircraft, which `.spyglass click` sets (ADR 0013 rule 12).
+    /// The adapter keeps it for the next session. "Ctrl+click" below means a click with this key.
+    console::ClickKey clickKey() const { return clickKey_; }
 
     /// A command typed in EuroScope at `now`. Nothing unless it is `.spyglass` (any case); otherwise the
     /// lines to show now, if any. The app's answer to a request comes later, through `received`.
@@ -122,9 +130,9 @@ class PluginCore {
     /// to the tab (spike finding P12): a command without `.spyglass`, or with it. Returns the lines to show.
     std::vector<std::string> typedInTab(std::string_view line, Clock::time_point now);
 
-    /// The left button went down in one of EuroScope's windows, with Ctrl held or not. A press with Ctrl
-    /// is a Ctrl+click; any other press cancels one not yet read.
-    void leftPressed(bool ctrl);
+    /// The left button went down in one of EuroScope's windows, with the click key held or not. A
+    /// press with it is a Ctrl+click; any other press cancels one not yet read.
+    void leftPressed(bool keyHeld);
 
     /// The left button came up.
     void leftReleased();
@@ -193,6 +201,7 @@ class PluginCore {
 
     std::int64_t requestId_;
     bool drawsOnRadar_;
+    console::ClickKey clickKey_;
     std::optional<protocol::EsCommand> pending_;
     bool sendNow_ = true;
     std::int64_t seq_ = 0;

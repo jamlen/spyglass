@@ -62,8 +62,18 @@ struct Nearby {
     std::optional<double> headingDeg;
     /// Metres from the camera.
     double rangeM = 0;
+    /// Its true bearing from the camera.
+    double bearingDeg = 0;
+    /// Its height above mean sea level.
+    double altM = 0;
     /// Nothing if its height above the ground isn't known.
     std::optional<Phase> phase;
+};
+
+/// Where the camera looks in a frame, whatever it follows, and the angle its picture is wide.
+struct Gaze {
+    double headingDeg = 0;
+    double widthDeg = 0;
 };
 
 /// One snapshot from a sim. A newer one replaces it.
@@ -76,13 +86,16 @@ struct Report {
     Camera camera = Camera::NotAcquired;
     /// Where the sim's camera is, once known.
     std::optional<protocol::View> view;
+    /// Where the held camera looks. `view` is where it would with no aircraft to follow.
+    std::optional<Gaze> gaze;
     /// The followed aircraft, once the sim has looked for it.
     std::optional<protocol::TargetReport> target;
     /// The other aircraft near the camera and in front of it, nearest first; none unless asked for, or
     /// while the camera moves to a new target.
     std::vector<Neighbour> neighbours;
-    /// The aircraft near the camera in any direction (`Neighbours::around`); none unless asked for.
-    std::vector<Nearby> nearby;
+    /// The aircraft near the camera in any direction (`Neighbours::around`); none unless asked for. Nothing
+    /// from X-Plane's plugin, which reports them on their own.
+    std::optional<std::vector<Nearby>> nearby;
     /// Look and zoom key presses counted while the camera was held (ADR 0012).
     protocol::Keys keys{};
     /// The time in the sim, UTC, if it says (MSFS).

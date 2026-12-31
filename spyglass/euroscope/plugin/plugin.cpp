@@ -2,7 +2,8 @@
 // app on UDP 127.0.0.1:52703, the app's answers are shown in the Spyglass message tab, and the held camera
 // and its saved views are drawn on the radar screen, where Ctrl+click on a view loads it. Everything it
 // decides is in PluginCore; this file only adapts the EuroScope SDK, the mouse hook and Winsock to it. Log:
-// %LOCALAPPDATA%\Spyglass\euroscope.log. winsock2.h must come before windows.h.
+// %LOCALAPPDATA%\Spyglass\euroscope.log. winsock2.h must come before windows.h. "Ctrl+click" in the
+// comments means a click with the key `.spyglass click` sets.
 // clang-format off
 #include <winsock2.h>
 #include <ws2tcpip.h>
@@ -16,6 +17,7 @@
 #include <cstdlib>
 #include <exception>
 #include <optional>
+#include <stdexcept>
 #include <string>
 #include <vector>
 
@@ -62,6 +64,33 @@ bool loadDrawsOnRadar() {
 bool saveDrawsOnRadar(bool on) {
     return WritePrivateProfileStringA("radar", "draw", on ? "1" : "0", dataPath("euroscope.ini").c_str()) !=
            0;
+}
+
+// The `click` setting, kept as `radar` is (ADR 0013 rule 12). Ctrl until another is chosen.
+console::ClickKey loadClickKey() {
+    char name[16];
+    GetPrivateProfileStringA("click", "key", "Ctrl", name, sizeof name, dataPath("euroscope.ini").c_str());
+    if (const auto key = console::clickKeyNamed(name)) return *key;
+    log(std::string("[ESP-CLICK-KEY] euroscope.ini has an unknown click key, using Ctrl: ") + name);
+    return console::ClickKey::Ctrl;
+}
+
+// Whether it could be written.
+bool saveClickKey(console::ClickKey key) {
+    return WritePrivateProfileStringA("click", "key", console::nameOf(key).c_str(),
+                                      dataPath("euroscope.ini").c_str()) != 0;
+}
+
+int virtualKey(console::ClickKey key) {
+    switch (key) {
+        case console::ClickKey::Ctrl:
+            return VK_CONTROL;
+        case console::ClickKey::Alt:
+            return VK_MENU;
+        case console::ClickKey::Shift:
+            return VK_SHIFT;
+    }
+    throw std::invalid_argument("[ESP-CLICK-KEY] unknown click key");
 }
 
 std::int64_t epochMs() {
@@ -113,20 +142,21 @@ class SpyglassPlugIn : public ES::CPlugIn {
   public:
     SpyglassPlugIn()
         : CPlugIn(ES::COMPATIBILITY_CODE, kName, SPYGLASS_VERSION, SPYGLASS_AUTHOR, SPYGLASS_COPYRIGHT_ANSI),
-          core_(epochMs(), loadDrawsOnRadar()),
-          savedDrawsOnRadar_(core_.drawsOnRadar()) {
+          core_(epochMs(), loadDrawsOnRadar(), loadClickKey()),
+          savedDrawsOnRadar_(core_.drawsOnRadar()),
+          savedClickKey_(core_.clickKey()) {
         gPlugIn = this;
         log("[ESP-LOAD] loaded, version " SPYGLASS_VERSION);
         // Opens the plugin's own message tab, which EuroScope makes only for a first message.
-        say("plugin " SPYGLASS_VERSION
-            " loaded: Ctrl+click an aircraft to follow it; .spyglass for commands");
+        say("plugin " SPYGLASS_VERSION " loaded: " + clickName() +
+            " an aircraft to follow it; .spyglass for commands");
         if (!core_.drawsOnRadar())
             say("the camera isn't drawn on the radar screen: .spyglass radar on shows it");
         openSocket();
         hook_ = SetWindowsHookExW(WH_MOUSE, mouseHook, nullptr, GetCurrentThreadId());
         if (hook_ == nullptr) {
             log("[ESP-NO-HOOK] SetWindowsHookEx failed, error " + std::to_string(GetLastError()));
-            say("Ctrl+click can't be seen: .spyglass commands still work");
+            say(clickName() + " can't be seen: .spyglass commands still work");
         }
         timer_ = SetTimer(nullptr, 0, kPumpEveryMs, pumpTimer);
         if (timer_ == 0) log("[ESP-NO-TIMER] SetTimer failed, error " + std::to_string(GetLastError()));
@@ -154,7 +184,7 @@ class SpyglassPlugIn : public ES::CPlugIn {
             ours = true;
             log(std::string("[ESP-TYPED] ") + line);
             for (const auto& l : *lines) say(l);
-            keepRadarSetting();
+            keepSettings();
             pump();
         });
         return ours;
@@ -166,7 +196,7 @@ class SpyglassPlugIn : public ES::CPlugIn {
         guarded("[ESP-TAB]", [&] {
             log(std::string("[ESP-TAB] from ") + (from ? from : "?") + ": " + message);
             for (const auto& l : core_.typedInTab(message, euroscope::Clock::now())) say(l);
-            keepRadarSetting();
+            keepSettings();
             pump();
         });
     }
@@ -184,15 +214,18 @@ class SpyglassPlugIn : public ES::CPlugIn {
         pump();
     }
 
-    void leftPressed(bool ctrl) {
-        if (ctrl) log("[ESP-CLICK] Ctrl+click pressed, selection " + lastSelected_.value_or("none"));
-        ctrlClick_ = ctrl;
-        core_.leftPressed(ctrl);
+    // The left button went down. GetKeyState gives the click key as it was when the click was queued, so a
+    // quick Ctrl+click counts.
+    void leftPressed() {
+        const bool held = (GetKeyState(virtualKey(core_.clickKey())) & 0x8000) != 0;
+        if (held) log("[ESP-CLICK] " + clickName() + " pressed, selection " + lastSelected_.value_or("none"));
+        keyClick_ = held;
+        core_.leftPressed(held);
     }
 
     void leftReleased() {
-        if (ctrlClick_) log("[ESP-CLICK] Ctrl+click released");
-        ctrlClick_ = false;
+        if (keyClick_) log("[ESP-CLICK] " + clickName() + " released");
+        keyClick_ = false;
         core_.leftReleased();
     }
 
@@ -241,7 +274,23 @@ class SpyglassPlugIn : public ES::CPlugIn {
     }
 
   private:
-    // Writes the `radar` setting for the next session, if a command changed it.
+    // What a click that picks an aircraft is called, such as "Ctrl+click".
+    std::string clickName() const { return console::nameOf(core_.clickKey()) + "+click"; }
+
+    // Writes the settings a command changed, for the next session.
+    void keepSettings() {
+        keepRadarSetting();
+        keepClickKey();
+    }
+
+    void keepClickKey() {
+        if (core_.clickKey() == savedClickKey_) return;
+        savedClickKey_ = core_.clickKey();
+        if (saveClickKey(savedClickKey_)) return;
+        log("[ESP-CLICK-SAVE] can't write euroscope.ini, error " + std::to_string(GetLastError()));
+        say("[ESP-CLICK-SAVE] can't keep the click setting: it lasts until EuroScope closes");
+    }
+
     void keepRadarSetting() {
         if (core_.drawsOnRadar() == savedDrawsOnRadar_) return;
         savedDrawsOnRadar_ = core_.drawsOnRadar();
@@ -358,9 +407,10 @@ class SpyglassPlugIn : public ES::CPlugIn {
 
     euroscope::PluginCore core_;
     bool savedDrawsOnRadar_;
+    console::ClickKey savedClickKey_;
     euroscope::StallWatch stalls_;
     std::optional<std::string> lastSelected_;
-    bool ctrlClick_ = false;
+    bool keyClick_ = false;
     bool wsa_ = false;
     bool versionShown_ = false;
     SOCKET socket_ = INVALID_SOCKET;
@@ -499,9 +549,8 @@ void Screen::OnAsrContentToBeClosed() { delete this; }
 LRESULT CALLBACK mouseHook(int code, WPARAM message, LPARAM info) {
     if (code == HC_ACTION && gPlugIn != nullptr) {
         guarded("[ESP-HOOK]", [&] {
-            // GetKeyState gives Ctrl as it was when this click was queued, so a quick Ctrl+click counts.
             if (message == WM_LBUTTONDOWN || message == WM_LBUTTONDBLCLK)
-                gPlugIn->leftPressed((GetKeyState(VK_CONTROL) & 0x8000) != 0);
+                gPlugIn->leftPressed();
             else if (message == WM_LBUTTONUP)
                 gPlugIn->leftReleased();
         });
