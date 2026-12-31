@@ -214,6 +214,7 @@ std::vector<Nearby> Neighbours::around() const {
              .rangeM = range,
              .phase = phase(*a)});
     }
+    std::ranges::stable_partition(out, [](const Nearby& n) { return n.phase != Phase::Stand; });
     return out;
 }
 
