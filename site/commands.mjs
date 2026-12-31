@@ -230,6 +230,18 @@ export const groups = [
         note: "Closing the window itself also closes Spyglass.",
       },
       {
+        id: "phone",
+        form: "phone [on|off|forget]",
+        what: "Shows Spyglass on a phone or tablet too, in its browser, with nothing to install. Spyglass gives you an address to open and a code of six digits to type there. In Spyglass's window, Phone at the top also shows a picture to point your phone's camera at. It starts off, and Spyglass remembers your choice.",
+        examples: [
+          ["phone on", "Let phones and tablets connect, and show the address and a code"],
+          ["phone", "Show a new code, for another device"],
+          ["phone forget", "Make every device need a code again"],
+          ["phone off", "Let none connect"],
+        ],
+        note: "Both have to be on the same home network. The first time, Windows asks whether Spyglass may use the network: allow private networks. If the page doesn't open, check that in Windows Security, under Firewall. What is sent isn't encrypted, so use it only on a network you trust. It can't be used from EuroScope.",
+      },
+      {
         id: "click",
         form: "click ctrl|alt|shift",
         what: "Sets the key to hold when you click an aircraft or a saved view on EuroScope's radar screen. It is Ctrl until you change it. If Ctrl is your push-to-talk key, use <code>click alt</code>. Your choice is remembered.",

@@ -680,6 +680,7 @@ std::vector<std::string> Controller::command(const console::Command& command, Cl
             [&](const console::AutoZoom& z) { return autoZoom(z.mode, now); },
             [&](const console::SetRange& r) { return setRange(r.range); },
             [&](const console::Ui& u) { return ui(u.on); },
+            [&](const console::Phone& p) { return phone(p.ask, now); },
             [&](const console::Cinematic& c) { return cinematic(c, now); },
             [&](const console::Voice& v) { return setVoice(v); },
             [&](const console::Label& l) { return showLabel(l.mode); },
@@ -940,6 +941,56 @@ std::vector<std::string> Controller::ui(bool on) {
 std::vector<std::string> Controller::uiFailed(const std::string& why) {
     uiFailed_ = true;
     return {"no window: " + why + ". Spyglass carries on in the terminal"};
+}
+
+std::vector<std::string> Controller::phone(console::Phone::Ask ask, Clock::time_point now) {
+    using Ask = console::Phone::Ask;
+    if (!phones_) return {"[APP-PHONE] nothing serves phones"};
+    const bool on = phones_->status(now).on;
+    if (ask == Ask::Off) {
+        if (!on) return {"phone already off"};
+        phones_->turn(false);
+        return {"phone off: no phone or tablet can connect"};
+    }
+    if (ask == Ask::Forget) {
+        phones_->forget();
+        return {"every phone and tablet has to be paired again: type phone for a code"};
+    }
+    if (ask == Ask::Code && !on) return {"phone off: type phone on to use a phone or tablet"};
+    if (!on) phones_->turn(true);
+    phones_->newCode(now);
+    const PhoneStatus status = phones_->status(now);
+    if (!status.address) return {"phone on, but this PC is on no home network: connect it to yours first"};
+    std::vector<std::string> out{"on your phone or tablet, open " + *status.address + " and type " +
+                                 status.code.value_or("")};
+    out.push_back(
+        "the code is for one device, and works for ten minutes. The device has to be on this PC's network");
+#ifdef _WIN32
+    out.push_back(
+        "if the page doesn't open, let Spyglass use private networks in Windows Security, "
+        "Firewall, Allow an app through firewall");
+#endif
+    return out;
+}
+
+std::optional<protocol::UiPhone> Controller::phoneNow(Clock::time_point now) {
+    if (!phones_) return std::nullopt;
+    PhoneStatus s = phones_->status(now);
+    return protocol::UiPhone{.address = std::move(s.address),
+                             .code = std::move(s.code),
+                             .connected = s.connected,
+                             .failure = std::move(s.failure),
+                             .on = s.on,
+                             .paired = s.paired};
+}
+
+std::vector<std::string> Controller::phoneFailed(Clock::time_point now) {
+    if (!phones_) return {};
+    const std::string failure = phones_->status(now).failure.value_or("");
+    if (failure == phoneFailure_) return {};
+    phoneFailure_ = failure;
+    if (failure.empty()) return {};
+    return {"[PHONE-LISTEN] no phone can connect: " + failure + ". Everything else works"};
 }
 
 std::vector<std::string> Controller::setRange(session::Range range) {
@@ -1422,7 +1473,7 @@ const protocol::EsFlight* Controller::euroScopeRoute(const std::string& callsign
 std::optional<std::string> Controller::planWanted() const {
     const auto followed = session_.followed();
     const bool labels = label_ != console::LabelMode::Off;
-    if (!followed || (!labels && !windowShown_)) return std::nullopt;
+    if (!followed || (!labels && !uiShown())) return std::nullopt;
     if (euroScopeRoute(followed->value())) {
         if (!labels) return std::nullopt;  // The window shows only the route.
         // The radar style shows the wake category, and neither the route nor the airline.
@@ -1519,7 +1570,7 @@ bool Controller::labelsWanted() const {
 }
 
 bool Controller::nearbyWanted() const {
-    return (voice_ || windowShown_ || deckNearby()) && std::holds_alternative<own::Tracking>(ownership_);
+    return (voice_ || uiShown() || deckNearby()) && std::holds_alternative<own::Tracking>(ownership_);
 }
 
 bool Controller::deckNearby() const {
@@ -1528,12 +1579,12 @@ bool Controller::deckNearby() const {
 
 std::optional<double> Controller::nearbyNm() const {
     if (!nearbyWanted()) return std::nullopt;
-    const bool mapped = windowShown_ && map_.shown;
+    const bool mapped = phoneShown_ || (windowShown_ && map_.shown);
     return std::max(kNearbyNm, mapped ? map_.rangeNm * kMapReach : 0);
 }
 
 bool Controller::routesWanted() const {
-    return windowShown_ && std::holds_alternative<own::Tracking>(ownership_) && !nearby_.empty();
+    return uiShown() && std::holds_alternative<own::Tracking>(ownership_) && !nearby_.empty();
 }
 
 bool Controller::neighboursWanted() const { return labelsOthers() && labelsWanted(); }
@@ -1924,15 +1975,17 @@ std::optional<protocol::DeckStatus> Controller::deckStatus(Clock::time_point now
     return deckSent_;
 }
 
-void Controller::windowShown(bool shown) {
-    if (shown && !windowShown_) {
+void Controller::windowShown(bool window, bool phone) {
+    if ((window && !windowShown_) || (phone && !phoneShown_)) {
         uiSent_.reset();
         uiNearbyAt_.reset();
     }
-    windowShown_ = shown;
+    windowShown_ = window;
+    phoneShown_ = phone;
 }
 
-std::vector<std::string> Controller::received(const protocol::UiRequest& r, Clock::time_point now) {
+std::vector<std::string> Controller::received(const protocol::UiRequest& r, Clock::time_point now,
+                                              UiFrom from) {
     std::vector<std::string> out;
     if (r.command) {
         const auto parsed = console::parse(*r.command);
@@ -1941,20 +1994,27 @@ std::vector<std::string> Controller::received(const protocol::UiRequest& r, Cloc
             // Until the window can send and take a zip's contents (ADR 0021 rule 5).
             const bool shares = std::holds_alternative<console::ImportViews>(*wanted) ||
                                 std::holds_alternative<console::ExportViews>(*wanted);
-            out = shares ? std::vector<std::string>{"views can only be shared from the terminal so far"}
-                         : command(*wanted, now);
+            const bool onPc = std::holds_alternative<console::Ui>(*wanted) ||
+                              std::holds_alternative<console::Phone>(*wanted) ||
+                              std::holds_alternative<console::Quit>(*wanted);
+            if (from == UiFrom::Phone && (shares || onPc))
+                out.push_back("that can only be done on your PC");
+            else if (shares)
+                out.push_back("views can only be shared from the terminal so far");
+            else
+                out = command(*wanted, now);
         }
     }
     if (r.press) turn(r.press->lookRight, r.press->lookUp, r.press->zoomIn, out);
     if (r.map) setMap({.rangeNm = r.map->rangeNm, .rangesNm = r.map->rangesNm, .shown = r.map->shown}, out);
-    if (r.theme) theme_ = *r.theme;
+    if (r.theme && from == UiFrom::Window) theme_ = *r.theme;
     uiAnswer_ = protocol::UiAnswer{.id = r.id, .lines = out};
-    if (r.command) out.insert(out.begin(), "Window: " + *r.command);
+    if (r.command) out.insert(out.begin(), (from == UiFrom::Phone ? "Phone: " : "Window: ") + *r.command);
     return out;
 }
 
 std::optional<protocol::UiState> Controller::uiState(Clock::time_point now, const PlanOf& plan) {
-    if (!windowShown_ || (uiSent_ && now - uiCheckedAt_ < kUiStateEvery)) return std::nullopt;
+    if (!uiShown() || (uiSent_ && now - uiCheckedAt_ < kUiStateEvery)) return std::nullopt;
     uiCheckedAt_ = now;
     const auto here = airportAtCamera();
     const auto at = esCamera();
@@ -1977,6 +2037,7 @@ std::optional<protocol::UiState> Controller::uiState(Clock::time_point now, cons
         .moved = nudgeRightSteps_ != 0 || nudgeUpSteps_ != 0,
         .nearby = {},
         .panDegPerSecond = panDegPerSecond_,
+        .phone = phoneNow(now),
         .rangeNm = range_.nm(),
         .seq = uiSent_ ? uiSent_->seq : 0,
         .sim = std::nullopt,

@@ -10,6 +10,7 @@
 #include <variant>
 #include <vector>
 
+#include "spyglass/app/phones.h"
 #include "spyglass/console/parse.h"
 #include "spyglass/label/label.h"
 #include "spyglass/label/radar.h"
@@ -112,6 +113,14 @@ inline constexpr double kMaxNudge = 0.5;
 
 /// An X-Plane plugin report, as the controller takes it.
 sim::Report fromXplane(const protocol::XplaneState& state);
+
+/// Where a `uiRequest` comes from.
+enum class UiFrom {
+    /// Spyglass's own window.
+    Window,
+    /// A phone or tablet, which isn't let do everything (ADR 0024 rule 7).
+    Phone,
+};
 
 /// The app's core: console commands and the sims' reports in, intents and console lines out. Every command
 /// answers with at least one line, and changes the user didn't make come back as notices (issue #19). A
@@ -247,18 +256,24 @@ class Controller {
     bool uiWanted() const { return uiOn_ && !uiFailed_; }
     /// The window couldn't open, or stopped. Returns what to show.
     std::vector<std::string> uiFailed(const std::string& why);
+    /// What to show once phones can't be served, if that is new.
+    std::vector<std::string> phoneFailed(Clock::time_point now);
     /// What was last asked for, "on" or "off", to keep between runs.
     std::string uiSetting() const { return uiOn_ ? "on" : "off"; }
     /// Takes it from the run before. Anything but "on" is off.
     void restoreUi(const std::string& setting) { uiOn_ = setting == "on"; }
 
-    /// Whether Spyglass's window shows, and so wants `uiState`: from its start or a restored window, a whole
-    /// one.
-    void windowShown(bool shown);
+    /// Whether Spyglass's window shows, or a phone or tablet does, and so wants `uiState`: once another does,
+    /// a whole one.
+    void windowShown(bool window, bool phone = false);
+
+    /// What `phone` asks for phones and tablets (ADR 0024). It outlives the controller.
+    void usePhones(Phones& phones) { phones_ = &phones; }
 
     /// Carries out what the user chose in the window (ADR 0021 rule 4). Returns what to show in the console;
     /// the answer also goes to the window.
-    std::vector<std::string> received(const protocol::UiRequest& request, Clock::time_point now);
+    std::vector<std::string> received(const protocol::UiRequest& request, Clock::time_point now,
+                                      UiFrom from = UiFrom::Window);
 
     /// Gives an aircraft's flight plan from VATSIM's data, or null.
     using PlanOf = std::function<const vatsim::Plan*(const std::string& callsign)>;
@@ -394,6 +409,10 @@ class Controller {
     std::vector<std::string> autoZoom(console::AutoZoomMode mode, Clock::time_point now);
     std::vector<std::string> setRange(session::Range range);
     std::vector<std::string> ui(bool on);
+    std::vector<std::string> phone(console::Phone::Ask ask, Clock::time_point now);
+    std::optional<protocol::UiPhone> phoneNow(Clock::time_point now);
+    // Something shows the state: the window, or a phone or tablet.
+    bool uiShown() const { return windowShown_ || phoneShown_; }
     std::vector<std::string> cinematic(const console::Cinematic& wanted, Clock::time_point now);
     std::vector<std::string> setVoice(const console::Voice& wanted);
     std::string voiceText() const;
@@ -575,6 +594,9 @@ class Controller {
     std::optional<double> shownZoom() const;
     // The window (ADR 0021).
     bool windowShown_ = false;
+    bool phoneShown_ = false;
+    Phones* phones_ = nullptr;
+    std::string phoneFailure_;
     std::optional<protocol::UiAnswer> uiAnswer_;
     std::optional<protocol::UiState> uiSent_;
     Clock::time_point uiCheckedAt_{};

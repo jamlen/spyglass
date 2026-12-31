@@ -1,0 +1,44 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "phone-welcome.schema.json",
+  "title": "PhoneWelcome",
+  "description": "App to phone or tablet: the answer to its phoneHello. After a refusal the connection closes.",
+  "type": "object",
+  "properties": {
+    "v": {
+      "type": "integer",
+      "const": 2
+    },
+    "type": {
+      "type": "string",
+      "const": "phoneWelcome"
+    },
+    "run": {
+      "type": "string",
+      "description": "Names this run of Spyglass: a page that met another has to load itself again."
+    },
+    "key": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "pattern": "^[0-9a-f]{32}$",
+      "description": "The key it has from now on; null when it had one, or was refused."
+    },
+    "refused": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "description": "Why it was refused, to show the user; null: it wasn't."
+    }
+  },
+  "required": [
+    "v",
+    "type",
+    "run",
+    "key",
+    "refused"
+  ],
+  "additionalProperties": false
+}

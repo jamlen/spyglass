@@ -2,14 +2,15 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#ffffff">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; font-src data:">
 <title>Spyglass</title>
 <style>/* style.css */</style>
 </head>
 <body>
 <header>
-  <div class="bar"><span id="links" role="status"></span><button type="button" id="map-toggle" class="tall-only">Hide map</button><button type="button" id="log-toggle" class="tall-only" aria-expanded="false" aria-controls="log">Show log</button><div id="theme" class="tall-only" role="group" aria-label="Colours"><button type="button" class="open" aria-expanded="false"></button><div class="choices"></div></div><button type="button" id="size" hidden></button></div>
+  <div class="bar"><span id="links" role="status"></span><button type="button" id="map-toggle" class="tall-only">Hide map</button><button type="button" id="log-toggle" class="tall-only" aria-expanded="false" aria-controls="log">Show log</button><div id="phones" class="tall-only" role="group" aria-label="Phones and tablets" hidden><button type="button" class="open" aria-expanded="false" title="Use Spyglass from a phone or tablet">Phone</button><div class="panel"></div></div><div id="theme" class="tall-only" role="group" aria-label="Colours"><button type="button" class="open" aria-expanded="false"></button><div class="choices"></div></div><button type="button" id="size" hidden></button></div>
   <section class="now" aria-label="What the camera sees">
     <div class="headline" role="status"><h1 id="title"></h1><p id="detail" class="tall-only"></p><p id="brief"></p></div>
     <div class="actions">
@@ -37,7 +38,7 @@
 </section>
 <main>
   <section class="views" aria-label="Saved views">
-    <h2><span id="views-title">Saved views</span> <select id="airport" aria-label="Airport"></select></h2>
+    <h2><span id="views-title">Saved views</span> <select id="airport" aria-label="Airport"></select><button type="button" id="edit" class="word">Edit</button></h2>
     <div id="views"></div>
     <form id="save">
       <input id="icao" class="code" aria-label="Airport's ICAO code" placeholder="ICAO" maxlength="4" autocomplete="off" spellcheck="false" hidden>
@@ -67,6 +68,21 @@
   <p id="settings-note" role="status" hidden></p>
   <section id="settings" aria-label="Picture settings"></section>
 </footer>
+<nav id="tabs" aria-label="Parts of Spyglass" hidden></nav>
+<p id="gone" role="status" hidden>Spyglass isn’t answering. Trying again…</p>
+<form id="connect" hidden>
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <rect width="512" height="512" rx="112" fill="#12233f"/>
+  <circle cx="256" cy="256" r="176" fill="none" stroke="#ffaa00" stroke-width="38"/>
+  <path transform="translate(253 259) rotate(45) scale(1.2)" fill="#fff" d="M0-100C9-100 14-84 14-66V-28L96 26V46L14 22V64L40 84V98L0 86L-40 98V84L-14 64V22L-96 46V26L-14-28V-66C-14-84-9-100 0-100Z"/>
+</svg>
+  <h1>Connect to Spyglass on your PC</h1>
+  <p>Type the six digits that Spyglass shows there, under Phone at the top of its window. You do this once for each device.</p>
+  <input id="code" aria-label="Code" inputmode="numeric" autocomplete="one-time-code" maxlength="7" placeholder="000000">
+  <button type="submit" class="solid">Connect</button>
+  <p id="connect-note" role="status"></p>
+  <p class="about">Both need to be on the same home network.</p>
+</form>
 <script>/* main.ts */</script>
 </body>
 </html>

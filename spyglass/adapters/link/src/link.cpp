@@ -80,6 +80,11 @@ const json_validator& uiRequestValidator() {
     return validator;
 }
 
+const json_validator& phoneHelloValidator() {
+    static const json_validator validator = validatorFor(protocol::schema::phoneHello);
+    return validator;
+}
+
 const json_validator& deckRequestValidator() {
     static const json_validator validator = validatorFor(protocol::schema::deckRequest);
     return validator;
@@ -169,6 +174,10 @@ Parsed<protocol::UiRequest> parseUiRequest(std::string_view message) {
     return parse<protocol::UiRequest>(message, uiRequestValidator());
 }
 
+Parsed<protocol::PhoneHello> parsePhoneHello(std::string_view message) {
+    return parse<protocol::PhoneHello>(message, phoneHelloValidator());
+}
+
 Parsed<protocol::DeckRequest> parseDeckRequest(std::string_view message) {
     return parse<protocol::DeckRequest>(message, deckRequestValidator());
 }
@@ -198,6 +207,8 @@ std::string encode(const protocol::EsStatus& message) { return json(message).dum
 std::string encode(const protocol::BrowserStatus& message) { return json(message).dump(); }
 
 std::string encode(const protocol::DeckStatus& message) { return json(message).dump(); }
+
+std::string encode(const protocol::PhoneWelcome& message) { return json(message).dump(); }
 
 std::string encode(const protocol::UiState& message) {
     return json(message).dump(-1, ' ', false, json::error_handler_t::replace);

@@ -9,7 +9,7 @@
 
 #include "spyglass/sockets/handle.h"
 
-/// Non-blocking TCP on 127.0.0.1, the same on Windows, Mac and Linux.
+/// Non-blocking TCP on 127.0.0.1, or to the home network, the same on Windows, Mac and Linux.
 namespace spyglass::tcp {
 
 /// Nothing is waiting.
@@ -40,6 +40,20 @@ class Stream {
     sockets::Handle socket_;
 };
 
+/// Who a `Listener` hears.
+enum class Reach {
+    /// Programs on this PC, through 127.0.0.1.
+    ThisPc,
+    /// Devices on the home network too (ADR 0024 rule 5): one with a public address is dropped.
+    HomeNetwork,
+};
+
+/// Whether an IPv4 address, such as 0xC0A80101 for 192.168.1.1, is this PC's own or a private network's.
+bool isHome(std::uint32_t address);
+
+/// This PC's address on its home network, such as `192.168.1.20`; nothing if it has none.
+std::optional<std::string> homeAddress();
+
 class Listener {
   public:
     Listener() = default;
@@ -48,7 +62,7 @@ class Listener {
     Listener& operator=(const Listener&) = delete;
 
     /// Listens on `port` (0: any), which no other program may share. The error, if it can't.
-    std::optional<Failed> open(std::uint16_t port);
+    std::optional<Failed> open(std::uint16_t port, Reach reach = Reach::ThisPc);
     void close();
     bool isOpen() const { return socket_ != sockets::kNone; }
 
