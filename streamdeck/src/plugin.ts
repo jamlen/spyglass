@@ -88,14 +88,15 @@ function keyUp(context: string, device: Device): void {
 }
 
 function keyEvent(event: string, key: KeyId, context: string, device: Device, payload: NonNullable<HostEvent['payload']>): void {
+  const filter = payload.settings?.filter;
   if (payload.isInMultiAction) {
-    if (event === 'keyDown') carryOut(device.deck.once(key, connection.status), context, device);
+    if (event === 'keyDown') carryOut(device.deck.once(key, connection.status, filter), context, device);
     return;
   }
   switch (event) {
     case 'willAppear':
       if (!payload.coordinates) return;
-      device.keys.set(context, { id: context, key, ...payload.coordinates, sent: '' });
+      device.keys.set(context, { id: context, key, filter, ...payload.coordinates, sent: '' });
       draw(device);
       connection.ask({});
       return;
@@ -104,6 +105,7 @@ function keyEvent(event: string, key: KeyId, context: string, device: Device, pa
       if (!changed) return;
       stopTimer(context);
       changed.key = key;
+      changed.filter = filter;
       draw(device);
       connection.ask({});
       return;
