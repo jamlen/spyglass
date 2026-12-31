@@ -209,6 +209,17 @@ namespace protocol {
      */
     enum class CameraHold : int { FREE, HELD, LOST };
 
+    struct XplaneGaze {
+        /**
+         * True.
+         */
+        double headingDeg;
+        /**
+         * The angle the picture is wide.
+         */
+        double widthDeg;
+    };
+
     /**
      * Look and zoom key presses since the plugin started, while the camera was held; counts
      * only rise (ADR 0012).
@@ -345,6 +356,11 @@ namespace protocol {
          * absent, from an older plugin: it can't (ADR 0015 rule 15).
          */
         std::optional<bool> drawsLabels;
+        /**
+         * Where the held camera looks in this frame, with what it follows, the nudge and any swing
+         * in it; absent while it isn't held, and from an older plugin.
+         */
+        std::optional<XplaneGaze> gaze;
         /**
          * Look and zoom key presses since the plugin started, while the camera was held; counts
          * only rise (ADR 0012).
@@ -1063,11 +1079,15 @@ namespace protocol {
 
     struct UiCameraAt {
         /**
-         * The view's heading when it follows no aircraft; following one, it faces the aircraft.
+         * Where it looks now, to 1 degree, whatever it follows.
          */
         double headingDeg;
         double latDeg;
         double lonDeg;
+        /**
+         * The angle its picture is wide, to 0.5 degrees: smaller when zoomed in.
+         */
+        double widthDeg;
     };
 
     struct UiFollowing {
@@ -1294,6 +1314,9 @@ namespace protocol {
 
     void from_json(const json & j, Intent & x);
     void to_json(json & j, const Intent & x);
+
+    void from_json(const json & j, XplaneGaze & x);
+    void to_json(json & j, const XplaneGaze & x);
 
     void from_json(const json & j, Keys & x);
     void to_json(json & j, const Keys & x);
@@ -1572,6 +1595,18 @@ namespace protocol {
         j["view"] = x.view;
     }
 
+    inline void from_json(const json & j, XplaneGaze& x) {
+        if (!j.is_object()) throw std::runtime_error("Expected object");
+        x.headingDeg = j.at("headingDeg").get<double>();
+        x.widthDeg = j.at("widthDeg").get<double>();
+    }
+
+    inline void to_json(json & j, const XplaneGaze & x) {
+        j = json::object();
+        j["headingDeg"] = x.headingDeg;
+        j["widthDeg"] = x.widthDeg;
+    }
+
     inline void from_json(const json & j, Keys& x) {
         if (!j.is_object()) throw std::runtime_error("Expected object");
         if (j.find("lookDown") != j.end() && !j.at("lookDown").is_number_integer()) throw std::runtime_error("Expected integer");
@@ -1668,6 +1703,7 @@ namespace protocol {
         x.appliedSeq = get_stack_optional<int64_t>(j, "appliedSeq");
         x.camera = j.at("camera").get<CameraHold>();
         x.drawsLabels = get_stack_optional<bool>(j, "drawsLabels");
+        x.gaze = get_stack_optional<XplaneGaze>(j, "gaze");
         x.keys = j.at("keys").get<Keys>();
         x.others = get_stack_optional<OthersReport>(j, "others");
         if (j.find("seq") != j.end() && !j.at("seq").is_number_integer()) throw std::runtime_error("Expected integer");
@@ -1685,6 +1721,7 @@ namespace protocol {
         j["appliedSeq"] = x.appliedSeq;
         j["camera"] = x.camera;
         j["drawsLabels"] = x.drawsLabels;
+        j["gaze"] = x.gaze;
         j["keys"] = x.keys;
         j["others"] = x.others;
         j["seq"] = x.seq;
@@ -2331,6 +2368,7 @@ namespace protocol {
         x.headingDeg = j.at("headingDeg").get<double>();
         x.latDeg = j.at("latDeg").get<double>();
         x.lonDeg = j.at("lonDeg").get<double>();
+        x.widthDeg = j.at("widthDeg").get<double>();
     }
 
     inline void to_json(json & j, const UiCameraAt & x) {
@@ -2338,6 +2376,7 @@ namespace protocol {
         j["headingDeg"] = x.headingDeg;
         j["latDeg"] = x.latDeg;
         j["lonDeg"] = x.lonDeg;
+        j["widthDeg"] = x.widthDeg;
     }
 
     inline void from_json(const json & j, UiFollowing& x) {

@@ -1064,6 +1064,7 @@ std::vector<std::string> Controller::heardFrom(Sim from, const sim::Report& repo
     }
     if (from != active_) return out;
     if (report.view) simView_ = report.view;
+    gaze_ = report.gaze;
     // Reports about an earlier acquire are stale (ADR 0011 rule 3).
     if (report.acquireId == acquireId_) {
         if (report.lastRejection && (!seenRejection_ || *report.lastRejection > *seenRejection_)) {
@@ -1794,9 +1795,16 @@ std::optional<protocol::UiState> Controller::uiState(Clock::time_point now, cons
     const auto known = [](std::string_view code) {
         return code.empty() || code.size() > 4 ? std::nullopt : std::optional(std::string(code));
     };
-    if (at)
-        next.cameraAt =
-            protocol::UiCameraAt{.headingDeg = at->headingDeg, .latDeg = at->latDeg, .lonDeg = at->lonDeg};
+    if (at) {
+        // Rounded: while it follows an aircraft they change with every frame.
+        const sim::Gaze gaze = gaze_.value_or(
+            sim::Gaze{at->headingDeg, rig::viewWidthDeg(rig::kViewWidthPerRange, shownZoom().value_or(1))});
+        next.cameraAt = protocol::UiCameraAt{
+            .headingDeg = std::fmod(std::fmod(std::round(gaze.headingDeg), 360) + 360, 360),
+            .latDeg = at->latDeg,
+            .lonDeg = at->lonDeg,
+            .widthDeg = std::max(0.5, std::round(gaze.widthDeg * 2) / 2)};
+    }
     if (const auto f = deckFollowing()) {
         next.following = protocol::UiFollowing{.aircraftType = f->aircraftType,
                                                .altitudeFt = std::nullopt,
@@ -2152,6 +2160,7 @@ void Controller::gone(std::vector<std::string>& out) {
                   (wasHolding ? " stopped answering: camera lost" : " stopped answering"));
     // MSFS, if it is the one that went quiet, is no longer alive, so says nothing here.
     simView_.reset();
+    gaze_.reset();
     active_ = idleSim_;
     if (heard(Sim::Msfs).alive) out.emplace_back("using MSFS");
 }
@@ -2265,6 +2274,7 @@ sim::Report fromXplane(const protocol::XplaneState& state) {
             break;
     }
     r.view = state.view;
+    if (state.gaze) r.gaze = sim::Gaze{state.gaze->headingDeg, state.gaze->widthDeg};
     r.target = state.target;
     r.keys = state.keys;
     if (state.others)

@@ -220,6 +220,7 @@ class Core {
     std::optional<Clock::time_point> lastRejection_;
     std::optional<Clock::time_point> lastProbe_;
     std::optional<protocol::TargetReport> lastTarget_;
+    std::optional<sim::Gaze> gaze_;
     sim::KeyCounter keys_;
 };
 

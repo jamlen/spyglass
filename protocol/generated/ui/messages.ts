@@ -181,11 +181,15 @@ export type BrowserCamera = "free" | "asking" | "held";
 
 export interface UICameraAt {
     /**
-     * The view's heading when it follows no aircraft; following one, it faces the aircraft.
+     * Where it looks now, to 1 degree, whatever it follows.
      */
     headingDeg: number;
     latDeg:     number;
     lonDeg:     number;
+    /**
+     * The angle its picture is wide, to 0.5 degrees: smaller when zoomed in.
+     */
+    widthDeg: number;
 }
 
 export interface UIFollowing {
@@ -584,6 +588,7 @@ const typeMap: any = {
         { json: "headingDeg", js: "headingDeg", typ: n(3.14, 0, undefined) },
         { json: "latDeg", js: "latDeg", typ: n(3.14, -90, 90) },
         { json: "lonDeg", js: "lonDeg", typ: n(3.14, -180, 180) },
+        { json: "widthDeg", js: "widthDeg", typ: n(3.14, undefined, 180) },
     ], false),
     "UIFollowing": o([
         { json: "aircraftType", js: "aircraftType", typ: u(null, s("", undefined, 4)) },

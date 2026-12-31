@@ -279,6 +279,32 @@
           "type": "null"
         }
       ]
+    },
+    "gaze": {
+      "type": [
+        "object",
+        "null"
+      ],
+      "title": "XplaneGaze",
+      "description": "Where the held camera looks in this frame, with what it follows, the nudge and any swing in it; absent while it isn't held, and from an older plugin.",
+      "properties": {
+        "headingDeg": {
+          "type": "number",
+          "minimum": 0,
+          "exclusiveMaximum": 360,
+          "description": "True."
+        },
+        "widthDeg": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "maximum": 180,
+          "description": "The angle the picture is wide."
+        }
+      },
+      "required": [
+        "headingDeg",
+        "widthDeg"
+      ]
     }
   },
   "required": [

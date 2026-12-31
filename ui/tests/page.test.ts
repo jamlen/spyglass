@@ -167,7 +167,15 @@ test('the log shows its lines as text, starts again when told, and is hidden at 
   assert.deepEqual(p.texts('#lines span'), ['camera lost: you changed view in MSFS', '<b>one</b>']);
   assert.ok(p.$('#lines').firstElementChild!.classList.contains('alert'));
 });
-const cameraAt = { latDeg: 51.47, lonDeg: -0.46, headingDeg: 90 };
+const cameraAt = { latDeg: 51.47, lonDeg: -0.46, headingDeg: 90, widthDeg: 60 };
+test('the beam turns with the camera and narrows as it zooms in', () => {
+  const p = open({ cameraAt });
+  assert.equal(p.$('.aim').getAttribute('transform'), 'rotate(90)');
+  assert.match(p.$('.beam').getAttribute('d')!, /^M0 0L-550\.0 -952\.6A/);
+  p.show({ cameraAt: { ...cameraAt, headingDeg: 292, widthDeg: 4 } });
+  assert.equal(p.$('.aim').getAttribute('transform'), 'rotate(292)');
+  assert.match(p.$('.beam').getAttribute('d')!, /^M0 0L-38\.4 -1099\.3A/);
+});
 test('the map shows the aircraft and views on it, and a click asks for them', () => {
   const nearby = [aircraft('BAW178', { bearingDeg: 0, distanceNm: 9 }), aircraft('EIN15K'), aircraft('FAR1', { distanceNm: 9 }), aircraft('DLH9', { phase: 'stand', distanceNm: 1 })];
   const views = [view('EGLL', 'tower'), { ...view('EGLL', 'north'), latDeg: 51.49 }, view('EGLL', 'beside'), { ...view('EGKK', 'pier'), latDeg: 51.15 }];

@@ -70,6 +70,12 @@ struct Nearby {
     std::optional<Phase> phase;
 };
 
+/// Where the camera looks in a frame, whatever it follows, and the angle its picture is wide.
+struct Gaze {
+    double headingDeg = 0;
+    double widthDeg = 0;
+};
+
 /// One snapshot from a sim. A newer one replaces it.
 struct Report {
     /// The acquire this report is about; others are stale (ADR 0011 rule 3).
@@ -80,6 +86,8 @@ struct Report {
     Camera camera = Camera::NotAcquired;
     /// Where the sim's camera is, once known.
     std::optional<protocol::View> view;
+    /// Where the held camera looks. `view` is where it would with no aircraft to follow.
+    std::optional<Gaze> gaze;
     /// The followed aircraft, once the sim has looked for it.
     std::optional<protocol::TargetReport> target;
     /// The other aircraft near the camera and in front of it, nearest first; none unless asked for, or

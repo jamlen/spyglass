@@ -69,13 +69,20 @@
           "type": "number",
           "minimum": 0,
           "exclusiveMaximum": 360,
-          "description": "The view's heading when it follows no aircraft; following one, it faces the aircraft."
+          "description": "Where it looks now, to 1 degree, whatever it follows."
+        },
+        "widthDeg": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "maximum": 180,
+          "description": "The angle its picture is wide, to 0.5 degrees: smaller when zoomed in."
         }
       },
       "required": [
         "latDeg",
         "lonDeg",
-        "headingDeg"
+        "headingDeg",
+        "widthDeg"
       ],
       "additionalProperties": false
     },

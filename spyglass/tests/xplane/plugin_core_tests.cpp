@@ -238,6 +238,18 @@ TEST_CASE("a frame has the view's zoom") {
     CHECK(f.core.frame(kT0, rig::kViewWidthPerRange).zoom == doctest::Approx(2));
 }
 
+TEST_CASE("the report says where the camera looks, and how wide, only while it is held") {
+    Fixture f;
+    CHECK_FALSE(f.core.report(kXplaneView).gaze);
+    f.hold("EZY41PR");
+    f.core.frame(kT0, rig::kViewWidthPerRange);
+    const auto gaze = f.core.report(kXplaneView).gaze.value();
+    CHECK(std::remainder(gaze.headingDeg, 360) == doctest::Approx(0).epsilon(0.001));
+    CHECK(gaze.widthDeg == doctest::Approx(35.5).epsilon(0.01));
+    f.core.lost();
+    CHECK_FALSE(f.core.report(kXplaneView).gaze);
+}
+
 TEST_CASE("a hold without a view holds X-Plane's view") {
     Fixture f;
     f.core.received(intent(1, true, 1, std::nullopt), kXplaneView, kT0);

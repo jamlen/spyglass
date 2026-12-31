@@ -97,7 +97,7 @@ td:last-child, th:last-child { padding-right: 0; }
 
 /* The map. Its middle is the camera. */
 #map { position: relative; flex: 1 1 340px; min-height: 440px; overflow: hidden; color: #fff; background: var(--chart); --quiet: #b4c0d3; }
-#map-drawing { position: absolute; left: 50%; top: 50%; margin: -800px; pointer-events: none; }
+#map-drawing { position: absolute; left: 50%; top: 50%; margin: -1100px; pointer-events: none; }
 #map-drawing text { fill: var(--quiet); font-size: 13px; text-anchor: middle; }
 .rings circle { fill: none; stroke: #3a5480; }
 .camera { opacity: .45; }

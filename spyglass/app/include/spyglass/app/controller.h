@@ -432,6 +432,7 @@ class Controller {
     sim::Sim active_ = idleSim_;
     std::array<Heard, 2> heard_{};
     std::optional<protocol::View> simView_;
+    std::optional<sim::Gaze> gaze_;
     std::optional<Clock::time_point> seenRejection_;
     std::optional<protocol::TargetReport> lastTarget_;
     // The named views (issue #44), whether they changed since last written, and the airport last named.

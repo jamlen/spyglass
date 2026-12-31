@@ -257,6 +257,7 @@ class PluginCore {
     std::optional<std::int64_t> servedId_;
     std::optional<std::int64_t> lostId_;
     std::optional<Shot> lastShot_;
+    std::optional<sim::Gaze> gaze_;
     std::int64_t seq_ = 0;
     std::optional<Clock::time_point> nearbySentAt_;
     sim::KeyCounter keys_;

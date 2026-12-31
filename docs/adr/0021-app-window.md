@@ -83,6 +83,8 @@ What each system offers for showing a web page in a program's own window:
      40 km (21.6 NM) from the user's own, so the map may be empty beyond that.
    - They come about once a second. X-Plane's plugin sends them in a message of
      their own, `xplaneNearby`, as its state has no room for them.
+   - The camera's beam shows where it looks now, whatever it follows, and is as
+     wide as its picture, so it narrows as the camera zooms in.
    - The followed aircraft waits at the map's edge when it is further out.
    - It leaves out parked aircraft, which at a big airport hide the rest: those
      that haven't moved for five minutes, as with `labels active`. The list has

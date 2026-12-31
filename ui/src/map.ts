@@ -9,6 +9,8 @@ const kReach = 1.5;
 const kFarNm = 8;
 /** A view nearer than this to the camera would be under its mark, in pixels. */
 const kUnderCamera = 16;
+/** How long the camera's beam is, in pixels: past the map's edge. */
+const kBeam = 1100;
 const kPlane = 'M0-100C9-100 14-84 14-66V-28L96 26V46L14 22V64L40 84V98L0 86L-40 98V84L-14 64V22L-96 46V26L-14-28V-66C-14-84-9-100 0-100Z';
 
 export interface Point {
@@ -153,7 +155,13 @@ export function openMap(doc: Document, host: MapHost) {
     drawing.classList.toggle('held', held);
     const camera = drawing.querySelector<SVGElement>('.camera')!;
     camera.toggleAttribute('hidden', !s.cameraAt);
-    if (s.cameraAt) drawing.querySelector('.aim')!.setAttribute('transform', `rotate(${s.cameraAt.headingDeg.toFixed(1)})`);
+    if (s.cameraAt) {
+      // As wide as the picture, so that what is in it is what the camera sees.
+      const edge = byBearing(s.cameraAt.widthDeg / 2, kBeam);
+      const [x, y] = [edge.x.toFixed(1), (-edge.y).toFixed(1)];
+      drawing.querySelector('.beam')!.setAttribute('d', `M0 0L-${x} ${y}A${kBeam} ${kBeam} 0 0 1 ${x} ${y}Z`);
+      drawing.querySelector('.aim')!.setAttribute('transform', `rotate(${s.cameraAt.headingDeg})`);
+    }
 
     const onMap = ({ x, y }: Point) => Math.abs(x) < half.x - 6 && Math.abs(y) < half.y - 6;
     const spots = !s.cameraAt ? [] : s.views

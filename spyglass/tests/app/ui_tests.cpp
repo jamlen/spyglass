@@ -167,6 +167,20 @@ TEST_CASE("the window gets the aircraft nearby") {
     CHECK(s.nearby[0].phase == protocol::AircraftPhase::TAXI);
 }
 
+TEST_CASE("the window is told where the camera looks now, and how wide, whatever its saved view") {
+    Controller c = shownIn(holding());
+    auto r = report(protocol::CameraHold::HELD, 1, sentSeq(c, kT0));
+    r.gaze = protocol::XplaneGaze{.headingDeg = 359.7, .widthDeg = 12.3};
+    c.received(r, kT0);
+    const auto at = stateNow(c).cameraAt;
+    CHECK(at->headingDeg == 0);
+    CHECK(at->widthDeg == 12.5);
+    // An older plugin doesn't say.
+    r.gaze.reset();
+    c.received(r, kT0);
+    CHECK(stateNow(c, kT0 + 2s).cameraAt->headingDeg == kTowerView.headingDeg);
+}
+
 TEST_CASE("the window is told where the aircraft nearby are once a second") {
     Controller c = shownIn(holding());
     const auto isAt = [&](double bearing) {

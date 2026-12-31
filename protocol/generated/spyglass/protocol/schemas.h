@@ -1904,13 +1904,20 @@ inline constexpr const char* uiState = R"schema({
           "type": "number",
           "minimum": 0,
           "exclusiveMaximum": 360,
-          "description": "The view's heading when it follows no aircraft; following one, it faces the aircraft."
+          "description": "Where it looks now, to 1 degree, whatever it follows."
+        },
+        "widthDeg": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "maximum": 180,
+          "description": "The angle its picture is wide, to 0.5 degrees: smaller when zoomed in."
         }
       },
       "required": [
         "latDeg",
         "lonDeg",
-        "headingDeg"
+        "headingDeg",
+        "widthDeg"
       ],
       "additionalProperties": false
     },
@@ -2801,6 +2808,32 @@ inline constexpr const char* xplaneState = R"schema({
         {
           "type": "null"
         }
+      ]
+    },
+    "gaze": {
+      "type": [
+        "object",
+        "null"
+      ],
+      "title": "XplaneGaze",
+      "description": "Where the held camera looks in this frame, with what it follows, the nudge and any swing in it; absent while it isn't held, and from an older plugin.",
+      "properties": {
+        "headingDeg": {
+          "type": "number",
+          "minimum": 0,
+          "exclusiveMaximum": 360,
+          "description": "True."
+        },
+        "widthDeg": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "maximum": 180,
+          "description": "The angle the picture is wide."
+        }
+      },
+      "required": [
+        "headingDeg",
+        "widthDeg"
       ]
     }
   },

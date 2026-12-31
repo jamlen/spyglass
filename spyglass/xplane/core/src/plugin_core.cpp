@@ -274,6 +274,7 @@ Pose PluginCore::frame(Clock::time_point now, double viewWidthPerRange) {
     if (!trafficWanted()) neighbours_.want(false);
     neighbours_.framed(position(v), soon, viewWidthPerRange);
     shownZoom_ = shot.zoom;
+    gaze_ = sim::Gaze{shot.aim.headingDeg, rig::viewWidthDeg(viewWidthPerRange, shot.zoom)};
     if (target)
         lastShot_ = Shot{*intent_->target, shot};
     else
@@ -342,6 +343,10 @@ protocol::XplaneState PluginCore::report(const protocol::View& xplaneView) {
     if (holding_) {
         r.camera = protocol::CameraHold::HELD;
         r.acquireId = *servedId_;
+        if (gaze_)
+            r.gaze =
+                protocol::XplaneGaze{.headingDeg = std::fmod(std::fmod(gaze_->headingDeg, 360) + 360, 360),
+                                     .widthDeg = gaze_->widthDeg};
     } else if (lostId_ && intent_ && intent_->hold && intent_->acquireId == *lostId_) {
         r.camera = protocol::CameraHold::LOST;
         r.acquireId = *lostId_;

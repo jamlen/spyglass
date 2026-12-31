@@ -369,6 +369,19 @@ TEST_CASE("a held camera with auto-zoom zooms with the target's distance") {
               .epsilon(0.001));
 }
 
+TEST_CASE("the report says where the camera looks, and how wide: at its aircraft, not along its view") {
+    Held h;
+    h.core.received(intent(true, 1, kTowerView, "BAW752", 2));
+    h.traffic.listed(7, "BAW752", rig::fromEnu({51.154355, -0.183988, 106.1}, {0, 800, 0}), 0, "",
+                     kNoHeading);
+    const auto pose = h.core.frame(kT0).value();
+    const auto gaze = h.core.report().gaze.value();
+    CHECK(gaze.headingDeg == pose.aim.headingDeg);
+    CHECK(std::remainder(gaze.headingDeg, 360) == doctest::Approx(0).epsilon(0.001));
+    CHECK(gaze.widthDeg > 0);
+    CHECK(gaze.widthDeg < rig::viewWidthDeg(msfs::viewWidthPerRangeAt(1), 1) / 1.5);
+}
+
 TEST_CASE("a held camera gets a pose every frame") {
     Held h;
     h.core.frame(kT0);
