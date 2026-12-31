@@ -20,10 +20,10 @@ export const keys = {
   views: ['All views', 'Show every saved view on the keys'],
   'next-view': ['Next view', 'Move the camera to the next saved view'],
   save: ['Save view', "Save the camera's view under the next free name"],
-  aircraft: ['One nearby', 'An aircraft near the camera. Add several, and each shows the next nearest'],
+  aircraft: ['One nearby', 'An aircraft near the camera and not on stand. Add several, and each shows the next nearest'],
   following: ['Following', 'The aircraft the camera follows. Press for those nearby, hold to stop following'],
   nearby: ['All nearby', 'Show every aircraft near the camera on the keys'],
-  'next-aircraft': ['Next nearby', 'Follow the next aircraft near the camera'],
+  'next-aircraft': ['Next nearby', 'Follow the next aircraft near the camera that is not on stand'],
   stop: ['Stop following', 'Stop following the aircraft'],
 } as const satisfies Record<string, readonly [name: string, about: string]>;
 
