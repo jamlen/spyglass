@@ -50,7 +50,9 @@ test('the list keeps its rows as it changes, nearest first', () => {
   p.show({ nearby: [aircraft('B', { distanceNm: 0.4 }), aircraft('C'), aircraft('A')] });
   assert.equal(p.named('B'), row);
   assert.deepEqual(p.texts('tbody button'), ['B', 'C', 'A']);
-  assert.deepEqual([...row.closest('tr')!.children].slice(2).map((c) => c.textContent), ['A320', 'EGLL', 'EIDW', '1,400 ft', '0.4 NM']);
+  assert.deepEqual([...row.closest('tr')!.children].slice(2).map((c) => c.textContent), ['A320', 'EGLL', 'EIDW', 'Flying', '0.4 NM']);
+  p.show({ nearby: [aircraft('B', { phase: 'stand' }), aircraft('C', { phase: null }), aircraft('A')] });
+  assert.deepEqual(p.texts('.phase'), ['On stand', '', 'Flying']);
   p.show({});
   assert.ok(p.$('#planes').hidden && !p.$('#no-planes').hidden);
 });

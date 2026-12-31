@@ -4,7 +4,7 @@ import type { UILog, UILogLine, UIMap, UIState, UIView } from '../../protocol/ge
 import { tools } from './dom';
 import { openMap } from './map';
 import { current, settings, type Setting } from './settings';
-import { distance, headline, height, isAlert, links, note, noPlanes, viewName } from './words';
+import { distance, headline, isAlert, links, note, noPlanes, phases, viewName } from './words';
 
 export interface Host {
   /** Asks Spyglass for a command, and gives the request's id. */
@@ -124,7 +124,9 @@ export function openPage(doc: Document, host: Host) {
     const row = make('tr', {},
       make('td', {}, make('span', { className: 'ring' })),
       make('td', {}, make('button', { type: 'button' }, callsign)),
-      ...['', 'wide', 'wide', 'number', 'number'].map((className) => make('td', { className })));
+      ...['', 'wide', 'wide'].map((className) => make('td', { className })),
+      make('td', {}, make('span', { className: 'phase' })),
+      make('td', { className: 'number' }));
     row.addEventListener('click', () => ask(row.hasAttribute('aria-current') ? 'none' : `track ${callsign}`));
     return row;
   }
@@ -138,8 +140,11 @@ export function openPage(doc: Document, host: Host) {
       const followed = p.callsign === s.following?.callsign;
       row.toggleAttribute('aria-current', followed);
       row.querySelector('button')!.title = `${followed ? 'Stop following' : 'Follow'} ${p.callsign}`;
-      [p.aircraftType, p.origin, p.destination, height(p.altitudeFt, p.phase), distance(p.distanceNm)]
-        .forEach((text, i) => say(row.children[i + 2] as HTMLElement, text ?? ''));
+      [p.aircraftType, p.origin, p.destination, undefined, distance(p.distanceNm)]
+        .forEach((text, i) => { if (text !== undefined) say(row.children[i + 2]!, text ?? ''); });
+      const phase = row.querySelector('.phase')!;
+      phase.className = `phase ${p.phase ?? ''}`;
+      say(phase, p.phase ? phases[p.phase] : '');
     });
   }
 

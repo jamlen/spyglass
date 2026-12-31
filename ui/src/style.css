@@ -92,6 +92,13 @@ td { height: 33px; padding: 0 14px 0 0; border-top: 1px solid var(--line); white
 td button { min-height: 32px; font-weight: 700; }
 tbody tr { cursor: pointer; }
 .number { text-align: right; }
+/* In the Stream Deck's colours (streamdeck/src/art.ts), by day and by night. */
+.phase { display: inline-block; width: 80px; border-radius: 4px; color: #12233f; font-size: 14px; line-height: 22px; font-weight: 600; text-align: center; }
+.phase.stand { background: #b9c3d4; }
+.phase.taxi { background: #5fd38a; }
+.phase.departing { background: #b9a0ff; }
+.phase.approach { background: #ff86c4; }
+.phase.flying { background: #7cc8ff; }
 td:last-child, th:last-child { padding-right: 0; }
 #no-planes { padding-top: 10px; border-top: 1px solid var(--line); color: var(--soft); }
 

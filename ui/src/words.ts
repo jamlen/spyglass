@@ -14,6 +14,9 @@ export function links({ sim, euroScope }: UIState): string {
 const groundPhases = new Set<AircraftPhase | null | undefined>(['stand', 'taxi', 'departing']);
 export const onGround = (phase: AircraftPhase | null | undefined) => groundPhases.has(phase);
 
+/** Where an aircraft is in its flight, in the Stream Deck's words. */
+export const phases = { stand: 'On stand', taxi: 'Taxiing', departing: 'Departing', approach: 'Approach', flying: 'Flying' } as const satisfies Record<AircraftPhase, string>;
+
 /** An aircraft's height; empty if it isn't known. */
 export function height(altitudeFt: number | null, phase: AircraftPhase | null | undefined): string {
   if (onGround(phase)) return 'ground';
