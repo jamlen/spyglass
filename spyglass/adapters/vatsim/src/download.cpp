@@ -7,6 +7,7 @@
 
 #include <exception>
 #include <mutex>
+#include <string>
 #include <thread>
 #include <utility>
 
@@ -70,7 +71,7 @@ Body get() {
 struct Download::Shared {
     std::mutex mutex;
     bool running = false;
-    std::optional<Body> body;
+    std::optional<std::variant<Plans, Failure>> plans;
 };
 
 Download::Download() : shared_(std::make_shared<Shared>()) {}
@@ -82,21 +83,25 @@ void Download::start() {
         shared_->running = true;
     }
     std::thread([shared = shared_] {
-        Body body;
+        std::variant<Plans, Failure> plans;
         try {
-            body = get();
+            const Body body = get();
+            if (const auto* failure = std::get_if<Failure>(&body))
+                plans = *failure;
+            else
+                plans = parsePlans(std::get<std::string>(body));
         } catch (const std::exception& e) {
-            body = Failure{e.what()};
+            plans = Failure{e.what()};
         }
         const std::lock_guard lock(shared->mutex);
-        shared->body = std::move(body);
+        shared->plans = std::move(plans);
         shared->running = false;
     }).detach();
 }
 
-std::optional<std::variant<std::string, Failure>> Download::finished() {
+std::optional<std::variant<Plans, Failure>> Download::finished() {
     const std::lock_guard lock(shared_->mutex);
-    return std::exchange(shared_->body, std::nullopt);
+    return std::exchange(shared_->plans, std::nullopt);
 }
 
 }  // namespace spyglass::vatsim

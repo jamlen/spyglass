@@ -1,0 +1,256 @@
+// The app's side of its window: requests in, states and the log out (ADR 0021 rule 4).
+#include <doctest/doctest.h>
+
+#include <nlohmann/json.hpp>
+
+#include "../support/app_fixtures.h"
+#include "spyglass/app/controller.h"
+#include "spyglass/app/ui_link.h"
+#include "spyglass/link/link.h"
+
+using namespace spyglass;
+using namespace spyglass::testing;
+using app::Controller;
+using app::UiLink;
+using nlohmann::json;
+
+namespace {
+
+protocol::UiRequest chooses(std::int64_t id, std::optional<std::string> command,
+                            std::optional<protocol::UiPress> press = std::nullopt) {
+    return {.command = std::move(command),
+            .id = id,
+            .press = press,
+            .type = protocol::UiRequestType::UI_REQUEST,
+            .v = protocol::schema::kLinkVersion};
+}
+
+Controller shownIn(Controller c) {
+    c.windowShown(true);
+    return c;
+}
+
+protocol::UiState stateNow(Controller& c, app::Clock::time_point now = kT0 + 1s) {
+    return c.uiState(now).value();
+}
+
+const UiLink::WallClock::time_point kWall{std::chrono::milliseconds(1'700'000'000'123)};
+
+}  // namespace
+
+TEST_CASE("the window's commands do what the same typed command does") {
+    Controller c = shownIn(holding());
+    const auto shown = c.received(chooses(1, "track BAW31A"), kT0);
+    CHECK(shown.at(0) == "Window: track BAW31A");
+    CHECK(c.outgoing(kT0)->target == "BAW31A");
+}
+
+TEST_CASE("an answer names its request and says what the terminal does") {
+    Controller c = shownIn(connected());
+    CHECK_FALSE(stateNow(c).answer);
+    c.received(chooses(7, "autozoom on"), kT0 + 1s);
+    const auto s = stateNow(c, kT0 + 2s);
+    REQUIRE(s.answer);
+    CHECK(s.answer->id == 7);
+    CHECK(s.answer->lines ==
+          Lines{"auto-zoom wide: the zoom follows the target's distance, with room around it"});
+    CHECK(s.autoZoom == protocol::EsAutoZoom::ON);
+}
+
+TEST_CASE("the window is told of a command that isn't one") {
+    Controller c = shownIn(connected());
+    c.received(chooses(1, "fly away"), kT0);
+    CHECK(stateNow(c).answer->lines.size() == 1);
+}
+
+TEST_CASE("the window can't share views yet, and says so") {
+    Controller c = shownIn(connected());
+    CHECK(c.received(chooses(1, "position export all"), kT0).back() ==
+          "views can only be shared from the terminal so far");
+}
+
+TEST_CASE("the window is told how far away an aircraft can be followed") {
+    Controller c = shownIn(connected());
+    c.received(chooses(1, "range 12"), kT0);
+    CHECK(stateNow(c).rangeNm == 12);
+}
+
+TEST_CASE("the window can close Spyglass") {
+    Controller c = shownIn(connected());
+    c.received(chooses(1, "quit"), kT0);
+    CHECK(c.quitting());
+}
+
+TEST_CASE("the window's look presses act as the sim's keys do, and only while the camera is held") {
+    Controller c = shownIn(holding());
+    c.received(chooses(1, "track BAW31A"), kT0);
+    c.received(chooses(2, std::nullopt, protocol::UiPress{.lookRight = 2, .lookUp = 0, .zoomIn = 0}), kT0);
+    CHECK(c.outgoing(kT0)->nudge.rightShare == doctest::Approx(-2 * app::kNudgeStep));
+    CHECK(stateNow(c).moved);
+    Controller free = shownIn(connected());
+    free.received(chooses(1, std::nullopt, protocol::UiPress{.lookRight = 2, .lookUp = 0, .zoomIn = 0}), kT0);
+    CHECK_FALSE(stateNow(free).moved);
+}
+
+TEST_CASE("a state goes to the window on a change, at most ten times a second") {
+    Controller c = shownIn(connected());
+    CHECK(c.uiState(kT0)->seq == 0);
+    CHECK_FALSE(c.uiState(kT0 + 2s));
+    c.received(chooses(1, "autozoom on"), kT0 + 2s);
+    CHECK_FALSE(c.uiState(kT0 + 2s + 50ms));
+    CHECK(c.uiState(kT0 + 2s + 100ms)->seq == 1);
+}
+
+TEST_CASE("a window that doesn't show gets nothing, and everything once it does") {
+    Controller c = connected();
+    CHECK_FALSE(c.uiState(kT0));
+    c.windowShown(true);
+    CHECK(c.uiState(kT0));
+    c.windowShown(false);
+    CHECK_FALSE(c.uiState(kT0 + 1s));
+    c.windowShown(true);
+    CHECK(c.uiState(kT0 + 2s));
+}
+
+TEST_CASE("the window is told the sim, the camera and the aircraft followed") {
+    Controller c = shownIn(following("BAW31A"));
+    const auto s = stateNow(c);
+    CHECK(s.sim == protocol::UiSim::XPLANE);
+    CHECK_FALSE(s.euroScope);
+    CHECK(s.camera == protocol::BrowserCamera::HELD);
+    REQUIRE(s.cameraAt);
+    CHECK(s.cameraAt->latDeg == doctest::Approx(kTowerView.latDeg));
+    REQUIRE(s.following);
+    CHECK(s.following->callsign == "BAW31A");
+    CHECK(s.following->distanceNm == doctest::Approx(1.2));
+    CHECK(s.following->found);
+    CHECK_FALSE(s.following->origin);
+}
+
+TEST_CASE("the window has the followed aircraft's route looked up, labels or not") {
+    Controller c = following("BAW31A");
+    CHECK_FALSE(c.planWanted());
+    c.windowShown(true);
+    CHECK(c.planWanted() == "BAW31A");
+    c.planAnswered("BAW31A", vatsim::Plan{.origin = "EGLL", .destination = "KJFK", .aircraftType = "A35K"});
+    const auto s = stateNow(c);
+    CHECK(s.following->origin == "EGLL");
+    CHECK(s.following->destination == "KJFK");
+    CHECK(s.following->aircraftType == "A35K");
+}
+
+TEST_CASE("the sim is asked for the aircraft nearby only while the window shows") {
+    Controller c = holding();
+    CHECK_FALSE(c.nearbyWanted());
+    c.windowShown(true);
+    CHECK(c.nearbyWanted());
+    c.tick(kT0);
+    CHECK(c.outgoing(kT0)->nearby == true);
+    c.windowShown(false);
+    c.tick(kT0);
+    CHECK_FALSE(c.outgoing(kT0)->nearby);
+}
+
+TEST_CASE("the window gets the aircraft nearby") {
+    Controller c = shownIn(holding());
+    c.tick(kT0);
+    auto r = report(protocol::CameraHold::HELD, 1, sentSeq(c, kT0));
+    r.nearby = {{.aircraftType = "A320",
+                 .callsign = "EZY1",
+                 .headingDeg = 91,
+                 .phase = protocol::AircraftPhase::TAXI,
+                 .rangeM = 1852}};
+    c.received(r, kT0);
+    const auto s = stateNow(c);
+    REQUIRE(s.nearby.size() == 1);
+    CHECK(s.nearby[0].callsign == "EZY1");
+    CHECK(s.nearby[0].distanceNm == doctest::Approx(1));
+    CHECK(s.nearby[0].phase == protocol::AircraftPhase::TAXI);
+}
+
+TEST_CASE("the window gets the saved views and which is the airport's default") {
+    Controller c = shownIn(holding());
+    c.received(chooses(1, "position save EGKK tower"), kT0);
+    c.received(chooses(2, "position save EGKK apron"), kT0);
+    c.received(chooses(3, "position default EGKK apron"), kT0);
+    const auto s = stateNow(c);
+    CHECK(s.airport == "EGKK");
+    REQUIRE(s.views.size() == 2);
+    for (const auto& v : s.views) CHECK(v.isDefault == (v.name == "apron"));
+}
+
+TEST_CASE("a state fits its schema, and is sent as UTF-8 whatever it holds") {
+    Controller c = shownIn(following());
+    c.received(chooses(1, "caf\xe9"), kT0);
+    const auto text = link::encode(stateNow(c));
+    CHECK_FALSE(json::parse(text, nullptr, false).is_discarded());
+}
+
+TEST_CASE("a request from the page is checked") {
+    const auto good =
+        link::parseUiRequest(R"({"v":2,"type":"uiRequest","id":1,"command":"release","press":null})");
+    CHECK(std::get<protocol::UiRequest>(good).command == "release");
+    const auto bad = link::parseUiRequest(R"({"v":2,"type":"uiRequest","id":0,"command":null,"press":null})");
+    CHECK(std::get<link::LinkError>(bad).error == link::ParseError::Schema);
+}
+
+TEST_CASE("a page that has loaded gets the state and the whole log, then only what is new") {
+    int news = 0;
+    UiLink ui([&] { ++news; });
+    ui.say("Spyglass started", kWall);
+    CHECK(ui.take(true).empty());
+    CHECK(news == 0);
+    ui.received("ready");
+    auto got = ui.take(true);
+    REQUIRE(got.size() == 1);
+    CHECK(json::parse(got[0]) ==
+          json{{"v", 2},
+               {"type", "uiLog"},
+               {"fresh", true},
+               {"lines", {{{"at", 1'700'000'000'123}, {"text", "Spyglass started"}}}}});
+    CHECK(ui.take(true).empty());
+    ui.say("camera released", kWall);
+    CHECK(news == 1);
+    got = ui.take(true);
+    CHECK(json::parse(got.at(0)).at("lines").size() == 1);
+    CHECK_FALSE(json::parse(got.at(0)).at("fresh").get<bool>());
+    ui.received("ready");  // It loaded again.
+    CHECK(json::parse(ui.take(true).at(0)).at("lines").size() == 2);
+}
+
+TEST_CASE("the window gets only the newest state") {
+    Controller c = shownIn(connected());
+    UiLink ui([] {});
+    ui.received("ready");
+    ui.take(true);
+    ui.send(*c.uiState(kT0));
+    c.received(chooses(1, "autozoom on"), kT0);
+    ui.send(*c.uiState(kT0 + 1s));
+    const auto got = ui.take(true);
+    REQUIRE(got.size() == 1);
+    CHECK(json::parse(got[0]).at("seq") == 1);
+    ui.received("ready");
+    CHECK(json::parse(ui.take(true).at(0)).at("type") == "uiState");
+}
+
+TEST_CASE("a minimised window gets its log when it shows again") {
+    UiLink ui([] {});
+    ui.received("ready");
+    ui.take(true);
+    CHECK(ui.shown());
+    CHECK(ui.take(false).empty());
+    CHECK_FALSE(ui.shown());
+    for (int i = 0; i < 600; ++i) ui.say(std::to_string(i), kWall);
+    const auto lines = json::parse(ui.take(true).at(0)).at("lines");
+    CHECK(lines.size() == UiLink::kMostLines);
+    CHECK(lines.back().at("text") == "599");
+}
+
+TEST_CASE("the page's requests go to the loop in order, once") {
+    UiLink ui([] {});
+    ui.received("ready");
+    ui.received("a");
+    ui.received("b");
+    CHECK(ui.requests() == Lines{"a", "b"});
+    CHECK(ui.requests().empty());
+}

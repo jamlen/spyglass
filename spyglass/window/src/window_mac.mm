@@ -13,6 +13,7 @@
 - (instancetype)initWithEvents:(spyglass::window::Events*)events;
 - (void)open;
 - (void)shut;
+- (void)pass;
 @end
 
 @implementation SpyglassHost {
@@ -20,7 +21,6 @@
     NSWindow* _window;
     WKWebView* _page;
     NSTimer* _timer;
-    BOOL _ready;
     BOOL _told;
 }
 
@@ -67,7 +67,6 @@
 }
 
 - (void)show {
-    _ready = NO;
     [_page loadHTMLString:@(spyglass::window::kPage) baseURL:nil];
 }
 
@@ -80,13 +79,27 @@
 }
 
 - (void)second {
-    if (!_ready) return;
-    const BOOL shown = _window.visible && !_window.miniaturized;
     // macOS keeps the web view's processes to itself, so their memory isn't known.
-    const std::string news = _events->everySecond({.shown = shown == YES, .pageBytes = std::nullopt});
-    if (!shown) return;
-    [_page evaluateJavaScript:[NSString stringWithFormat:@"spyglassNews(%s)", news.c_str()]
-            completionHandler:nil];
+    _events->everySecond({.shown = [self shown] == YES, .pageBytes = std::nullopt});
+}
+
+- (BOOL)shown {
+    return _window.visible && !_window.miniaturized;
+}
+
+- (void)pass {
+    for (const std::string& message : _events->take([self shown] == YES)) {
+        NSString* call = [NSString stringWithFormat:@"spyglassNews(%@)", @(message.c_str())];
+        [_page evaluateJavaScript:call completionHandler:nil];
+    }
+}
+
+- (void)windowDidMiniaturize:(NSNotification*)__unused note {
+    [self pass];
+}
+
+- (void)windowDidDeminiaturize:(NSNotification*)__unused note {
+    [self pass];
 }
 
 - (void)userClosed {
@@ -94,6 +107,7 @@
     _told = YES;
     // The app gives the camera back first, then calls `close`.
     [_window orderOut:nil];
+    [self pass];
     _events->closed();
 }
 
@@ -109,7 +123,9 @@
 
 - (void)userContentController:(WKUserContentController*)__unused controller
       didReceiveScriptMessage:(WKScriptMessage*)message {
-    if ([message.body isEqual:@"ready"]) _ready = YES;
+    if (![message.body isKindOfClass:[NSString class]]) return;
+    _events->received(((NSString*)message.body).UTF8String);
+    [self pass];
 }
 
 // The page is ours, and nothing else is to be shown in its place.
@@ -130,6 +146,9 @@ namespace spyglass::window {
 
 struct Window::Impl {
     Events events;
+    // The page is to be passed its messages, so it needn't be asked again.
+    std::atomic<bool> poked{false};
+    SpyglassHost* host = nil;
     // Whether `run` is to end, and whether it can be told to: only touched on the main thread.
     bool closing = false;
     bool running = false;
@@ -147,6 +166,7 @@ std::optional<Failure> Window::run() {
         [NSApp setActivationPolicy:NSApplicationActivationPolicyRegular];
         SpyglassHost* host = [[SpyglassHost alloc] initWithEvents:&impl_->events];
         NSApp.delegate = host;
+        impl_->host = host;
         // Or macOS slows the camera's loop down while the window is hidden.
         id<NSObject> awake = [NSProcessInfo.processInfo
             beginActivityWithOptions:NSActivityUserInitiatedAllowingIdleSystemSleep |
@@ -156,11 +176,21 @@ std::optional<Failure> Window::run() {
         impl_->running = true;
         [NSApp run];
         impl_->running = false;
+        impl_->host = nil;
         [host shut];
         NSApp.delegate = nil;
         [NSProcessInfo.processInfo endActivity:awake];
     }
     return std::nullopt;
+}
+
+void Window::poke() {
+    Impl* const impl = impl_.get();
+    if (impl->poked.exchange(true)) return;
+    dispatch_async(dispatch_get_main_queue(), ^{
+      impl->poked = false;
+      [impl->host pass];
+    });
 }
 
 void Window::close() {
