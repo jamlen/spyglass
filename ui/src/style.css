@@ -52,6 +52,16 @@ main { flex: 2 1 420px; min-width: 0; display: flex; flex-wrap: wrap; gap: 18px 
 /* Beside the map, one above the other, the aircraft first. */
 .mapped .views { order: 2; }
 .mapped .views, .mapped .planes { flex-basis: 100%; }
+@media (min-width: 760px) {
+  /* A long list scrolls by itself, so that the map's middle and the saved views stay in sight. */
+  .mapped { height: 100vh; }
+  .mapped .middle { flex-wrap: nowrap; min-height: 320px; }
+  .mapped #map { min-height: 0; }
+  .mapped main { flex-flow: column; flex-wrap: nowrap; }
+  .mapped .planes { flex: 0 1 auto; min-height: 130px; overflow-y: auto; }
+  .mapped th { position: sticky; top: 0; background: var(--paper); }
+  .mapped .views { flex: none; max-height: 50%; overflow-y: auto; }
+}
 #airport { padding: 0; border: 0; background: none; font-weight: 800; }
 #views { margin-top: 6px; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(300px, 100%), 1fr)); gap: 0 32px; }
 .view { display: flex; align-items: center; gap: 12px; border-top: 1px solid var(--line); }
