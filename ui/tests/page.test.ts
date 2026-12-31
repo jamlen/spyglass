@@ -172,8 +172,8 @@ test('the map shows the aircraft and views on it, and a click asks for them', ()
   const nearby = [aircraft('BAW178', { bearingDeg: 0, distanceNm: 9 }), aircraft('EIN15K'), aircraft('FAR1', { distanceNm: 9 }), aircraft('DLH9', { phase: 'stand', distanceNm: 1 })];
   const views = [view('EGLL', 'tower'), { ...view('EGLL', 'north'), latDeg: 51.49 }, view('EGLL', 'beside'), { ...view('EGKK', 'pier'), latDeg: 51.15 }];
   const p = open({ cameraAt, nearby, views, following: following() });
-  assert.deepEqual(p.texts('.plane:not(.untagged) span'), ['BAW178', 'EIN15K']); // the followed one at the edge, and the parked one a dot
-  assert.equal(p.$('.plane.dot').title, 'Follow DLH9 (A320, ground)');
+  assert.deepEqual(p.texts('.plane:not(.untagged) span'), ['BAW178', 'EIN15K']); // the followed one at the edge, and no parked one
+  assert.equal(p.document.querySelectorAll('.plane').length, 2);
   assert.equal(p.$('.plane[aria-current]').style.transform, 'translate(0px, -190px)');
   p.$('.plane[aria-current]').click();
   p.$('.plane:nth-child(2)').click();

@@ -125,7 +125,6 @@ td:last-child, th:last-child { padding-right: 0; }
 .plane.dot.above span { top: -18px; }
 .plane.dot.right span { left: 20px; top: 1px; }
 .plane.dot.left span { right: 20px; top: 1px; }
-.plane.parked { color: #8797b3; font-weight: 400; }
 .plane:not(.dot, .taxiing) { z-index: 2; }
 .plane[aria-current] { z-index: 3; color: var(--amber); font-weight: 600; }
 .plane[aria-current]::before { display: none; }

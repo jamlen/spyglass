@@ -84,9 +84,10 @@ What each system offers for showing a web page in a program's own window:
    - They come about once a second. X-Plane's plugin sends them in a message of
      their own, `xplaneNearby`, as its state has no room for them.
    - The followed aircraft waits at the map's edge when it is further out.
-   - At a big airport most aircraft are parked, so those are dots, and have a
-     callsign only below 1 NM or under the mouse. From 8 NM up, the taxiing
-     ones are dots too, as the whole airport is no larger than the camera's mark.
+   - It leaves out parked aircraft, which at a big airport hide the rest: those
+     that haven't moved for five minutes, as with `labels active`. The list has
+     them, and the followed one always shows. From 8 NM up, aircraft on the
+     ground are dots, as the whole airport is no larger than the camera's mark.
    - A callsign goes on whichever side of its aircraft is free, and is left out
      where none is. The followed one comes first, then those in the air.
    - How far away Spyglass follows an aircraft is a setting of its own, the
