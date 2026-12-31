@@ -265,6 +265,7 @@ constexpr Name kAirlines[] = {
     {"EAG", "Eagle Airlines"},
     {"EHZ", "European Horizons"},
     {"LNR", "Lun'Air"},
+    {"OAI", "Ostend Air"},
     {"TKY", "TopSky Airlines"},
     {"UKV", "Fly UK"},
     {"VCP", "Alpaca Airways"},

@@ -309,6 +309,23 @@ TEST_CASE("the report has no target before a frame has looked for it") {
     CHECK_FALSE(f.core.report(kXplaneView).target.has_value());
 }
 
+TEST_CASE("a restarted app isn't told of the target found for the one before") {
+    Fixture f;
+    f.hold("EZY41PR");
+    f.core.frame(kT0, rig::kViewWidthPerRange);
+    f.core.received(intent(2, false, 1, kTower, "EZY41PR"), kXplaneView, kT0);
+    CHECK_FALSE(f.core.report(kXplaneView).target);
+}
+
+TEST_CASE("a camera taken again reports no target before a frame has looked for it") {
+    Fixture f;
+    f.hold("EZY41PR");
+    f.core.frame(kT0, rig::kViewWidthPerRange);
+    f.core.received(intent(2, false, 1, kTower, "EZY41PR"), kXplaneView, kT0);
+    f.core.received(intent(3, true, 2, kTower, "EZY41PR"), kXplaneView, kT0);
+    CHECK_FALSE(f.core.report(kXplaneView).target);
+}
+
 TEST_CASE("the report drops a previous target's finding") {
     Fixture f;
     f.hold("EZY41PR");
