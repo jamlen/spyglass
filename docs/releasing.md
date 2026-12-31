@@ -6,7 +6,9 @@
    `browser/static/manifest.json`, and merge it.
 2. To try the build before tagging, open
    [Actions → Release](https://github.com/jamlen/spyglass/actions/workflows/release.yml)
-   and choose **Run workflow**. The files are at the bottom of the run's page.
+   and choose **Run workflow**. The files are at the bottom of the run's page
+   for 7 days. If you tag the same commit in that time, the release uses them and
+   doesn't build again.
 3. Tag the commit on `main`:
 
    ```bash

@@ -21,7 +21,10 @@ changed, so a mistake in one costs a new version.
    `scripts/check.sh` still checks (ADR 0004 rules 2 to 4).
 2. **Pushing a tag `v<version>` builds every file of the release** from that
    commit, with `installer/build.sh` on a Mac runner and Inno Setup on a
-   Windows one, and puts them in a draft release with their checksums.
+   Windows one, and puts them in a draft release with their checksums. If the
+   workflow has already built that same commit by hand, on `main` or a
+   `release/` branch, and still has all its files, the draft gets those files
+   and nothing is built again.
 3. **A person publishes the draft**, after trying the files.
 4. **A version tag must be on `main` or a `release/` branch**, and match the
    version in the code. GitHub's rules can't tie a tag to a branch, so the
@@ -47,6 +50,9 @@ changed, so a mistake in one costs a new version.
 
 - **Publishing without a draft.** Nobody would have run the files before they
   became permanent.
+- **Always building again for the tag.** It gives files that nobody has tried in
+  place of ones somebody may have, and GitHub's Macs can take half an hour
+  to come free.
 - **Building everything on Linux.** Apple's `pkgbuild` and `productbuild` only
   run on a Mac, and the Windows toolchain is set up for the same Mac.
 - **Keeping the SDK's files in a private repository.** The workflow would need
