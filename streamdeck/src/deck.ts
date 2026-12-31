@@ -16,7 +16,7 @@ export interface Key {
   column: number;
 }
 
-type Page = 'main' | 'views' | 'nearby';
+type Page = 'main' | 'views' | 'nearby' | 'stand';
 
 /** What a key looks like and does when pressed. A dim key does nothing. */
 export interface Face {
@@ -76,6 +76,9 @@ function lines(name: string): string[] {
 /** The views at the airport the camera is at. Keys never offer another's unasked: it would take the user away. */
 const viewsHere = (s: DeckStatus): DeckView[] => s.views.filter((v) => v.icao === s.airport);
 
+const onStand = (s: DeckStatus): DeckAircraft[] => s.nearby.filter((a) => a.phase === 'stand');
+const onTheMove = (s: DeckStatus): DeckAircraft[] => s.nearby.filter((a) => a.phase !== 'stand');
+
 /** The airports with views: the camera's first, then by name. */
 function airports(s: DeckStatus): string[] {
   const others = new Set(s.views.map((v) => v.icao));
@@ -93,6 +96,8 @@ export function freeName(views: readonly DeckView[], icao: string): string {
 
 export class Deck {
   private page: Page = 'main';
+  // Where Back goes from the page of aircraft on stand.
+  private above: Page = 'main';
   private airport: string | undefined;
   private part = 0;
   // Those near the camera, the nearest first, and those on the page of them, in the keys' order.
@@ -105,6 +110,7 @@ export class Deck {
   /** Back to the user's own keys. */
   home(): void {
     this.page = 'main';
+    this.above = 'main';
     this.airport = undefined;
     this.part = 0;
     this.listed = [];
@@ -112,7 +118,7 @@ export class Deck {
 
   /** Whether the keys or dials show aircraft near the camera. */
   showsNearby(keys: readonly Key[], dials: readonly DialId[]): boolean {
-    return this.page === 'nearby' || dials.includes('dial-aircraft') || keys.some((k) => ['aircraft', 'next-aircraft', 'following'].includes(k.key));
+    return this.page === 'nearby' || this.page === 'stand' || dials.includes('dial-aircraft') || keys.some((k) => ['aircraft', 'next-aircraft', 'following'].includes(k.key));
   }
 
   /** Each key's face now, by its `id`. A press does what the face last drawn says, even if things have changed. */
@@ -137,8 +143,10 @@ export class Deck {
     if (face.dim) return { refused: true };
     if ('page' in act) {
       if (keys < LEAST_KEYS) return { refused: true };
+      const from = this.page;
       this.home();
       this.page = act.page;
+      if (act.page === 'stand') this.above = from;
       this.airport = act.airport;
       return {};
     }
@@ -183,13 +191,16 @@ export class Deck {
     return faces;
   }
 
+  // Those on stand are in a folder, as they would take the keys from the ones on the move. The last key opens it, or if
+  // there are more on the move than keys, the page of them, which has the folder too.
   private nearFaces(status: DeckStatus | null, room: number): Face[] {
-    const all = status?.nearby ?? [];
-    const shown = all.length > room ? room - 1 : room;
-    this.near = byDistance(this.near, all);
-    const faces = this.near.slice(0, Math.max(shown, 0)).map((callsign) => aircraftFace(all, callsign, status));
+    const moving = status ? onTheMove(status) : [];
+    const parked = status ? onStand(status).length : 0;
+    const shown = parked > 0 || moving.length > room ? room - 1 : room;
+    this.near = byDistance(this.near, moving);
+    const faces = this.near.slice(0, Math.max(shown, 0)).map((callsign) => aircraftFace(moving, callsign, status));
     while (faces.length < room) faces.push(empty());
-    if (all.length > room && room > 0) faces[room - 1] = countFace('All nearby', `${all.length} aircraft`, 'nearby');
+    if (shown < room && room > 0) faces[room - 1] = moving.length > shown ? countFace('All nearby', `${moving.length + parked} aircraft`, 'nearby') : standFace(parked);
     return faces;
   }
 
@@ -197,7 +208,7 @@ export class Deck {
     const names = airports(status);
     // With one airport there is nothing to choose between.
     const shown = this.airport !== undefined && names.includes(this.airport) ? this.airport : names.length === 1 ? names[0] : undefined;
-    const up: Page = this.page === 'views' && shown !== undefined && names.length > 1 ? 'views' : 'main';
+    const up: Page = this.page === 'stand' ? this.above : this.page === 'views' && shown !== undefined && names.length > 1 ? 'views' : 'main';
     const back: Face = { art: art.line('M62 24L36 46L62 68') + art.text('Back', 90), dim: false, act: { page: up } };
     let second: Face;
     let items: Face[];
@@ -209,9 +220,12 @@ export class Deck {
       if (items.length === 0) items = [noteFace('No views', 'saved yet')];
     } else {
       second = this.keyFace('stop', status);
-      this.listed = keep(this.listed, byDistance([], status.nearby));
-      items = this.listed.map((callsign) => aircraftFace(status.nearby, callsign, status));
-      if (status.nearby.length === 0) items = [status.camera === 'held' ? noteFace('No aircraft', 'nearby') : noteFace('Take the', 'camera first')];
+      const parked = onStand(status);
+      const those = this.page === 'stand' ? parked : onTheMove(status);
+      this.listed = keep(this.listed, byDistance([], those));
+      items = this.listed.map((callsign) => aircraftFace(those, callsign, status));
+      if (this.page === 'nearby' && parked.length > 0) items.unshift(standFace(parked.length));
+      if (items.every((face) => !face.act)) items = [status.camera === 'held' ? noteFace('No aircraft', 'nearby') : noteFace('Take the', 'camera first')];
     }
     let space = room - 2;
     let more: Face[] = [];
@@ -323,8 +337,8 @@ export class Deck {
       case 'view':
         return s && viewsHere(s)[0] ? viewFace(viewsHere(s)[0]!, s) : { art: art.viewMark(45, WHITE) + art.text('Saved', 62) + art.text('view', 82), dim: true, act: null };
       case 'aircraft':
-        return s?.nearby[0]
-          ? aircraftFace(s.nearby, s.nearby[0].callsign, s)
+        return s && onTheMove(s)[0]
+          ? aircraftFace(s.nearby, onTheMove(s)[0]!.callsign, s)
           : { art: art.aircraft(50, 28, 0.15, 45) + art.text('Nearby', 66) + art.text('aircraft', 86), dim: true, act: null };
     }
   }
@@ -337,8 +351,9 @@ export class Deck {
   }
 
   private aircraftBy(s: DeckStatus, by: number, from: string | null): string | null {
-    const at = s.nearby.findIndex((a) => a.callsign === from);
-    return s.nearby[at < 0 ? 0 : step(at, by, s.nearby.length)]?.callsign ?? null;
+    const moving = onTheMove(s);
+    const at = moving.findIndex((a) => a.callsign === from);
+    return moving[at < 0 ? 0 : step(at, by, moving.length)]?.callsign ?? null;
   }
 
   /** A dial's part of the touch strip. */
@@ -445,15 +460,20 @@ const countFace = (name: string, count: string, page: Page): Face => ({
 function folderFace(icao: string, s: DeckStatus): Face {
   const count = s.views.filter((v) => v.icao === icao).length;
   const colour = icao === s.airport ? GREEN : WHITE;
-  return {
-    art:
-      art.line('M28 18H44L50 25H72V46H28Z', colour) +
-      art.text(icao, 72, { size: 20, colour }) +
-      art.text(count === 1 ? '1 view' : `${count} views`, 90, { size: 13, colour: MIST, weight: 'plain' }),
-    dim: false,
-    act: { page: 'views', airport: icao },
-  };
+  return folder(icao, count === 1 ? '1 view' : `${count} views`, colour, { page: 'views', airport: icao });
 }
+
+/** The folder of the aircraft on stand. */
+const standFace = (count: number): Face => folder('On stand', `${count} aircraft`, STAND, { page: 'stand' }, WHITE);
+
+const folder = (name: string, about: string, colour: string, act: Act, words = colour): Face => ({
+  art:
+    art.line('M28 18H44L50 25H72V46H28Z', colour) +
+    art.text(name, 72, { size: 20, colour: words }) +
+    art.text(about, 90, { size: 13, colour: MIST, weight: 'plain' }),
+  dim: false,
+  act,
+});
 
 function viewFace(v: DeckView, s: DeckStatus): Face {
   const colour = sameView(v, s.at) ? GREEN : WHITE;
