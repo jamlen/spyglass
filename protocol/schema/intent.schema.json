@@ -107,12 +107,13 @@
       "title": "Others",
       "description": "Which other aircraft near the camera to report, for their labels: those not parked, or all; absent: none (ADR 0015)."
     },
-    "nearby": {
+    "nearbyNm": {
       "type": [
-        "boolean",
+        "number",
         "null"
       ],
-      "description": "Whether to report the aircraft near the camera in any direction, for the Stream Deck (ADR 0022); absent: no."
+      "exclusiveMinimum": 0,
+      "description": "How far from the camera, in nautical miles, to look for aircraft in any direction for `xplaneNearby`; absent: don't."
     }
   },
   "required": [

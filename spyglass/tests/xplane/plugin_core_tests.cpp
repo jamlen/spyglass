@@ -223,19 +223,30 @@ TEST_CASE("a frame aims at the target") {
 TEST_CASE("a frame with auto-zoom zooms with the target's distance") {
     Fixture f;
     protocol::Intent zoomed = intent(1, true, 1, kTower, "EZY41PR");
-    zoomed.autoZoom = rig::kAutoZoomShare;
+    zoomed.autoZoom = rig::kWideShare;
     f.core.received(zoomed, kXplaneView, kT0);
-    CHECK(
-        f.core.frame(kT0, rig::kViewWidthPerRange).zoom ==
-        doctest::Approx(std::min((rig::kAutoZoomShare * rig::kViewWidthPerRange) * 2000 / rig::kDefaultSpanM,
-                                 rig::kMaxAutoZoom))
-            .epsilon(0.001));
+    CHECK(f.core.frame(kT0, rig::kViewWidthPerRange).zoom ==
+          doctest::Approx(std::min((rig::kWideShare * rig::kViewWidthPerRange) * 2000 / rig::kDefaultSpanM,
+                                   rig::kMaxAutoZoom))
+              .epsilon(0.001));
 }
 
 TEST_CASE("a frame has the view's zoom") {
     Fixture f;
     f.hold();
     CHECK(f.core.frame(kT0, rig::kViewWidthPerRange).zoom == doctest::Approx(2));
+}
+
+TEST_CASE("the report says where the camera looks, and how wide, only while it is held") {
+    Fixture f;
+    CHECK_FALSE(f.core.report(kXplaneView).gaze);
+    f.hold("EZY41PR");
+    f.core.frame(kT0, rig::kViewWidthPerRange);
+    const auto gaze = f.core.report(kXplaneView).gaze.value();
+    CHECK(std::remainder(gaze.headingDeg, 360) == doctest::Approx(0).epsilon(0.001));
+    CHECK(gaze.widthDeg == doctest::Approx(35.5).epsilon(0.01));
+    f.core.lost();
+    CHECK_FALSE(f.core.report(kXplaneView).gaze);
 }
 
 TEST_CASE("a hold without a view holds X-Plane's view") {
@@ -307,6 +318,23 @@ TEST_CASE("the report has no target before a frame has looked for it") {
     Fixture f;
     f.hold("EZY41PR");
     CHECK_FALSE(f.core.report(kXplaneView).target.has_value());
+}
+
+TEST_CASE("a restarted app isn't told of the target found for the one before") {
+    Fixture f;
+    f.hold("EZY41PR");
+    f.core.frame(kT0, rig::kViewWidthPerRange);
+    f.core.received(intent(2, false, 1, kTower, "EZY41PR"), kXplaneView, kT0);
+    CHECK_FALSE(f.core.report(kXplaneView).target);
+}
+
+TEST_CASE("a camera taken again reports no target before a frame has looked for it") {
+    Fixture f;
+    f.hold("EZY41PR");
+    f.core.frame(kT0, rig::kViewWidthPerRange);
+    f.core.received(intent(2, false, 1, kTower, "EZY41PR"), kXplaneView, kT0);
+    f.core.received(intent(3, true, 2, kTower, "EZY41PR"), kXplaneView, kT0);
+    CHECK_FALSE(f.core.report(kXplaneView).target);
 }
 
 TEST_CASE("the report drops a previous target's finding") {
@@ -583,10 +611,10 @@ struct Others : Fixture {
 
     explicit Others(std::optional<protocol::Others> wanted = protocol::Others::ALL,
                     std::optional<std::string> target = std::nullopt,
-                    std::optional<bool> nearby = std::nullopt) {
+                    std::optional<double> nearbyNm = std::nullopt) {
         auto i = intent(1, true, 1, kTower, std::move(target));
         i.others = wanted;
-        i.nearby = nearby;
+        i.nearbyNm = nearbyNm;
         core.received(i, kXplaneView, now);
     }
 
@@ -658,22 +686,26 @@ TEST_CASE("the other aircraft are reported only when asked for") {
 }
 
 TEST_CASE("the aircraft behind the camera are reported for the Stream Deck, without the labels' others") {
-    Others o(std::nullopt, std::nullopt, true);
+    Others o(std::nullopt, std::nullopt, 10);
     o.place("BEHIND1", -1000);
     o.place("AHEAD1", 3000);
     o.step();
     o.step();
     CHECK_FALSE(o.seen().has_value());
-    const auto nearby = o.core.report(kXplaneView).nearby.value();
+    const auto nearby = o.core.nearbyReport(o.now).value().aircraft;
+    CHECK_FALSE(o.core.nearbyReport(o.now + 900ms));
+    CHECK(o.core.nearbyReport(o.now + 1s));
     REQUIRE(nearby.size() == 2);
     CHECK(nearby[0].callsign == "BEHIND1");
     CHECK(nearby[0].aircraftType == "A320");
     CHECK(nearby[0].rangeM == doctest::Approx(1000).epsilon(0.01));
+    CHECK(nearby[0].bearingDeg == doctest::Approx(std::fmod(kTower.headingDeg + 180, 360)).epsilon(0.01));
+    CHECK(nearby[1].bearingDeg == doctest::Approx(kTower.headingDeg).epsilon(0.01));
     CHECK(o.core.reportEvery() == xplane::kReportEvery);
 }
 
 TEST_CASE("the followed aircraft is reported with where it is in its flight, far away too") {
-    Others o(std::nullopt, "BAW1234A", true);  // Longer than TCAS gives.
+    Others o(std::nullopt, "BAW1234A", 10);  // Longer than TCAS gives.
     const auto far = Others::at(13 * 1852, 0);
     o.place("BAW1234", 13 * 1852);
     o.aircraft[0].aboveGroundM = 2500;
@@ -681,7 +713,7 @@ TEST_CASE("the followed aircraft is reported with where it is in its flight, far
     o.step();
     o.step();
     const auto report = o.core.report(kXplaneView);
-    CHECK(report.nearby->empty());
+    CHECK(o.core.nearbyReport(o.now).value().aircraft.empty());
     CHECK(report.target.value().phase == protocol::AircraftPhase::FLYING);
 }
 
@@ -725,20 +757,31 @@ TEST_CASE("an aircraft X-Plane no longer lists is soon gone") {
 }
 
 TEST_CASE("a report with as many aircraft as there can be fits a datagram") {
-    Others o(protocol::Others::ALL, "EZY41PR", true);
+    Others o(protocol::Others::ALL, "EZY41PR", 10);
     o.traffic.aircraft["EZY41PR"] = Others::at(3000, 0);
     for (int i = 0; i < 63; ++i)
         o.place("ABC" + std::to_string(1000 + i), 3333.3333 + i * 11.111, 500.123 - i * 15.777);
     for (int i = 0; i < 600; ++i) o.step();
     auto report = o.core.report(kXplaneView);
     // The longest there is.
-    for (auto& a : *report.nearby) a.phase = protocol::AircraftPhase::DEPARTING;
     report.target.value().phase = protocol::AircraftPhase::DEPARTING;
     CHECK(report.others->aircraft.size() == xplane::kMostOthers);
-    CHECK(report.nearby->size() == xplane::kMostNearby);
     const std::string datagram = link::encode(report);
     CHECK(datagram.size() < link::kMaxDatagram * 9 / 10);
     CHECK(std::holds_alternative<protocol::XplaneState>(link::parseXplaneState(datagram)));
+    auto nearby = o.core.nearbyReport(o.now).value();
+    CHECK(nearby.aircraft.size() == xplane::kMostNearby);
+    for (auto& a : nearby.aircraft) {
+        a.phase = protocol::AircraftPhase::DEPARTING;
+        a.altM = -10000;
+        a.headingDeg = 359;
+        a.rangeM = 99999;
+        a.bearingDeg = 359.9;
+    }
+    const std::string own = link::encode(nearby);
+    CHECK(own.size() < link::kMaxDatagram * 9 / 10);
+    const auto parsed = std::get<link::FromXplane>(link::parseFromXplane(own));
+    CHECK(std::holds_alternative<protocol::XplaneNearby>(parsed));
 }
 
 // --- Drawing the labels in X-Plane's picture (ADR 0015 rule 15)

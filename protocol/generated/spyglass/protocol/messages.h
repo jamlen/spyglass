@@ -4,6 +4,8 @@
 //   std::string text = nlohmann::json(intent).dump();
 //   XplaneState xplaneState = nlohmann::json::parse(text);
 //   std::string text = nlohmann::json(xplaneState).dump();
+//   XplaneNearby xplaneNearby = nlohmann::json::parse(text);
+//   std::string text = nlohmann::json(xplaneNearby).dump();
 //   XplaneLabels xplaneLabels = nlohmann::json::parse(text);
 //   std::string text = nlohmann::json(xplaneLabels).dump();
 //   SavedViews savedViews = nlohmann::json::parse(text);
@@ -22,6 +24,12 @@
 //   std::string text = nlohmann::json(deckRequest).dump();
 //   DeckStatus deckStatus = nlohmann::json::parse(text);
 //   std::string text = nlohmann::json(deckStatus).dump();
+//   UiRequest uiRequest = nlohmann::json::parse(text);
+//   std::string text = nlohmann::json(uiRequest).dump();
+//   UiState uiState = nlohmann::json::parse(text);
+//   std::string text = nlohmann::json(uiState).dump();
+//   UiLog uiLog = nlohmann::json::parse(text);
+//   std::string text = nlohmann::json(uiLog).dump();
 
 #pragma once
 
@@ -164,10 +172,10 @@ namespace protocol {
          */
         bool hold;
         /**
-         * Whether to report the aircraft near the camera in any direction, for the Stream Deck (ADR
-         * 0022); absent: no.
+         * How far from the camera, in nautical miles, to look for aircraft in any direction for
+         * `xplaneNearby`; absent: don't.
          */
-        std::optional<bool> nearby;
+        std::optional<double> nearbyNm;
         /**
          * How far to move the followed aircraft on screen, in shares of the view's width (ADR 0012).
          */
@@ -201,6 +209,17 @@ namespace protocol {
      */
     enum class CameraHold : int { FREE, HELD, LOST };
 
+    struct XplaneGaze {
+        /**
+         * True.
+         */
+        double headingDeg;
+        /**
+         * The angle the picture is wide.
+         */
+        double widthDeg;
+    };
+
     /**
      * Look and zoom key presses since the plugin started, while the camera was held; counts
      * only rise (ADR 0012).
@@ -230,31 +249,6 @@ namespace protocol {
          * Presses of zoom out.
          */
         int64_t zoomOut;
-    };
-
-    enum class AircraftPhase : int { STAND, TAXI, DEPARTING, APPROACH, FLYING };
-
-    struct NearbyAircraft {
-        /**
-         * Its ICAO type designator; absent if the sim doesn't give it.
-         */
-        std::optional<std::string> aircraftType;
-        std::string callsign;
-        /**
-         * Its true heading; absent if not known.
-         */
-        std::optional<double> headingDeg;
-        /**
-         * taxi: on the ground, and has moved in the last 5 minutes. stand: on the ground otherwise.
-         * departing: on the ground, faster than 30 kt, and hasn't just landed. approach: coming
-         * down below 4,000 ft above the ground, or levelled off since, and until it slows down once
-         * landed. flying: any other in the air. Absent or null if its height isn't known.
-         */
-        std::optional<AircraftPhase> phase;
-        /**
-         * From the camera.
-         */
-        double rangeM;
     };
 
     struct OtherAircraft {
@@ -295,6 +289,8 @@ namespace protocol {
          */
         double zoom;
     };
+
+    enum class AircraftPhase : int { STAND, TAXI, DEPARTING, APPROACH, FLYING };
 
     enum class TargetState : int { TRACKING, NOT_FOUND, BAD_POSITION };
 
@@ -361,15 +357,15 @@ namespace protocol {
          */
         std::optional<bool> drawsLabels;
         /**
+         * Where the held camera looks in this frame, with what it follows, the nudge and any swing
+         * in it; absent while it isn't held, and from an older plugin.
+         */
+        std::optional<XplaneGaze> gaze;
+        /**
          * Look and zoom key presses since the plugin started, while the camera was held; counts
          * only rise (ADR 0012).
          */
         Keys keys;
-        /**
-         * The aircraft near the camera in any direction, when the intent asks for them and the
-         * camera is held, the nearest first, and those on stand after the others (ADR 0022).
-         */
-        std::optional<std::vector<NearbyAircraft>> nearby;
         /**
          * The other aircraft near the camera and in its view, when the intent asks for them and the
          * camera is held; empty while the camera moves to a new target (ADR 0015).
@@ -386,6 +382,54 @@ namespace protocol {
          * Where X-Plane's camera is now, held or not.
          */
         View view;
+    };
+
+    struct NearbyAircraft {
+        /**
+         * Its ICAO type designator; absent if the sim doesn't give it.
+         */
+        std::optional<std::string> aircraftType;
+        /**
+         * Its height above mean sea level.
+         */
+        double altM;
+        /**
+         * Its true bearing from the camera.
+         */
+        double bearingDeg;
+        std::string callsign;
+        /**
+         * Its true heading; absent if not known.
+         */
+        std::optional<double> headingDeg;
+        /**
+         * taxi: on the ground, and has moved in the last 5 minutes. stand: on the ground otherwise.
+         * departing: on the ground, faster than 30 kt, and hasn't just landed. approach: coming
+         * down below 4,000 ft above the ground, or levelled off since, and until it slows down once
+         * landed. flying: any other in the air. Absent or null if its height isn't known.
+         */
+        std::optional<AircraftPhase> phase;
+        /**
+         * From the camera.
+         */
+        double rangeM;
+    };
+
+    enum class XplaneNearbyType : int { XPLANE_NEARBY };
+
+    /**
+     * X-Plane plugin to app: the aircraft near the camera in any direction, about once a second
+     * while the intent asks for them and the camera is held (ADR 0021 rule 8, ADR 0022). On its
+     * own, as `xplaneState` has no room for this many.
+     */
+    struct XplaneNearby {
+        /**
+         * The nearest first, and those on stand after the others. Where there are too many, the
+         * last are left out.
+         */
+        std::vector<NearbyAircraft> aircraft;
+        XplaneNearbyType type;
+        int64_t v;
     };
 
     /**
@@ -467,7 +511,8 @@ namespace protocol {
 
     /**
      * What the app keeps between runs: named camera views by airport (issue #44), how the
-     * camera goes to a new target, and how far away it follows one.
+     * camera goes to a new target, how far away it follows one, and how long it stays with one
+     * that transmitted.
      */
     struct SavedViews {
         std::vector<AirportViews> airports;
@@ -484,6 +529,10 @@ namespace protocol {
          * 5.
          */
         std::optional<double> rangeNm;
+        /**
+         * The shortest time the camera stays with an aircraft that transmitted; absent: the usual 4.
+         */
+        std::optional<double> voiceStaySeconds;
     };
 
     struct EsFlight {
@@ -510,11 +559,12 @@ namespace protocol {
     };
 
     /**
-     * The auto-zoom in use.
+     * The auto-zoom in use. `on` is the wide one, by the name it had up to 0.2.1, so that older
+     * plugins and extensions can read it.
      */
     enum class EsAutoZoom : int { OFF, ON, SPOTTER };
 
-    enum class EsRequestKind : int { ACQUIRE, RELEASE, NONE, TRACK, RANGE, AUTOZOOM, CINEMATIC, POSITION, POSITION_SAVE, POSITION_LOAD, POSITION_LIST, POSITION_DEFAULT, POSITION_DELETE, LABEL, RESET, STATUS };
+    enum class EsRequestKind : int { ACQUIRE, RELEASE, NONE, TRACK, RANGE, AUTOZOOM, CINEMATIC, VOICE, POSITION, POSITION_SAVE, POSITION_LOAD, POSITION_LIST, POSITION_DEFAULT, POSITION_DELETE, LABEL, RESET, STATUS };
 
     enum class EsLabel : int { OFF, ON, ACTIVE, ALL, AUTO, DAY, NIGHT, CARD, RADAR };
 
@@ -525,7 +575,7 @@ namespace protocol {
          */
         std::optional<double> altM;
         /**
-         * How auto-zoom frames the target: given for autozoom, and only for autozoom.
+         * How auto-zoom frames the target (`on` is wide): given for autozoom, and only for autozoom.
          */
         std::optional<EsAutoZoom> autoZoom;
         /**
@@ -572,6 +622,16 @@ namespace protocol {
          * positionDelete, may be for acquire, and is null for any other kind.
          */
         std::optional<std::string> view;
+        /**
+         * Whether the camera follows whichever aircraft is transmitting: given for voice, and only
+         * for voice.
+         */
+        std::optional<bool> voice;
+        /**
+         * The shortest time the camera stays with an aircraft that transmitted: may be given for
+         * voice, and only for voice; null leaves it as it is.
+         */
+        std::optional<double> voiceStaySeconds;
     };
 
     enum class EsRequestType : int { ES_REQUEST };
@@ -596,6 +656,11 @@ namespace protocol {
          */
         int64_t requestId;
         int64_t seq;
+        /**
+         * The aircraft whose transmissions the user hears now, as the voice client tells the RDF
+         * plugin in this EuroScope (ADR 0023 rule 9); absent or null: RDF isn't loaded.
+         */
+        std::optional<std::vector<std::string>> transmitting;
         EsRequestType type;
         int64_t v;
     };
@@ -714,7 +779,7 @@ namespace protocol {
      */
     struct BrowserRequest {
         /**
-         * The auto-zoom to use, or null to leave it.
+         * The auto-zoom to use, or null to leave it. `on` is the wide one.
          */
         std::optional<EsAutoZoom> autoZoom;
         /**
@@ -784,7 +849,8 @@ namespace protocol {
          */
         std::optional<BrowserView> at;
         /**
-         * The auto-zoom in use.
+         * The auto-zoom in use. `on` is the wide one, by the name it had up to 0.2.1, so that older
+         * plugins and extensions can read it.
          */
         EsAutoZoom autoZoom;
         /**
@@ -964,6 +1030,300 @@ namespace protocol {
          */
         std::optional<double> zoom;
     };
+
+    /**
+     * The map (ADR 0021 rule 8).
+     */
+    struct UiNewMap {
+        /**
+         * The one picked: one of `rangesNm`.
+         */
+        double rangeNm;
+        /**
+         * The ranges to pick from, the shortest first, no two alike.
+         */
+        std::vector<double> rangesNm;
+        bool shown;
+    };
+
+    struct UiPress {
+        /**
+         * Presses of look right; negative is left.
+         */
+        int64_t lookRight;
+        /**
+         * Presses of look up; negative is down.
+         */
+        int64_t lookUp;
+        /**
+         * Presses of zoom in; negative is out.
+         */
+        int64_t zoomIn;
+    };
+
+    enum class UiRequestType : int { UI_REQUEST };
+
+    /**
+     * Window to app: one choice the user made there (ADR 0021 rule 4).
+     */
+    struct UiRequest {
+        /**
+         * A console command.
+         */
+        std::optional<std::string> command;
+        /**
+         * One more than the last, for its answer to name.
+         */
+        int64_t id;
+        /**
+         * How the map is to be, all of it; null: as it is.
+         */
+        std::optional<UiNewMap> map;
+        /**
+         * Presses of the look and zoom keys, as in the sim (ADR 0012).
+         */
+        std::optional<UiPress> press;
+        UiRequestType type;
+        int64_t v;
+    };
+
+    struct UiAnswer {
+        /**
+         * The request's id.
+         */
+        int64_t id;
+        /**
+         * What the terminal shows for it at once; none while the sim is still to confirm it. That
+         * line comes in the log.
+         */
+        std::vector<std::string> lines;
+    };
+
+    struct UiCameraAt {
+        /**
+         * Where it looks now, to 1 degree, whatever it follows.
+         */
+        double headingDeg;
+        double latDeg;
+        double lonDeg;
+        /**
+         * The angle its picture is wide, to 0.5 degrees: smaller when zoomed in.
+         */
+        double widthDeg;
+    };
+
+    struct UiFollowing {
+        /**
+         * Its ICAO type designator, or null if not known.
+         */
+        std::optional<std::string> aircraftType;
+        /**
+         * Its height above mean sea level in feet, to 100, or null if not known.
+         */
+        std::optional<int64_t> altitudeFt;
+        std::string callsign;
+        /**
+         * Where it flies to.
+         */
+        std::optional<std::string> destination;
+        /**
+         * From the camera, or null until the sim finds it.
+         */
+        std::optional<double> distanceNm;
+        /**
+         * Whether the camera is on it now.
+         */
+        bool found;
+        /**
+         * Where it flies from, an ICAO code, or null if not known.
+         */
+        std::optional<std::string> origin;
+        /**
+         * Where it is in its flight, as in `nearby`, at any distance. Absent or null if not known.
+         */
+        std::optional<AircraftPhase> phase;
+    };
+
+    /**
+     * The map (ADR 0021 rule 8).
+     */
+    struct UiMap {
+        /**
+         * The one picked: one of `rangesNm`.
+         */
+        double rangeNm;
+        /**
+         * The ranges to pick from, the shortest first, no two alike.
+         */
+        std::vector<double> rangesNm;
+        bool shown;
+    };
+
+    struct UiAircraft {
+        /**
+         * Its ICAO type designator, or null if not known.
+         */
+        std::optional<std::string> aircraftType;
+        /**
+         * Its height above mean sea level in feet, to 100, or null if not known.
+         */
+        std::optional<int64_t> altitudeFt;
+        /**
+         * Its true bearing from the camera.
+         */
+        double bearingDeg;
+        std::string callsign;
+        /**
+         * Where it flies to.
+         */
+        std::optional<std::string> destination;
+        double distanceNm;
+        /**
+         * Its true heading, or null if not known.
+         */
+        std::optional<double> headingDeg;
+        /**
+         * Where it flies from, an ICAO code, or null if not known.
+         */
+        std::optional<std::string> origin;
+        /**
+         * taxi: on the ground, and has moved in the last 5 minutes. stand: on the ground otherwise.
+         * departing: on the ground, faster than 30 kt, and hasn't just landed. approach: coming
+         * down below 4,000 ft above the ground, or levelled off since, and until it slows down once
+         * landed. flying: any other in the air. Absent or null if its height isn't known.
+         */
+        std::optional<AircraftPhase> phase;
+    };
+
+    enum class UiSim : int { MSFS, XPLANE };
+
+    enum class UiStateType : int { UI_STATE };
+
+    struct UiView {
+        double headingDeg;
+        std::string icao;
+        /**
+         * Whether it is its airport's default view.
+         */
+        bool isDefault;
+        double latDeg;
+        double lonDeg;
+        std::string name;
+    };
+
+    /**
+     * App to its window: everything the window shows but the log (ADR 0021 rule 4).
+     */
+    struct UiState {
+        /**
+         * The airport the camera is at, or null if that isn't known.
+         */
+        std::optional<std::string> airport;
+        /**
+         * The last request answered, or null before any.
+         */
+        std::optional<UiAnswer> answer;
+        /**
+         * The saved view the held camera is at, or null.
+         */
+        std::optional<BrowserView> at;
+        EsAutoZoom autoZoom;
+        /**
+         * Whether Spyglass holds the sim's camera, or is asking for it.
+         */
+        BrowserCamera camera;
+        /**
+         * The held camera, for the map; null while it isn't held.
+         */
+        std::optional<UiCameraAt> cameraAt;
+        /**
+         * Whether the camera swings to a new aircraft, instead of jumping.
+         */
+        bool cinematic;
+        /**
+         * Whether EuroScope is connected.
+         */
+        bool euroScope;
+        /**
+         * The aircraft Spyglass is told to follow, or null.
+         */
+        std::optional<UiFollowing> following;
+        BrowserLabel label;
+        DeckLabelLook labelLook;
+        /**
+         * Why only the followed aircraft has a label though more were asked for, or null.
+         */
+        std::optional<std::string> labelNote;
+        LabelStyle labelStyle;
+        /**
+         * Why the sim took the camera back, as in `you changed view in MSFS`, until it is taken
+         * again; null otherwise.
+         */
+        std::optional<std::string> lost;
+        /**
+         * The map (ADR 0021 rule 8).
+         */
+        UiMap map;
+        /**
+         * Whether the look keys moved the aircraft off the centre.
+         */
+        bool moved;
+        /**
+         * The aircraft near the held camera, in any direction, the nearest first, and those on
+         * stand after the others.
+         */
+        std::vector<UiAircraft> nearby;
+        /**
+         * Whether it is night in the sim, where the camera is. False if that isn't known.
+         */
+        bool night;
+        /**
+         * The fastest it swings there.
+         */
+        double panDegPerSecond;
+        /**
+         * How far from the camera an aircraft can be followed.
+         */
+        double rangeNm;
+        int64_t seq;
+        /**
+         * The sim connected, or null.
+         */
+        std::optional<UiSim> sim;
+        UiStateType type;
+        int64_t v;
+        /**
+         * The saved views, those of the airport in context first.
+         */
+        std::vector<UiView> views;
+        /**
+         * The zoom the camera shows, to 0.1, or null until it is held.
+         */
+        std::optional<double> zoom;
+    };
+
+    struct UiLogLine {
+        /**
+         * When, in milliseconds since 1970 in UTC.
+         */
+        int64_t at;
+        std::string text;
+    };
+
+    enum class UiLogType : int { UI_LOG };
+
+    /**
+     * App to its window: lines the terminal showed (ADR 0021 rule 4).
+     */
+    struct UiLog {
+        /**
+         * Whether the page is to start its log again with these, as it has just loaded.
+         */
+        bool fresh;
+        std::vector<UiLogLine> lines;
+        UiLogType type;
+        int64_t v;
+    };
 }
 }
 
@@ -978,11 +1338,11 @@ namespace protocol {
     void from_json(const json & j, Intent & x);
     void to_json(json & j, const Intent & x);
 
+    void from_json(const json & j, XplaneGaze & x);
+    void to_json(json & j, const XplaneGaze & x);
+
     void from_json(const json & j, Keys & x);
     void to_json(json & j, const Keys & x);
-
-    void from_json(const json & j, NearbyAircraft & x);
-    void to_json(json & j, const NearbyAircraft & x);
 
     void from_json(const json & j, OtherAircraft & x);
     void to_json(json & j, const OtherAircraft & x);
@@ -995,6 +1355,12 @@ namespace protocol {
 
     void from_json(const json & j, XplaneState & x);
     void to_json(json & j, const XplaneState & x);
+
+    void from_json(const json & j, NearbyAircraft & x);
+    void to_json(json & j, const NearbyAircraft & x);
+
+    void from_json(const json & j, XplaneNearby & x);
+    void to_json(json & j, const XplaneNearby & x);
 
     void from_json(const json & j, LabelFlight & x);
     void to_json(json & j, const LabelFlight & x);
@@ -1065,6 +1431,42 @@ namespace protocol {
     void from_json(const json & j, DeckStatus & x);
     void to_json(json & j, const DeckStatus & x);
 
+    void from_json(const json & j, UiNewMap & x);
+    void to_json(json & j, const UiNewMap & x);
+
+    void from_json(const json & j, UiPress & x);
+    void to_json(json & j, const UiPress & x);
+
+    void from_json(const json & j, UiRequest & x);
+    void to_json(json & j, const UiRequest & x);
+
+    void from_json(const json & j, UiAnswer & x);
+    void to_json(json & j, const UiAnswer & x);
+
+    void from_json(const json & j, UiCameraAt & x);
+    void to_json(json & j, const UiCameraAt & x);
+
+    void from_json(const json & j, UiFollowing & x);
+    void to_json(json & j, const UiFollowing & x);
+
+    void from_json(const json & j, UiMap & x);
+    void to_json(json & j, const UiMap & x);
+
+    void from_json(const json & j, UiAircraft & x);
+    void to_json(json & j, const UiAircraft & x);
+
+    void from_json(const json & j, UiView & x);
+    void to_json(json & j, const UiView & x);
+
+    void from_json(const json & j, UiState & x);
+    void to_json(json & j, const UiState & x);
+
+    void from_json(const json & j, UiLogLine & x);
+    void to_json(json & j, const UiLogLine & x);
+
+    void from_json(const json & j, UiLog & x);
+    void to_json(json & j, const UiLog & x);
+
     void from_json(const json & j, Others & x);
     void to_json(json & j, const Others & x);
 
@@ -1082,6 +1484,9 @@ namespace protocol {
 
     void from_json(const json & j, XplaneStateType & x);
     void to_json(json & j, const XplaneStateType & x);
+
+    void from_json(const json & j, XplaneNearbyType & x);
+    void to_json(json & j, const XplaneNearbyType & x);
 
     void from_json(const json & j, LabelStyle & x);
     void to_json(json & j, const LabelStyle & x);
@@ -1131,6 +1536,18 @@ namespace protocol {
     void from_json(const json & j, DeckStatusType & x);
     void to_json(json & j, const DeckStatusType & x);
 
+    void from_json(const json & j, UiRequestType & x);
+    void to_json(json & j, const UiRequestType & x);
+
+    void from_json(const json & j, UiSim & x);
+    void to_json(json & j, const UiSim & x);
+
+    void from_json(const json & j, UiStateType & x);
+    void to_json(json & j, const UiStateType & x);
+
+    void from_json(const json & j, UiLogType & x);
+    void to_json(json & j, const UiLogType & x);
+
     inline void from_json(const json & j, Nudge& x) {
         if (!j.is_object()) throw std::runtime_error("Expected object");
         x.rightShare = j.at("rightShare").get<double>();
@@ -1171,7 +1588,7 @@ namespace protocol {
         x.autoZoom = get_stack_optional<double>(j, "autoZoom");
         x.cutToTarget = get_stack_optional<bool>(j, "cutToTarget");
         x.hold = j.at("hold").get<bool>();
-        x.nearby = get_stack_optional<bool>(j, "nearby");
+        x.nearbyNm = get_stack_optional<double>(j, "nearbyNm");
         x.nudge = j.at("nudge").get<Nudge>();
         x.others = get_stack_optional<Others>(j, "others");
         x.panDegPerSecond = get_stack_optional<double>(j, "panDegPerSecond");
@@ -1190,7 +1607,7 @@ namespace protocol {
         j["autoZoom"] = x.autoZoom;
         j["cutToTarget"] = x.cutToTarget;
         j["hold"] = x.hold;
-        j["nearby"] = x.nearby;
+        j["nearbyNm"] = x.nearbyNm;
         j["nudge"] = x.nudge;
         j["others"] = x.others;
         j["panDegPerSecond"] = x.panDegPerSecond;
@@ -1199,6 +1616,18 @@ namespace protocol {
         j["type"] = x.type;
         j["v"] = x.v;
         j["view"] = x.view;
+    }
+
+    inline void from_json(const json & j, XplaneGaze& x) {
+        if (!j.is_object()) throw std::runtime_error("Expected object");
+        x.headingDeg = j.at("headingDeg").get<double>();
+        x.widthDeg = j.at("widthDeg").get<double>();
+    }
+
+    inline void to_json(json & j, const XplaneGaze & x) {
+        j = json::object();
+        j["headingDeg"] = x.headingDeg;
+        j["widthDeg"] = x.widthDeg;
     }
 
     inline void from_json(const json & j, Keys& x) {
@@ -1225,24 +1654,6 @@ namespace protocol {
         j["lookUp"] = x.lookUp;
         j["zoomIn"] = x.zoomIn;
         j["zoomOut"] = x.zoomOut;
-    }
-
-    inline void from_json(const json & j, NearbyAircraft& x) {
-        if (!j.is_object()) throw std::runtime_error("Expected object");
-        x.aircraftType = get_stack_optional<std::string>(j, "aircraftType");
-        x.callsign = j.at("callsign").get<std::string>();
-        x.headingDeg = get_stack_optional<double>(j, "headingDeg");
-        x.phase = get_stack_optional<AircraftPhase>(j, "phase");
-        x.rangeM = j.at("rangeM").get<double>();
-    }
-
-    inline void to_json(json & j, const NearbyAircraft & x) {
-        j = json::object();
-        j["aircraftType"] = x.aircraftType;
-        j["callsign"] = x.callsign;
-        j["headingDeg"] = x.headingDeg;
-        j["phase"] = x.phase;
-        j["rangeM"] = x.rangeM;
     }
 
     inline void from_json(const json & j, OtherAircraft& x) {
@@ -1315,8 +1726,8 @@ namespace protocol {
         x.appliedSeq = get_stack_optional<int64_t>(j, "appliedSeq");
         x.camera = j.at("camera").get<CameraHold>();
         x.drawsLabels = get_stack_optional<bool>(j, "drawsLabels");
+        x.gaze = get_stack_optional<XplaneGaze>(j, "gaze");
         x.keys = j.at("keys").get<Keys>();
-        x.nearby = get_stack_optional<std::vector<NearbyAircraft>>(j, "nearby");
         x.others = get_stack_optional<OthersReport>(j, "others");
         if (j.find("seq") != j.end() && !j.at("seq").is_number_integer()) throw std::runtime_error("Expected integer");
         x.seq = j.at("seq").get<int64_t>();
@@ -1333,14 +1744,52 @@ namespace protocol {
         j["appliedSeq"] = x.appliedSeq;
         j["camera"] = x.camera;
         j["drawsLabels"] = x.drawsLabels;
+        j["gaze"] = x.gaze;
         j["keys"] = x.keys;
-        j["nearby"] = x.nearby;
         j["others"] = x.others;
         j["seq"] = x.seq;
         j["target"] = x.target;
         j["type"] = x.type;
         j["v"] = x.v;
         j["view"] = x.view;
+    }
+
+    inline void from_json(const json & j, NearbyAircraft& x) {
+        if (!j.is_object()) throw std::runtime_error("Expected object");
+        x.aircraftType = get_stack_optional<std::string>(j, "aircraftType");
+        x.altM = j.at("altM").get<double>();
+        x.bearingDeg = j.at("bearingDeg").get<double>();
+        x.callsign = j.at("callsign").get<std::string>();
+        x.headingDeg = get_stack_optional<double>(j, "headingDeg");
+        x.phase = get_stack_optional<AircraftPhase>(j, "phase");
+        x.rangeM = j.at("rangeM").get<double>();
+    }
+
+    inline void to_json(json & j, const NearbyAircraft & x) {
+        j = json::object();
+        j["aircraftType"] = x.aircraftType;
+        j["altM"] = x.altM;
+        j["bearingDeg"] = x.bearingDeg;
+        j["callsign"] = x.callsign;
+        j["headingDeg"] = x.headingDeg;
+        j["phase"] = x.phase;
+        j["rangeM"] = x.rangeM;
+    }
+
+    inline void from_json(const json & j, XplaneNearby& x) {
+        if (!j.is_object()) throw std::runtime_error("Expected object");
+        if (j.at("aircraft").size() > 60) throw std::runtime_error("Too many items");
+        x.aircraft = j.at("aircraft").get<std::vector<NearbyAircraft>>();
+        x.type = j.at("type").get<XplaneNearbyType>();
+        if (j.find("v") != j.end() && !j.at("v").is_number_integer()) throw std::runtime_error("Expected integer");
+        x.v = j.at("v").get<int64_t>();
+    }
+
+    inline void to_json(json & j, const XplaneNearby & x) {
+        j = json::object();
+        j["aircraft"] = x.aircraft;
+        j["type"] = x.type;
+        j["v"] = x.v;
     }
 
     inline void from_json(const json & j, LabelFlight& x) {
@@ -1423,6 +1872,7 @@ namespace protocol {
         x.cinematic = get_stack_optional<bool>(j, "cinematic");
         x.panDegPerSecond = get_stack_optional<double>(j, "panDegPerSecond");
         x.rangeNm = get_stack_optional<double>(j, "rangeNm");
+        x.voiceStaySeconds = get_stack_optional<double>(j, "voiceStaySeconds");
     }
 
     inline void to_json(json & j, const SavedViews & x) {
@@ -1431,6 +1881,7 @@ namespace protocol {
         j["cinematic"] = x.cinematic;
         j["panDegPerSecond"] = x.panDegPerSecond;
         j["rangeNm"] = x.rangeNm;
+        j["voiceStaySeconds"] = x.voiceStaySeconds;
     }
 
     inline void from_json(const json & j, EsFlight& x) {
@@ -1465,6 +1916,8 @@ namespace protocol {
         x.panDegPerSecond = get_stack_optional<double>(j, "panDegPerSecond");
         x.rangeNm = get_stack_optional<double>(j, "rangeNm");
         x.view = get_stack_optional<std::string>(j, "view");
+        x.voice = get_stack_optional<bool>(j, "voice");
+        x.voiceStaySeconds = get_stack_optional<double>(j, "voiceStaySeconds");
     }
 
     inline void to_json(json & j, const EsCommand & x) {
@@ -1481,6 +1934,8 @@ namespace protocol {
         j["panDegPerSecond"] = x.panDegPerSecond;
         j["rangeNm"] = x.rangeNm;
         j["view"] = x.view;
+        j["voice"] = x.voice;
+        j["voiceStaySeconds"] = x.voiceStaySeconds;
     }
 
     inline void from_json(const json & j, EsRequest& x) {
@@ -1491,6 +1946,7 @@ namespace protocol {
         x.requestId = j.at("requestId").get<int64_t>();
         if (j.find("seq") != j.end() && !j.at("seq").is_number_integer()) throw std::runtime_error("Expected integer");
         x.seq = j.at("seq").get<int64_t>();
+        x.transmitting = get_stack_optional<std::vector<std::string>>(j, "transmitting");
         x.type = j.at("type").get<EsRequestType>();
         if (j.find("v") != j.end() && !j.at("v").is_number_integer()) throw std::runtime_error("Expected integer");
         x.v = j.at("v").get<int64_t>();
@@ -1502,6 +1958,7 @@ namespace protocol {
         j["request"] = x.request;
         j["requestId"] = x.requestId;
         j["seq"] = x.seq;
+        j["transmitting"] = x.transmitting;
         j["type"] = x.type;
         j["v"] = x.v;
     }
@@ -1865,6 +2322,294 @@ namespace protocol {
         j["zoom"] = x.zoom;
     }
 
+    inline void from_json(const json & j, UiNewMap& x) {
+        if (!j.is_object()) throw std::runtime_error("Expected object");
+        x.rangeNm = j.at("rangeNm").get<double>();
+        if (j.at("rangesNm").size() < 4) throw std::runtime_error("Too few items");
+        if (j.at("rangesNm").size() > 4) throw std::runtime_error("Too many items");
+        x.rangesNm = j.at("rangesNm").get<std::vector<double>>();
+        x.shown = j.at("shown").get<bool>();
+    }
+
+    inline void to_json(json & j, const UiNewMap & x) {
+        j = json::object();
+        j["rangeNm"] = x.rangeNm;
+        j["rangesNm"] = x.rangesNm;
+        j["shown"] = x.shown;
+    }
+
+    inline void from_json(const json & j, UiPress& x) {
+        if (!j.is_object()) throw std::runtime_error("Expected object");
+        if (j.find("lookRight") != j.end() && !j.at("lookRight").is_number_integer()) throw std::runtime_error("Expected integer");
+        x.lookRight = j.at("lookRight").get<int64_t>();
+        if (j.find("lookUp") != j.end() && !j.at("lookUp").is_number_integer()) throw std::runtime_error("Expected integer");
+        x.lookUp = j.at("lookUp").get<int64_t>();
+        if (j.find("zoomIn") != j.end() && !j.at("zoomIn").is_number_integer()) throw std::runtime_error("Expected integer");
+        x.zoomIn = j.at("zoomIn").get<int64_t>();
+    }
+
+    inline void to_json(json & j, const UiPress & x) {
+        j = json::object();
+        j["lookRight"] = x.lookRight;
+        j["lookUp"] = x.lookUp;
+        j["zoomIn"] = x.zoomIn;
+    }
+
+    inline void from_json(const json & j, UiRequest& x) {
+        if (!j.is_object()) throw std::runtime_error("Expected object");
+        j.at("command");
+        x.command = get_stack_optional<std::string>(j, "command");
+        if (j.find("id") != j.end() && !j.at("id").is_number_integer()) throw std::runtime_error("Expected integer");
+        x.id = j.at("id").get<int64_t>();
+        j.at("map");
+        x.map = get_stack_optional<UiNewMap>(j, "map");
+        j.at("press");
+        x.press = get_stack_optional<UiPress>(j, "press");
+        x.type = j.at("type").get<UiRequestType>();
+        if (j.find("v") != j.end() && !j.at("v").is_number_integer()) throw std::runtime_error("Expected integer");
+        x.v = j.at("v").get<int64_t>();
+    }
+
+    inline void to_json(json & j, const UiRequest & x) {
+        j = json::object();
+        j["command"] = x.command;
+        j["id"] = x.id;
+        j["map"] = x.map;
+        j["press"] = x.press;
+        j["type"] = x.type;
+        j["v"] = x.v;
+    }
+
+    inline void from_json(const json & j, UiAnswer& x) {
+        if (!j.is_object()) throw std::runtime_error("Expected object");
+        if (j.find("id") != j.end() && !j.at("id").is_number_integer()) throw std::runtime_error("Expected integer");
+        x.id = j.at("id").get<int64_t>();
+        if (j.at("lines").size() > 100) throw std::runtime_error("Too many items");
+        x.lines = j.at("lines").get<std::vector<std::string>>();
+    }
+
+    inline void to_json(json & j, const UiAnswer & x) {
+        j = json::object();
+        j["id"] = x.id;
+        j["lines"] = x.lines;
+    }
+
+    inline void from_json(const json & j, UiCameraAt& x) {
+        if (!j.is_object()) throw std::runtime_error("Expected object");
+        x.headingDeg = j.at("headingDeg").get<double>();
+        x.latDeg = j.at("latDeg").get<double>();
+        x.lonDeg = j.at("lonDeg").get<double>();
+        x.widthDeg = j.at("widthDeg").get<double>();
+    }
+
+    inline void to_json(json & j, const UiCameraAt & x) {
+        j = json::object();
+        j["headingDeg"] = x.headingDeg;
+        j["latDeg"] = x.latDeg;
+        j["lonDeg"] = x.lonDeg;
+        j["widthDeg"] = x.widthDeg;
+    }
+
+    inline void from_json(const json & j, UiFollowing& x) {
+        if (!j.is_object()) throw std::runtime_error("Expected object");
+        j.at("aircraftType");
+        x.aircraftType = get_stack_optional<std::string>(j, "aircraftType");
+        j.at("altitudeFt");
+        x.altitudeFt = get_stack_optional<int64_t>(j, "altitudeFt");
+        x.callsign = j.at("callsign").get<std::string>();
+        j.at("destination");
+        x.destination = get_stack_optional<std::string>(j, "destination");
+        j.at("distanceNm");
+        x.distanceNm = get_stack_optional<double>(j, "distanceNm");
+        x.found = j.at("found").get<bool>();
+        j.at("origin");
+        x.origin = get_stack_optional<std::string>(j, "origin");
+        x.phase = get_stack_optional<AircraftPhase>(j, "phase");
+    }
+
+    inline void to_json(json & j, const UiFollowing & x) {
+        j = json::object();
+        j["aircraftType"] = x.aircraftType;
+        j["altitudeFt"] = x.altitudeFt;
+        j["callsign"] = x.callsign;
+        j["destination"] = x.destination;
+        j["distanceNm"] = x.distanceNm;
+        j["found"] = x.found;
+        j["origin"] = x.origin;
+        j["phase"] = x.phase;
+    }
+
+    inline void from_json(const json & j, UiMap& x) {
+        if (!j.is_object()) throw std::runtime_error("Expected object");
+        x.rangeNm = j.at("rangeNm").get<double>();
+        if (j.at("rangesNm").size() < 4) throw std::runtime_error("Too few items");
+        if (j.at("rangesNm").size() > 4) throw std::runtime_error("Too many items");
+        x.rangesNm = j.at("rangesNm").get<std::vector<double>>();
+        x.shown = j.at("shown").get<bool>();
+    }
+
+    inline void to_json(json & j, const UiMap & x) {
+        j = json::object();
+        j["rangeNm"] = x.rangeNm;
+        j["rangesNm"] = x.rangesNm;
+        j["shown"] = x.shown;
+    }
+
+    inline void from_json(const json & j, UiAircraft& x) {
+        if (!j.is_object()) throw std::runtime_error("Expected object");
+        j.at("aircraftType");
+        x.aircraftType = get_stack_optional<std::string>(j, "aircraftType");
+        j.at("altitudeFt");
+        x.altitudeFt = get_stack_optional<int64_t>(j, "altitudeFt");
+        x.bearingDeg = j.at("bearingDeg").get<double>();
+        x.callsign = j.at("callsign").get<std::string>();
+        j.at("destination");
+        x.destination = get_stack_optional<std::string>(j, "destination");
+        x.distanceNm = j.at("distanceNm").get<double>();
+        j.at("headingDeg");
+        x.headingDeg = get_stack_optional<double>(j, "headingDeg");
+        j.at("origin");
+        x.origin = get_stack_optional<std::string>(j, "origin");
+        j.at("phase");
+        x.phase = get_stack_optional<AircraftPhase>(j, "phase");
+    }
+
+    inline void to_json(json & j, const UiAircraft & x) {
+        j = json::object();
+        j["aircraftType"] = x.aircraftType;
+        j["altitudeFt"] = x.altitudeFt;
+        j["bearingDeg"] = x.bearingDeg;
+        j["callsign"] = x.callsign;
+        j["destination"] = x.destination;
+        j["distanceNm"] = x.distanceNm;
+        j["headingDeg"] = x.headingDeg;
+        j["origin"] = x.origin;
+        j["phase"] = x.phase;
+    }
+
+    inline void from_json(const json & j, UiView& x) {
+        if (!j.is_object()) throw std::runtime_error("Expected object");
+        x.headingDeg = j.at("headingDeg").get<double>();
+        x.icao = j.at("icao").get<std::string>();
+        x.isDefault = j.at("isDefault").get<bool>();
+        x.latDeg = j.at("latDeg").get<double>();
+        x.lonDeg = j.at("lonDeg").get<double>();
+        x.name = j.at("name").get<std::string>();
+    }
+
+    inline void to_json(json & j, const UiView & x) {
+        j = json::object();
+        j["headingDeg"] = x.headingDeg;
+        j["icao"] = x.icao;
+        j["isDefault"] = x.isDefault;
+        j["latDeg"] = x.latDeg;
+        j["lonDeg"] = x.lonDeg;
+        j["name"] = x.name;
+    }
+
+    inline void from_json(const json & j, UiState& x) {
+        if (!j.is_object()) throw std::runtime_error("Expected object");
+        j.at("airport");
+        x.airport = get_stack_optional<std::string>(j, "airport");
+        j.at("answer");
+        x.answer = get_stack_optional<UiAnswer>(j, "answer");
+        j.at("at");
+        x.at = get_stack_optional<BrowserView>(j, "at");
+        x.autoZoom = j.at("autoZoom").get<EsAutoZoom>();
+        x.camera = j.at("camera").get<BrowserCamera>();
+        j.at("cameraAt");
+        x.cameraAt = get_stack_optional<UiCameraAt>(j, "cameraAt");
+        x.cinematic = j.at("cinematic").get<bool>();
+        x.euroScope = j.at("euroScope").get<bool>();
+        j.at("following");
+        x.following = get_stack_optional<UiFollowing>(j, "following");
+        x.label = j.at("label").get<BrowserLabel>();
+        x.labelLook = j.at("labelLook").get<DeckLabelLook>();
+        j.at("labelNote");
+        x.labelNote = get_stack_optional<std::string>(j, "labelNote");
+        x.labelStyle = j.at("labelStyle").get<LabelStyle>();
+        j.at("lost");
+        x.lost = get_stack_optional<std::string>(j, "lost");
+        x.map = j.at("map").get<UiMap>();
+        x.moved = j.at("moved").get<bool>();
+        if (j.at("nearby").size() > 60) throw std::runtime_error("Too many items");
+        x.nearby = j.at("nearby").get<std::vector<UiAircraft>>();
+        x.night = j.at("night").get<bool>();
+        x.panDegPerSecond = j.at("panDegPerSecond").get<double>();
+        x.rangeNm = j.at("rangeNm").get<double>();
+        if (j.find("seq") != j.end() && !j.at("seq").is_number_integer()) throw std::runtime_error("Expected integer");
+        x.seq = j.at("seq").get<int64_t>();
+        j.at("sim");
+        x.sim = get_stack_optional<UiSim>(j, "sim");
+        x.type = j.at("type").get<UiStateType>();
+        if (j.find("v") != j.end() && !j.at("v").is_number_integer()) throw std::runtime_error("Expected integer");
+        x.v = j.at("v").get<int64_t>();
+        if (j.at("views").size() > 200) throw std::runtime_error("Too many items");
+        x.views = j.at("views").get<std::vector<UiView>>();
+        j.at("zoom");
+        x.zoom = get_stack_optional<double>(j, "zoom");
+    }
+
+    inline void to_json(json & j, const UiState & x) {
+        j = json::object();
+        j["airport"] = x.airport;
+        j["answer"] = x.answer;
+        j["at"] = x.at;
+        j["autoZoom"] = x.autoZoom;
+        j["camera"] = x.camera;
+        j["cameraAt"] = x.cameraAt;
+        j["cinematic"] = x.cinematic;
+        j["euroScope"] = x.euroScope;
+        j["following"] = x.following;
+        j["label"] = x.label;
+        j["labelLook"] = x.labelLook;
+        j["labelNote"] = x.labelNote;
+        j["labelStyle"] = x.labelStyle;
+        j["lost"] = x.lost;
+        j["map"] = x.map;
+        j["moved"] = x.moved;
+        j["nearby"] = x.nearby;
+        j["night"] = x.night;
+        j["panDegPerSecond"] = x.panDegPerSecond;
+        j["rangeNm"] = x.rangeNm;
+        j["seq"] = x.seq;
+        j["sim"] = x.sim;
+        j["type"] = x.type;
+        j["v"] = x.v;
+        j["views"] = x.views;
+        j["zoom"] = x.zoom;
+    }
+
+    inline void from_json(const json & j, UiLogLine& x) {
+        if (!j.is_object()) throw std::runtime_error("Expected object");
+        if (j.find("at") != j.end() && !j.at("at").is_number_integer()) throw std::runtime_error("Expected integer");
+        x.at = j.at("at").get<int64_t>();
+        x.text = j.at("text").get<std::string>();
+    }
+
+    inline void to_json(json & j, const UiLogLine & x) {
+        j = json::object();
+        j["at"] = x.at;
+        j["text"] = x.text;
+    }
+
+    inline void from_json(const json & j, UiLog& x) {
+        if (!j.is_object()) throw std::runtime_error("Expected object");
+        x.fresh = j.at("fresh").get<bool>();
+        x.lines = j.at("lines").get<std::vector<UiLogLine>>();
+        x.type = j.at("type").get<UiLogType>();
+        if (j.find("v") != j.end() && !j.at("v").is_number_integer()) throw std::runtime_error("Expected integer");
+        x.v = j.at("v").get<int64_t>();
+    }
+
+    inline void to_json(json & j, const UiLog & x) {
+        j = json::object();
+        j["fresh"] = x.fresh;
+        j["lines"] = x.lines;
+        j["type"] = x.type;
+        j["v"] = x.v;
+    }
+
     inline void from_json(const json & j, Others & x) {
         if (j == "active") x = Others::ACTIVE;
         else if (j == "all") x = Others::ALL;
@@ -1955,6 +2700,18 @@ namespace protocol {
         }
     }
 
+    inline void from_json(const json & j, XplaneNearbyType & x) {
+        if (j == "xplaneNearby") x = XplaneNearbyType::XPLANE_NEARBY;
+        else { throw std::runtime_error("Cannot deserialize to enumeration \"XplaneNearbyType\""); }
+    }
+
+    inline void to_json(json & j, const XplaneNearbyType & x) {
+        switch (x) {
+            case XplaneNearbyType::XPLANE_NEARBY: j = "xplaneNearby"; break;
+            default: throw std::runtime_error("Unexpected value in enumeration \"XplaneNearbyType\": " + std::to_string(static_cast<int>(x)));
+        }
+    }
+
     inline void from_json(const json & j, LabelStyle & x) {
         if (j == "card") x = LabelStyle::CARD;
         else if (j == "radar") x = LabelStyle::RADAR;
@@ -2006,6 +2763,7 @@ namespace protocol {
             {"range", EsRequestKind::RANGE},
             {"autozoom", EsRequestKind::AUTOZOOM},
             {"cinematic", EsRequestKind::CINEMATIC},
+            {"voice", EsRequestKind::VOICE},
             {"position", EsRequestKind::POSITION},
             {"positionSave", EsRequestKind::POSITION_SAVE},
             {"positionLoad", EsRequestKind::POSITION_LOAD},
@@ -2032,6 +2790,7 @@ namespace protocol {
             case EsRequestKind::RANGE: j = "range"; break;
             case EsRequestKind::AUTOZOOM: j = "autozoom"; break;
             case EsRequestKind::CINEMATIC: j = "cinematic"; break;
+            case EsRequestKind::VOICE: j = "voice"; break;
             case EsRequestKind::POSITION: j = "position"; break;
             case EsRequestKind::POSITION_SAVE: j = "positionSave"; break;
             case EsRequestKind::POSITION_LOAD: j = "positionLoad"; break;
@@ -2218,6 +2977,56 @@ namespace protocol {
         switch (x) {
             case DeckStatusType::DECK_STATUS: j = "deckStatus"; break;
             default: throw std::runtime_error("Unexpected value in enumeration \"DeckStatusType\": " + std::to_string(static_cast<int>(x)));
+        }
+    }
+
+    inline void from_json(const json & j, UiRequestType & x) {
+        if (j == "uiRequest") x = UiRequestType::UI_REQUEST;
+        else { throw std::runtime_error("Cannot deserialize to enumeration \"UiRequestType\""); }
+    }
+
+    inline void to_json(json & j, const UiRequestType & x) {
+        switch (x) {
+            case UiRequestType::UI_REQUEST: j = "uiRequest"; break;
+            default: throw std::runtime_error("Unexpected value in enumeration \"UiRequestType\": " + std::to_string(static_cast<int>(x)));
+        }
+    }
+
+    inline void from_json(const json & j, UiSim & x) {
+        if (j == "msfs") x = UiSim::MSFS;
+        else if (j == "xplane") x = UiSim::XPLANE;
+        else { throw std::runtime_error("Cannot deserialize to enumeration \"UiSim\""); }
+    }
+
+    inline void to_json(json & j, const UiSim & x) {
+        switch (x) {
+            case UiSim::MSFS: j = "msfs"; break;
+            case UiSim::XPLANE: j = "xplane"; break;
+            default: throw std::runtime_error("Unexpected value in enumeration \"UiSim\": " + std::to_string(static_cast<int>(x)));
+        }
+    }
+
+    inline void from_json(const json & j, UiStateType & x) {
+        if (j == "uiState") x = UiStateType::UI_STATE;
+        else { throw std::runtime_error("Cannot deserialize to enumeration \"UiStateType\""); }
+    }
+
+    inline void to_json(json & j, const UiStateType & x) {
+        switch (x) {
+            case UiStateType::UI_STATE: j = "uiState"; break;
+            default: throw std::runtime_error("Unexpected value in enumeration \"UiStateType\": " + std::to_string(static_cast<int>(x)));
+        }
+    }
+
+    inline void from_json(const json & j, UiLogType & x) {
+        if (j == "uiLog") x = UiLogType::UI_LOG;
+        else { throw std::runtime_error("Cannot deserialize to enumeration \"UiLogType\""); }
+    }
+
+    inline void to_json(json & j, const UiLogType & x) {
+        switch (x) {
+            case UiLogType::UI_LOG: j = "uiLog"; break;
+            default: throw std::runtime_error("Unexpected value in enumeration \"UiLogType\": " + std::to_string(static_cast<int>(x)));
         }
     }
 }

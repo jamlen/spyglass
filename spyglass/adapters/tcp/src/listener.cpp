@@ -2,6 +2,7 @@
 
 #include <utility>
 
+#include "prepare.h"
 #include "spyglass/sockets/platform.h"
 
 namespace spyglass::tcp {
@@ -23,7 +24,6 @@ bool preparePort(SOCKET s) {
     const BOOL on = TRUE;
     return setsockopt(s, SOL_SOCKET, SO_EXCLUSIVEADDRUSE, reinterpret_cast<const char*>(&on), sizeof on) == 0;
 }
-bool prepareStream(SOCKET) { return true; }
 #else
 constexpr int kEndOfWriting = SHUT_WR;
 bool isGone(int error) { return error == ECONNABORTED; }
@@ -33,16 +33,10 @@ bool preparePort(int s) {
     const int on = 1;
     return setsockopt(s, SOL_SOCKET, SO_REUSEADDR, &on, sizeof on) == 0;
 }
-// Writing to a connection the browser closed must fail, not end Spyglass with SIGPIPE.
 #ifdef __APPLE__
 constexpr int kSendFlags = 0;
-bool prepareStream(int s) {
-    const int on = 1;
-    return setsockopt(s, SOL_SOCKET, SO_NOSIGPIPE, &on, sizeof on) == 0;
-}
 #else
 constexpr int kSendFlags = MSG_NOSIGNAL;
-bool prepareStream(int) { return true; }
 #endif
 #endif
 

@@ -26,7 +26,7 @@ std::string helpText() {
            "usage: " +
            std::string(kUsage) +
            "\n\n"
-           "--window also opens a window. It is a trial, and only measures itself so far.\n\n"
+           "--window also opens a window, a trial of what will replace the terminal.\n\n"
            "Run it without options, then type these commands:\n" +
            console::helpText();
 }

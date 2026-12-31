@@ -139,12 +139,12 @@ TEST_CASE("autozoom from EuroScope sets auto-zoom") {
 TEST_CASE("autozoom on from EuroScope zooms with room around the target") {
     Controller c = holding();
     c.received(esAutoZoom(kFirstId, protocol::EsAutoZoom::ON), kT0);
-    CHECK(c.outgoing(kT0)->autoZoom == rig::kAutoZoomShare);
+    CHECK(c.outgoing(kT0)->autoZoom == rig::kWideShare);
 }
 
 TEST_CASE("autozoom off from EuroScope stops auto-zoom") {
     Controller c = holding();
-    c.command(console::AutoZoom{console::AutoZoomMode::On}, kT0);
+    c.command(console::AutoZoom{console::AutoZoomMode::Wide}, kT0);
     c.received(esAutoZoom(kFirstId, protocol::EsAutoZoom::OFF), kT0);
     CHECK_FALSE(c.outgoing(kT0)->autoZoom.has_value());
 }
@@ -645,6 +645,7 @@ TEST_CASE("saved views far from the camera aren't sent") {
             std::nullopt, "EGCC", {{"tower", protocol::View{124.9, 240, 53.361379, -2.271891, -3, 4}}}}},
         std::nullopt,
         std::nullopt,
+        std::nullopt,
         std::nullopt});
     withPlugin(c);
     CHECK_FALSE(c.esStatus(kT0 + 2s)->views.has_value());
@@ -656,8 +657,11 @@ TEST_CASE("at most 16 saved views are sent, the nearest") {
     for (int i = 0; i < 20; ++i)
         views.push_back(
             {"v" + std::to_string(i), protocol::View{100, 0, 51.154355 + i * 0.001, -0.183988, 0, 1}});
-    c.load(protocol::SavedViews{
-        {protocol::AirportViews{std::nullopt, "EGKK", views}}, std::nullopt, std::nullopt, std::nullopt});
+    c.load(protocol::SavedViews{{protocol::AirportViews{std::nullopt, "EGKK", views}},
+                                std::nullopt,
+                                std::nullopt,
+                                std::nullopt,
+                                std::nullopt});
     withPlugin(c);
     const auto sent = *c.esStatus(kT0 + 2s)->views;
     CHECK((sent.size() == app::kEsMaxViews && sent.back().name == "v15"));
@@ -894,7 +898,7 @@ TEST_CASE("label all tags the other aircraft X-Plane's plugin reports") {
 }
 TEST_CASE("the X-Plane plugin is asked for the aircraft the labels are for") {
     Controller c = following();
-    CHECK_FALSE(c.outgoing(kT0)->others);
+    CHECK_FALSE(c.outgoing(kT0 + 1s)->others);
     const auto asked = [&](console::LabelMode mode) {
         c.command(console::Label{mode}, kT0);
         return c.outgoing(kT0).value().others;

@@ -8,6 +8,7 @@
 #include <stdexcept>
 #include <tuple>
 #include <type_traits>
+#include <utility>
 
 #include "spyglass/label/names.h"
 #include "spyglass/link/link.h"
@@ -26,6 +27,7 @@ std::string simName(Sim s) { return s == Sim::XPlane ? "X-Plane" : "MSFS"; }
 std::string linkName(Sim s) { return s == Sim::XPlane ? "X-Plane plugin" : "MSFS"; }
 
 constexpr double kMetresPerNm = 1852.0;
+constexpr double kMetresPerFoot = 0.3048;
 
 template <class... Fs>
 struct Overloaded : Fs... {
@@ -109,7 +111,7 @@ bool sameContent(const protocol::Intent& a, const protocol::Intent& b) {
     return a.hold == b.hold && a.acquireId == b.acquireId && a.autoZoom == b.autoZoom &&
            a.cutToTarget == b.cutToTarget && a.nudge.rightShare == b.nudge.rightShare &&
            a.nudge.upShare == b.nudge.upShare && a.target == b.target && a.others == b.others &&
-           a.nearby == b.nearby && a.panDegPerSecond == b.panDegPerSecond && sameView(a.view, b.view);
+           a.nearbyNm == b.nearbyNm && a.panDegPerSecond == b.panDegPerSecond && sameView(a.view, b.view);
 }
 
 bool sameFlight(const protocol::LabelFlight& a, const protocol::LabelFlight& b) {
@@ -128,8 +130,8 @@ std::string modeName(console::AutoZoomMode mode) {
     switch (mode) {
         case console::AutoZoomMode::Off:
             return "off";
-        case console::AutoZoomMode::On:
-            return "on";
+        case console::AutoZoomMode::Wide:
+            return "wide";
         case console::AutoZoomMode::Spotter:
             return "spotter";
     }
@@ -140,8 +142,8 @@ std::optional<double> shareFor(console::AutoZoomMode mode) {
     switch (mode) {
         case console::AutoZoomMode::Off:
             return std::nullopt;
-        case console::AutoZoomMode::On:
-            return rig::kAutoZoomShare;
+        case console::AutoZoomMode::Wide:
+            return rig::kWideShare;
         case console::AutoZoomMode::Spotter:
             return rig::kSpotterShare;
     }
@@ -177,8 +179,8 @@ std::string autoZoomText(console::AutoZoomMode mode) {
     switch (mode) {
         case console::AutoZoomMode::Off:
             return "auto-zoom off: the zoom is the view's";
-        case console::AutoZoomMode::On:
-            return "auto-zoom on: the zoom follows the target's distance";
+        case console::AutoZoomMode::Wide:
+            return "auto-zoom wide: the zoom follows the target's distance, with room around it";
         case console::AutoZoomMode::Spotter:
             return "auto-zoom spotter: the zoom follows the target's distance, close up";
     }
@@ -194,6 +196,10 @@ std::string typed(double value) {
 }
 
 std::string speedText(double degPerSecond) { return "at up to " + typed(degPerSecond) + " degrees a second"; }
+
+std::string stayText(double seconds) {
+    return "for at least " + typed(seconds) + (seconds == 1 ? " second" : " seconds") + " each";
+}
 
 std::string cinematicText(bool on, double degPerSecond) {
     return on ? "cinematic on: the camera swings to a new aircraft, " + speedText(degPerSecond)
@@ -271,7 +277,7 @@ console::AutoZoomMode modeFor(protocol::EsAutoZoom setting) {
         case protocol::EsAutoZoom::OFF:
             return console::AutoZoomMode::Off;
         case protocol::EsAutoZoom::ON:
-            return console::AutoZoomMode::On;
+            return console::AutoZoomMode::Wide;
         case protocol::EsAutoZoom::SPOTTER:
             return console::AutoZoomMode::Spotter;
     }
@@ -308,7 +314,7 @@ protocol::EsAutoZoom toBrowser(console::AutoZoomMode mode) {
     switch (mode) {
         case console::AutoZoomMode::Off:
             return protocol::EsAutoZoom::OFF;
-        case console::AutoZoomMode::On:
+        case console::AutoZoomMode::Wide:
             return protocol::EsAutoZoom::ON;
         case console::AutoZoomMode::Spotter:
             return protocol::EsAutoZoom::SPOTTER;
@@ -386,6 +392,15 @@ protocol::DeckLabelLook toDeck(console::LabelLook look) {
     }
     throw std::invalid_argument("[APP-LABEL-LOOK] unknown label look");
 }
+
+// To the 0.1 NM a deck's key or the window shows, so that neither is drawn again for less.
+// As the window shows a height: in feet, to 100.
+std::optional<std::int64_t> shownFeet(std::optional<double> metres) {
+    if (!metres || !std::isfinite(*metres)) return std::nullopt;
+    return std::llround(*metres / kMetresPerFoot / 100) * 100;
+}
+
+double shownNm(double metres) { return std::round(metres / kMetresPerNm * 10) / 10; }
 
 // A true heading to 5 degrees, from 0 to 355: a small icon shows no less.
 double wholeHeading(double deg) {
@@ -518,6 +533,9 @@ std::string requestText(const protocol::EsCommand& r) {
         case protocol::EsRequestKind::CINEMATIC:
             if (r.panDegPerSecond) return "cinematic " + typed(*r.panDegPerSecond);
             return r.cinematic ? std::string("cinematic ") + (*r.cinematic ? "on" : "off") : "cinematic";
+        case protocol::EsRequestKind::VOICE:
+            if (r.voiceStaySeconds) return "voice " + typed(*r.voiceStaySeconds);
+            return r.voice ? std::string("voice ") + (*r.voice ? "on" : "off") : "voice";
         case protocol::EsRequestKind::RANGE:
             return r.rangeNm ? "range " + typed(*r.rangeNm) : "range";
         case protocol::EsRequestKind::LABEL:
@@ -614,7 +632,7 @@ Controller::Controller(session::Range range, std::int64_t lastAcquireId, Sim idl
                .autoZoom = std::nullopt,
                .cutToTarget = false,
                .hold = false,
-               .nearby = std::nullopt,
+               .nearbyNm = std::nullopt,
                .nudge = {},
                .others = std::nullopt,
                .panDegPerSecond = rig::kPanDegPerSecond,
@@ -634,6 +652,7 @@ std::vector<std::string> Controller::command(const console::Command& command, Cl
             [&](const console::ListViews& v) { return listViews(v.icao); },
             [&](const console::DefaultView& v) { return defaultView(v.ref); },
             [&](const console::DeleteView& v) { return deleteView(v.ref); },
+            [&](const console::UndeleteView&) { return undeleteView(); },
             [&](const console::ImportViews&) {
                 return std::vector<std::string>{"[APP-SHARE] position import needs carryOut"};
             },
@@ -647,6 +666,7 @@ std::vector<std::string> Controller::command(const console::Command& command, Cl
             [&](const console::AutoZoom& z) { return autoZoom(z.mode, now); },
             [&](const console::SetRange& r) { return setRange(r.range); },
             [&](const console::Cinematic& c) { return cinematic(c, now); },
+            [&](const console::Voice& v) { return setVoice(v); },
             [&](const console::Label& l) { return showLabel(l.mode); },
             [&](const console::SetLabelLook& l) { return setLook(l.look); },
             [&](const console::SetLabelStyle& l) { return setStyle(l.style); },
@@ -654,6 +674,10 @@ std::vector<std::string> Controller::command(const console::Command& command, Cl
             [&](const console::Status&) { return status(now); },
             [&](const console::Radar&) {
                 return std::vector<std::string>{"radar only works in EuroScope: type .spyglass radar on|off"};
+            },
+            [&](const console::SetClickKey&) {
+                return std::vector<std::string>{
+                    "click only works in EuroScope: type .spyglass click ctrl|alt|shift"};
             },
             [&](const console::Help&) { return std::vector<std::string>{console::helpText()}; },
             [&](const console::Quit&) {
@@ -823,24 +847,55 @@ std::vector<std::string> Controller::defaultView(const console::ViewRef& ref) {
 std::vector<std::string> Controller::deleteView(const console::ViewRef& ref) {
     const auto icao = airport(ref.icao);
     if (!icao) return {noAirport("position delete", ref.name)};
-    if (!views_.remove(*icao, ref.name)) return {noView(*icao, ref.name)};
+    const session::AirportViews* at = views_.at(*icao);
+    if (!at || !views_.find(*icao, ref.name)) return {noView(*icao, ref.name)};
+    const auto it = std::ranges::find(at->views, ref.name, &session::NamedView::name);
+    removed_ = Removed{*icao, *it, static_cast<std::size_t>(it - at->views.begin()), at->marked == ref.name};
+    views_.remove(*icao, ref.name);
     viewsChanged_ = true;
     return {"removed " + icao->value() + " " + ref.name.value()};
 }
 
+std::vector<std::string> Controller::undeleteView() {
+    if (!removed_) return {"no view has been removed since Spyglass started"};
+    const auto& [icao, was, place, marked] = *removed_;
+    const std::string name = icao.value() + " " + was.name.value();
+    if (views_.find(icao, was.name)) return {"there is another " + name + " now: delete that first"};
+    if (views_.saveAt(place, icao, was.name, was.view) == session::SaveResult::Full)
+        return {"no room to bring back " + name + ": delete another view first"};
+    if (marked) views_.markDefault(icao, was.name);
+    viewsChanged_ = true;
+    removed_.reset();
+    return {"brought back " + name};
+}
+
 std::vector<std::string> Controller::track(const rig::Callsign& callsign, session::Source source,
                                            Clock::time_point now) {
-    if (session_.followed() == callsign) return {"already following " + callsign.value()};
+    std::vector<std::string> out;
+    if (voice_) {
+        chosenOverVoice_ = true;
+        out.push_back("voice waits until you stop following " + callsign.value());
+    }
+    if (session_.followed() == callsign) {
+        // Now the user's choice, no longer the voice's.
+        if (session_.selection()->source == session::Source::Voice) session_.choose(source, callsign);
+        out.insert(out.begin(), "already following " + callsign.value());
+        return out;
+    }
     session_.choose(source, callsign);
     lastTarget_.reset();
     refresh();
-    if (!held(ownership_)) return {"will follow " + callsign.value() + " once the camera is held"};
-    await(Awaiting::Track, now);
-    return {};
+    if (held(ownership_))
+        await(Awaiting::Track, now);
+    else
+        out.insert(out.begin(), "will follow " + callsign.value() + " once the camera is held");
+    return out;
 }
 
 std::vector<std::string> Controller::clearTarget(session::Source source, Clock::time_point now) {
     session_.chooseNone(source);
+    // Or an aircraft still transmitting would take the camera straight back.
+    voices_.forget();
     lastTarget_.reset();
     refresh();
     if (!held(ownership_)) return {"no target: the camera rests at its view"};
@@ -882,6 +937,123 @@ std::vector<std::string> Controller::cinematic(const console::Cinematic& wanted,
     return {};
 }
 
+std::vector<std::string> Controller::setVoice(const console::Voice& wanted) {
+    const bool on = wanted.on;
+    const bool resumes = on && voiceWaitsFor();
+    const double stay = wanted.staySeconds.value_or(voices_.staySeconds());
+    const bool newStay = stay != voices_.staySeconds();
+    if (voice_ == on && !resumes && !newStay)
+        return {on ? "voice already on, " + stayText(stay) : "voice already off"};
+    if (newStay) {
+        voices_.setStay(stay);
+        viewsChanged_ = true;
+    }
+    if (voice_ != on) {
+        voices_.forget();
+        trackAudio_.reset();
+        voiceFrom_ = VoiceFrom::Unknown;
+    }
+    voice_ = on;
+    chosenOverVoice_ = false;
+    refresh();
+    if (on)
+        return {held(ownership_)
+                    ? "voice on: the camera goes to aircraft near it as they transmit, " + stayText(stay)
+                    : "voice on: once held, the camera goes to aircraft near it as they transmit, " +
+                          stayText(stay)};
+    const auto followed = session_.followed();
+    return {followed ? "voice off: the camera stays on " + followed->value() : "voice off"};
+}
+
+std::string Controller::voiceText() const {
+    if (!voice_) return "off";
+    std::string text = "on, " + stayText(voices_.staySeconds());
+    if (trackAudio_)
+        text += voiceFrom() == VoiceFrom::TrackAudio ? ", TrackAudio connected"
+                : voiceFrom() == VoiceFrom::Rdf      ? ", through RDF in EuroScope"
+                                                     : ", TrackAudio not connected";
+    if (const auto chosen = voiceWaitsFor()) text += "; waits until you stop following " + chosen->value();
+    return text;
+}
+
+std::optional<rig::Callsign> Controller::voiceWaitsFor() const {
+    return voice_ && chosenOverVoice_ ? session_.followed() : std::nullopt;
+}
+
+std::vector<std::string> Controller::trackAudio(std::optional<bool> connected) {
+    if (!voice_ || !connected || connected == trackAudio_) return {};
+    trackAudio_ = connected;
+    voices_.forget();
+    auto out = voiceFromChanged();
+    tellEuroScope(out);
+    return out;
+}
+
+Controller::VoiceFrom Controller::voiceFrom() const {
+    if (!trackAudio_) return VoiceFrom::Unknown;
+    if (*trackAudio_) return VoiceFrom::TrackAudio;
+    const bool rdf = std::ranges::any_of(
+        euroScopes_, [](const auto& es) { return es.second.alive && es.second.transmitting; });
+    return rdf ? VoiceFrom::Rdf : VoiceFrom::Nowhere;
+}
+
+std::vector<std::string> Controller::voiceFromChanged() {
+    if (!voice_ || voiceFrom() == voiceFrom_) return {};
+    const auto before = std::exchange(voiceFrom_, voiceFrom());
+    switch (voiceFrom_) {
+        case VoiceFrom::Unknown:
+            return {};
+        case VoiceFrom::TrackAudio:
+            return {"voice: TrackAudio connected"};
+        case VoiceFrom::Rdf:
+            return {"voice: TrackAudio isn't connected: listening through RDF in EuroScope"};
+        case VoiceFrom::Nowhere:
+            if (before == VoiceFrom::TrackAudio)
+                return {"voice: TrackAudio closed: the camera stays where it is"};
+            if (before == VoiceFrom::Rdf) return {"voice: RDF has gone: the camera stays where it is"};
+            return {"voice: TrackAudio isn't running on this PC: start it"};
+    }
+    throw std::logic_error("[APP-VOICE-FROM] unknown source of voice");
+}
+
+void Controller::transmitting(EuroScope& es, const std::optional<std::vector<std::string>>& next,
+                              Clock::time_point now) {
+    const auto before = std::exchange(es.transmitting, next).value_or(std::vector<std::string>{});
+    const auto after = next.value_or(std::vector<std::string>{});
+    const auto tell = [&](const std::vector<std::string>& in, const std::vector<std::string>& notIn,
+                          bool began) {
+        for (const auto& name : in)
+            if (const auto callsign = rig::Callsign::parse(name);
+                callsign && std::ranges::find(notIn, name) == notIn.end())
+                received(session::Transmission{.callsign = *callsign, .began = began}, now);
+    };
+    tell(before, after, false);
+    tell(after, before, true);
+}
+
+void Controller::received(const session::Transmission& t, Clock::time_point now) {
+    if (voice_) voices_.heard(t, now);
+}
+
+bool Controller::voiceCanSee(const rig::Callsign& callsign) const {
+    const auto n = std::ranges::find_if(
+        nearby_, [&](const sim::Nearby& a) { return rig::Callsign::parse(a.callsign) == callsign; });
+    // Beyond the range only an arrival: one flying off would be dropped again at once.
+    return n != nearby_.end() && (n->rangeM <= range_.metres() || n->phase == sim::Phase::Approach);
+}
+
+std::vector<std::string> Controller::followVoice(Clock::time_point now) {
+    if (!voice_ || voiceWaitsFor() || !std::holds_alternative<own::Tracking>(ownership_)) return {};
+    const auto next =
+        voices_.next(session_.followed(), [&](const rig::Callsign& c) { return voiceCanSee(c); }, now);
+    if (!next) return {};
+    chosenOverVoice_ = false;
+    session_.choose(session::Source::Voice, *next);
+    lastTarget_.reset();
+    refresh();
+    return {"Voice: " + next->value()};
+}
+
 std::vector<std::string> Controller::status(Clock::time_point) const {
     std::string target = "none";
     if (const auto& sel = session_.selection(); sel && sel->target) {
@@ -903,7 +1075,8 @@ std::vector<std::string> Controller::status(Clock::time_point) const {
             "target: " + target,
             "range: " + rangeText(),
             "sim: " + simName(active_) + (alive() ? ", connected" : ", not connected"),
-            "airport: " + airportText()};
+            "airport: " + airportText(),
+            "voice: " + voiceText()};
 }
 
 std::vector<std::string> Controller::received(const protocol::XplaneState& state, Clock::time_point now) {
@@ -912,6 +1085,19 @@ std::vector<std::string> Controller::received(const protocol::XplaneState& state
         pluginListsOthers_ = state.others || !intent_.others || state.camera != protocol::CameraHold::HELD;
     pluginDrawsLabels_ = state.drawsLabels.value_or(false);
     return received(Sim::XPlane, fromXplane(state), now);
+}
+
+void Controller::received(const protocol::XplaneNearby& nearby) {
+    if (active_ != Sim::XPlane || !held(ownership_)) return;
+    nearby_.clear();
+    for (const protocol::NearbyAircraft& a : nearby.aircraft)
+        nearby_.push_back({.callsign = a.callsign,
+                           .type = a.aircraftType,
+                           .headingDeg = a.headingDeg,
+                           .rangeM = a.rangeM,
+                           .bearingDeg = a.bearingDeg,
+                           .altM = a.altM,
+                           .phase = fromWire(a.phase)});
 }
 
 std::vector<std::string> Controller::received(Sim from, const sim::Report& report, Clock::time_point now) {
@@ -930,6 +1116,10 @@ std::vector<std::string> Controller::received(const protocol::EsRequest& request
     es.alive = true;
     es.heardAt = now;
     es.flight = request.flight;
+    transmitting(es, request.transmitting, now);
+    const auto heard = voiceFromChanged();
+    tellEuroScope(heard);
+    out.insert(out.end(), heard.begin(), heard.end());
     if (!request.request || request.requestId == es.answeredId) return out;
     es.answeredId = request.requestId;
     const auto& r = *request.request;
@@ -970,6 +1160,9 @@ std::vector<std::string> Controller::carryOut(const protocol::EsCommand& r, Cloc
             if (!r.cinematic)
                 return {"[APP-ES-CINEMATIC] EuroScope asked for cinematic without saying on or off"};
             return cinematic({*r.cinematic, r.panDegPerSecond}, now);
+        case protocol::EsRequestKind::VOICE:
+            if (!r.voice) return {"[APP-ES-VOICE] EuroScope asked for voice without saying on or off"};
+            return setVoice({*r.voice, r.voiceStaySeconds});
         case protocol::EsRequestKind::RANGE:
             if (const auto range = session::Range::nauticalMiles(r.rangeNm.value_or(0)))
                 return setRange(*range);
@@ -1023,6 +1216,7 @@ std::vector<std::string> Controller::heardFrom(Sim from, const sim::Report& repo
     }
     if (from != active_) return out;
     if (report.view) simView_ = report.view;
+    gaze_ = report.gaze;
     // Reports about an earlier acquire are stale (ADR 0011 rule 3).
     if (report.acquireId == acquireId_) {
         if (report.lastRejection && (!seenRejection_ || *report.lastRejection > *seenRejection_)) {
@@ -1038,7 +1232,8 @@ std::vector<std::string> Controller::heardFrom(Sim from, const sim::Report& repo
         press(presses, shown, out);
     }
     neighbours_ = report.neighbours;
-    nearby_ = report.nearby;
+    if (report.nearby) nearby_ = *report.nearby;
+    if (!held(ownership_)) nearby_.clear();
     if (report.target && report.target->altM)
         trends_.heard(report.target->callsign, *report.target->altM, now);
     for (const sim::Neighbour& n : neighbours_)
@@ -1125,6 +1320,37 @@ void Controller::restoreLabels(const std::string& settings) {
     }
 }
 
+void Controller::setMap(const protocol::UiMap& map, std::vector<std::string>& out) {
+    const auto& ranges = map.rangesNm;
+    const auto usable = [](double nm) { return nm >= kShortestMapNm && nm <= kLongestMapNm; };
+    // Each longer than the one before, which leaves out two alike.
+    const bool ordered = std::ranges::adjacent_find(ranges, std::ranges::greater_equal{}) == ranges.end();
+    if (ranges.size() != kMapRanges || !std::ranges::all_of(ranges, usable) || !ordered ||
+        std::ranges::find(ranges, map.rangeNm) == ranges.end()) {
+        out.push_back("the map's ranges must be four different distances from 0.5 to 40 NM");
+        return;
+    }
+    map_ = map;
+}
+
+std::string Controller::mapSettings() const {
+    std::string text;
+    for (const double nm : map_.rangesNm) text += typed(nm) + " ";
+    return text + typed(map_.rangeNm) + (map_.shown ? " shown" : " hidden");
+}
+
+void Controller::restoreMap(const std::string& settings) {
+    std::istringstream words(settings);
+    protocol::UiMap map = map_;
+    map.rangesNm.assign(kMapRanges, 0);
+    for (double& nm : map.rangesNm) words >> nm;
+    std::string shown;
+    if (!(words >> map.rangeNm >> shown)) return;
+    map.shown = shown != "hidden";
+    std::vector<std::string> refused;
+    setMap(map, refused);
+}
+
 std::vector<std::string> Controller::labelsMissing() {
     std::optional<std::string> note;
     if (labelsOthers() && active_ == Sim::XPlane && !pluginListsOthers_)
@@ -1139,6 +1365,10 @@ std::vector<std::string> Controller::labelsMissing() {
 
 bool Controller::labelsNight(label::Utc now) const {
     if (look_ != console::LabelLook::Auto) return look_ == console::LabelLook::Night;
+    return nightInSim(now);
+}
+
+bool Controller::nightInSim(label::Utc now) const {
     return simView_ && label::isNight(simView_->latDeg, simView_->lonDeg, simTime_.value_or(now));
 }
 
@@ -1155,8 +1385,10 @@ const protocol::EsFlight* Controller::euroScopeRoute(const std::string& callsign
 
 std::optional<std::string> Controller::planWanted() const {
     const auto followed = session_.followed();
-    if (label_ == console::LabelMode::Off || !followed) return std::nullopt;
+    const bool labels = label_ != console::LabelMode::Off;
+    if (!followed || (!labels && !windowShown_)) return std::nullopt;
     if (euroScopeRoute(followed->value())) {
+        if (!labels) return std::nullopt;  // The window shows only the route.
         // The radar style shows the wake category, and neither the route nor the airline.
         if (labelsRadar() &&
             euroScopePlan(followed->value(), [](const protocol::EsFlight& f) { return f.wake.has_value(); }))
@@ -1251,8 +1483,21 @@ bool Controller::labelsWanted() const {
 }
 
 bool Controller::nearbyWanted() const {
-    return std::any_of(decks_.begin(), decks_.end(), [](const Deck& d) { return d.alive && d.nearby; }) &&
-           std::holds_alternative<own::Tracking>(ownership_);
+    return (voice_ || windowShown_ || deckNearby()) && std::holds_alternative<own::Tracking>(ownership_);
+}
+
+bool Controller::deckNearby() const {
+    return std::any_of(decks_.begin(), decks_.end(), [](const Deck& d) { return d.alive && d.nearby; });
+}
+
+std::optional<double> Controller::nearbyNm() const {
+    if (!nearbyWanted()) return std::nullopt;
+    const bool mapped = windowShown_ && map_.shown;
+    return std::max(kNearbyNm, mapped ? map_.rangeNm * kMapReach : 0);
+}
+
+bool Controller::routesWanted() const {
+    return windowShown_ && std::holds_alternative<own::Tracking>(ownership_) && !nearby_.empty();
 }
 
 bool Controller::neighboursWanted() const { return labelsOthers() && labelsWanted(); }
@@ -1418,10 +1663,14 @@ std::vector<std::string> Controller::tick(Clock::time_point now) {
         if (!es.alive || now - es.heardAt <= kEuroScopeSilence) continue;
         es.alive = false;
         es.flight.reset();
+        transmitting(es, std::nullopt, now);
         // EuroScope is one source however many run, so its target stays while another is heard.
         out.push_back(euroScopes().empty()
                           ? euroScopeGone()
                           : "a EuroScope plugin stopped answering: another is still connected");
+        const auto heard = voiceFromChanged();
+        tellEuroScope(heard);
+        out.insert(out.end(), heard.begin(), heard.end());
     }
     if (browserAlive_ && now - browserHeardAt_ > kBrowserSilence) {
         const auto closed = browserClosed();
@@ -1431,8 +1680,10 @@ std::vector<std::string> Controller::tick(Clock::time_point now) {
         const Deck& deck = decks_[static_cast<std::size_t>(which)];
         if (deck.alive && now - deck.heardAt > kDeckSilence) deckClosed(which);
     }
+    const auto moved = followVoice(now);
+    out.insert(out.end(), moved.begin(), moved.end());
     // The camera may have been taken or lost since the last intent.
-    if (nearbyWanted() != intent_.nearby.value_or(false)) refresh();
+    if (nearbyNm() != intent_.nearbyNm) refresh();
     return out;
 }
 
@@ -1516,6 +1767,18 @@ std::vector<std::string> Controller::received(const protocol::BrowserRequest& r,
     return out;
 }
 
+void Controller::turn(std::int64_t right, std::int64_t up, std::int64_t in, std::vector<std::string>& out) {
+    if (!held(ownership_)) return;
+    const auto presses = [](std::int64_t n) { return std::max<std::int64_t>(n, 0); };
+    press({.lookDown = presses(-up),
+           .lookLeft = presses(-right),
+           .lookRight = presses(right),
+           .lookUp = presses(up),
+           .zoomIn = presses(in),
+           .zoomOut = presses(-in)},
+          lastTarget_ ? lastTarget_->zoom : std::nullopt, out);
+}
+
 std::vector<std::string> Controller::received(const protocol::DeckRequest& r, Clock::time_point now,
                                               DeckKind from) {
     std::vector<std::string> out;
@@ -1536,17 +1799,7 @@ std::vector<std::string> Controller::received(const protocol::DeckRequest& r, Cl
             out.insert(out.end(), answer.begin(), answer.end());
         }
     }
-    if (r.press && held(ownership_)) {
-        const protocol::DeckPress& p = *r.press;
-        const auto presses = [](std::int64_t n) { return std::max<std::int64_t>(n, 0); };
-        press({.lookDown = presses(-p.lookUp),
-               .lookLeft = presses(-p.lookRight),
-               .lookRight = presses(p.lookRight),
-               .lookUp = presses(p.lookUp),
-               .zoomIn = presses(p.zoomIn),
-               .zoomOut = presses(-p.zoomIn)},
-              lastTarget_ ? lastTarget_->zoom : std::nullopt, out);
-    }
+    if (r.press) turn(r.press->lookRight, r.press->lookUp, r.press->zoomIn, out);
     return out;
 }
 
@@ -1561,20 +1814,46 @@ bool Controller::deckAlive() const {
     return std::any_of(decks_.begin(), decks_.end(), [](const Deck& d) { return d.alive; });
 }
 
+protocol::BrowserCamera Controller::cameraState() const {
+    if (held(ownership_)) return protocol::BrowserCamera::HELD;
+    return holding() ? protocol::BrowserCamera::ASKING : protocol::BrowserCamera::FREE;
+}
+
+std::optional<protocol::DeckFollowing> Controller::deckFollowing() const {
+    const auto followed = session_.followed();
+    if (!followed) return std::nullopt;
+    protocol::DeckFollowing f{.aircraftType = std::nullopt,
+                              .callsign = followed->value(),
+                              .distanceNm = std::nullopt,
+                              .found = false,
+                              .phase = std::nullopt};
+    if (lastTarget_ && lastTarget_->callsign == f.callsign) {
+        f.aircraftType = lastTarget_->aircraftType;
+        f.phase = lastTarget_->phase;
+        if (lastTarget_->rangeM) f.distanceNm = shownNm(*lastTarget_->rangeM);
+        f.found = held(ownership_) && lastTarget_->state == protocol::TargetState::TRACKING;
+    }
+    return f;
+}
+
+std::optional<double> Controller::shownZoom() const {
+    std::optional<double> zoom;
+    if (held(ownership_) && session_.view()) zoom = session_.view()->zoom();
+    const auto f = deckFollowing();
+    if (f && f->found && lastTarget_->zoom) zoom = lastTarget_->zoom;
+    return zoom ? std::optional(std::round(*zoom * 10) / 10) : std::nullopt;
+}
+
 std::optional<protocol::DeckStatus> Controller::deckStatus(Clock::time_point now) {
     if (!deckAlive()) return std::nullopt;
     if (deckSent_ && now - deckCheckedAt_ < kDeckStatusEvery) return std::nullopt;
     deckCheckedAt_ = now;
-    // To the 0.1 NM a key shows, so that a key isn't drawn again for less.
-    const auto shownNm = [](double metres) { return std::round(metres / kMetresPerNm * 10) / 10; };
     const auto here = airportAtCamera();
     protocol::DeckStatus next{
         .airport = here ? std::optional(here->value()) : std::nullopt,
         .at = viewHeld(),
         .autoZoom = toBrowser(autoZoom_),
-        .camera = held(ownership_) ? protocol::BrowserCamera::HELD
-                  : holding()      ? protocol::BrowserCamera::ASKING
-                                   : protocol::BrowserCamera::FREE,
+        .camera = cameraState(),
         .cinematic = cinematic_,
         .following = std::nullopt,
         .label = toBrowser(label_),
@@ -1588,28 +1867,13 @@ std::optional<protocol::DeckStatus> Controller::deckStatus(Clock::time_point now
         .v = protocol::schema::kLinkVersion,
         .views = {},
         .zoom = std::nullopt};
-    if (held(ownership_) && session_.view()) next.zoom = session_.view()->zoom();
-    if (const auto followed = session_.followed()) {
-        protocol::DeckFollowing f{.aircraftType = std::nullopt,
-                                  .callsign = followed->value(),
-                                  .distanceNm = std::nullopt,
-                                  .found = false,
-                                  .phase = std::nullopt};
-        if (lastTarget_ && lastTarget_->callsign == f.callsign) {
-            f.aircraftType = lastTarget_->aircraftType;
-            f.phase = lastTarget_->phase;
-            if (lastTarget_->rangeM) f.distanceNm = shownNm(*lastTarget_->rangeM);
-            f.found = held(ownership_) && lastTarget_->state == protocol::TargetState::TRACKING;
-            if (f.found && lastTarget_->zoom) next.zoom = lastTarget_->zoom;
-        }
-        next.following = std::move(f);
-    }
-    if (next.zoom) next.zoom = std::round(*next.zoom * 10) / 10;
+    next.following = deckFollowing();
+    next.zoom = shownZoom();
     for (const auto& v : browserViews())
         next.views.push_back({.headingDeg = v.headingDeg, .icao = v.icao, .name = v.name});
-    if (nearbyWanted())
+    if (deckNearby() && nearbyWanted())
         for (const sim::Nearby& n : nearby_)
-            if (next.nearby.size() < kDeckMaxNearby)
+            if (next.nearby.size() < kDeckMaxNearby && n.rangeM <= kNearbyNm * kMetresPerNm)
                 next.nearby.push_back(
                     {.aircraftType = n.type,
                      .callsign = n.callsign,
@@ -1622,6 +1886,139 @@ std::optional<protocol::DeckStatus> Controller::deckStatus(Clock::time_point now
     deckSentAt_ = now;
     deckSent_ = std::move(next);
     return deckSent_;
+}
+
+void Controller::windowShown(bool shown) {
+    if (shown && !windowShown_) {
+        uiSent_.reset();
+        uiNearbyAt_.reset();
+    }
+    windowShown_ = shown;
+}
+
+std::vector<std::string> Controller::received(const protocol::UiRequest& r, Clock::time_point now) {
+    std::vector<std::string> out;
+    if (r.command) {
+        const auto parsed = console::parse(*r.command);
+        if (const auto* usage = std::get_if<console::Usage>(&parsed)) out.push_back(usage->message);
+        if (const auto* wanted = std::get_if<console::Command>(&parsed)) {
+            // Until the window can send and take a zip's contents (ADR 0021 rule 5).
+            const bool shares = std::holds_alternative<console::ImportViews>(*wanted) ||
+                                std::holds_alternative<console::ExportViews>(*wanted);
+            out = shares ? std::vector<std::string>{"views can only be shared from the terminal so far"}
+                         : command(*wanted, now);
+        }
+    }
+    if (r.press) turn(r.press->lookRight, r.press->lookUp, r.press->zoomIn, out);
+    if (r.map) setMap({.rangeNm = r.map->rangeNm, .rangesNm = r.map->rangesNm, .shown = r.map->shown}, out);
+    uiAnswer_ = protocol::UiAnswer{.id = r.id, .lines = out};
+    if (r.command) out.insert(out.begin(), "Window: " + *r.command);
+    return out;
+}
+
+std::optional<protocol::UiState> Controller::uiState(Clock::time_point now, const PlanOf& plan,
+                                                     std::optional<label::Utc> clock) {
+    if (!windowShown_ || (uiSent_ && now - uiCheckedAt_ < kUiStateEvery)) return std::nullopt;
+    uiCheckedAt_ = now;
+    const auto here = airportAtCamera();
+    const auto at = esCamera();
+    protocol::UiState next{
+        .airport = here ? std::optional(here->value()) : std::nullopt,
+        .answer = uiAnswer_,
+        .at = viewHeld(),
+        .autoZoom = toBrowser(autoZoom_),
+        .camera = cameraState(),
+        .cameraAt = std::nullopt,
+        .cinematic = cinematic_,
+        .euroScope = !euroScopes().empty(),
+        .following = std::nullopt,
+        .label = toBrowser(label_),
+        .labelLook = toDeck(look_),
+        .labelNote = labelNote_,
+        .labelStyle = labelsRadar() ? protocol::LabelStyle::RADAR : protocol::LabelStyle::CARD,
+        .lost = std::nullopt,
+        .map = map_,
+        .moved = nudgeRightSteps_ != 0 || nudgeUpSteps_ != 0,
+        .nearby = {},
+        .night = clock && nightInSim(*clock),
+        .panDegPerSecond = panDegPerSecond_,
+        .rangeNm = range_.nm(),
+        .seq = uiSent_ ? uiSent_->seq : 0,
+        .sim = std::nullopt,
+        .type = protocol::UiStateType::UI_STATE,
+        .v = protocol::schema::kLinkVersion,
+        .views = {},
+        .zoom = shownZoom()};
+    if (alive()) next.sim = active_ == Sim::Msfs ? protocol::UiSim::MSFS : protocol::UiSim::XPLANE;
+    if (const auto* lost = std::get_if<own::Lost>(&ownership_)) next.lost = lossText(lost->reason, active_);
+    // As a pilot typed it, a code can be anything, and the schema takes up to four characters.
+    const auto known = [](std::string_view code) {
+        return code.empty() || code.size() > 4 ? std::nullopt : std::optional(std::string(code));
+    };
+    if (at) {
+        // Rounded: while it follows an aircraft they change with every frame.
+        const sim::Gaze gaze = gaze_.value_or(
+            sim::Gaze{at->headingDeg, rig::viewWidthDeg(rig::kViewWidthPerRange, shownZoom().value_or(1))});
+        next.cameraAt = protocol::UiCameraAt{
+            .headingDeg = std::fmod(std::fmod(std::round(gaze.headingDeg), 360) + 360, 360),
+            .latDeg = at->latDeg,
+            .lonDeg = at->lonDeg,
+            .widthDeg = std::max(0.5, std::round(gaze.widthDeg * 2) / 2)};
+    }
+    if (const auto f = deckFollowing()) {
+        next.following = protocol::UiFollowing{.aircraftType = f->aircraftType,
+                                               .altitudeFt = std::nullopt,
+                                               .callsign = f->callsign,
+                                               .destination = std::nullopt,
+                                               .distanceNm = f->distanceNm,
+                                               .found = f->found,
+                                               .origin = std::nullopt,
+                                               .phase = f->phase};
+        if (lastTarget_ && lastTarget_->callsign == f->callsign) {
+            next.following->altitudeFt = shownFeet(lastTarget_->altM);
+            const label::Flight flight = flightOf(*lastTarget_);
+            next.following->aircraftType = known(flight.aircraftType);
+            next.following->origin = known(flight.origin);
+            next.following->destination = known(flight.destination);
+        }
+    }
+    for (const auto& v : browserViews()) {
+        const auto icao = session::Icao::parse(v.icao);
+        const auto byDefault = icao ? views_.defaultView(*icao) : std::nullopt;
+        next.views.push_back({.headingDeg = v.headingDeg,
+                              .icao = v.icao,
+                              .isDefault = byDefault && byDefault->value() == v.name,
+                              .latDeg = v.latDeg,
+                              .lonDeg = v.lonDeg,
+                              .name = v.name});
+    }
+    // They move all the time, and need not make a new state each time.
+    if (!nearbyWanted())
+        uiNearby_.clear();
+    else if (!uiNearbyAt_ || uiNearby_.empty() || now - *uiNearbyAt_ >= kUiNearbyEvery) {
+        uiNearby_ = nearby_;
+        uiNearbyAt_ = now;
+    }
+    for (const sim::Nearby& n : uiNearby_) {
+        if (next.nearby.size() == kDeckMaxNearby) break;
+        // A plan's type wins over the sim's, as for the labels.
+        const vatsim::Plan* filed = plan ? plan(n.callsign) : nullptr;
+        const auto type = filed ? known(filed->aircraftType) : std::nullopt;
+        next.nearby.push_back(
+            {.aircraftType = type ? type : n.type,
+             .altitudeFt = shownFeet(n.altM),
+             .bearingDeg = std::round(n.bearingDeg * 10) / 10,
+             .callsign = n.callsign,
+             .destination = filed ? known(filed->destination) : std::nullopt,
+             .distanceNm = std::round(n.rangeM / kMetresPerNm * 100) / 100,
+             .headingDeg = n.headingDeg ? std::optional(wholeHeading(*n.headingDeg)) : std::nullopt,
+             .origin = filed ? known(filed->origin) : std::nullopt,
+             .phase = sim::wirePhase(n.phase)});
+    }
+    if (uiSent_ && link::encode(next) == link::encode(*uiSent_)) return std::nullopt;
+    if (uiSent_) ++next.seq;
+    uiSent_ = std::move(next);
+    return uiSent_;
 }
 
 std::vector<protocol::BrowserSavedView> Controller::browserViews() const {
@@ -1838,6 +2235,7 @@ std::vector<std::string> Controller::load(const protocol::SavedViews& saved) {
     range_ = session::Range::nauticalMiles(saved.rangeNm.value_or(session::kStandardRangeNm))
                  .value_or(session::Range::standard());
     session_.setRange(range_);
+    voices_.setStay(saved.voiceStaySeconds.value_or(session::kVoiceStaySeconds));
     refresh();
     std::vector<std::string> out;
     if (unusable)
@@ -1912,6 +2310,7 @@ std::optional<protocol::SavedViews> Controller::viewsToSave() const {
     out.cinematic = cinematic_;
     out.panDegPerSecond = panDegPerSecond_;
     out.rangeNm = range_.nm();
+    out.voiceStaySeconds = voices_.staySeconds();
     for (const auto& a : views_.airports()) out.airports.push_back(toWire(a));
     return out;
 }
@@ -1923,6 +2322,7 @@ void Controller::gone(std::vector<std::string>& out) {
                   (wasHolding ? " stopped answering: camera lost" : " stopped answering"));
     // MSFS, if it is the one that went quiet, is no longer alive, so says nothing here.
     simView_.reset();
+    gaze_.reset();
     active_ = idleSim_;
     if (heard(Sim::Msfs).alive) out.emplace_back("using MSFS");
 }
@@ -2008,7 +2408,10 @@ void Controller::checkRange(const sim::Report& state, Clock::time_point now, std
 void Controller::noticeTargetChange(const sim::Report& state, std::vector<std::string>& out) {
     const auto followed = session_.followed();
     if (!followed || !state.target || state.target->callsign != followed->value()) return;
-    if (!lastTarget_ || lastTarget_->state != state.target->state)
+    // The voice moves all the time, so EuroScope isn't told of each aircraft it finds.
+    const bool quiet = session_.selection()->source == session::Source::Voice &&
+                       state.target->state == protocol::TargetState::TRACKING;
+    if (!quiet && (!lastTarget_ || lastTarget_->state != state.target->state))
         out.push_back(targetNotice(*state.target, active_));
     lastTarget_ = state.target;
 }
@@ -2036,6 +2439,7 @@ sim::Report fromXplane(const protocol::XplaneState& state) {
             break;
     }
     r.view = state.view;
+    if (state.gaze) r.gaze = sim::Gaze{state.gaze->headingDeg, state.gaze->widthDeg};
     r.target = state.target;
     r.keys = state.keys;
     if (state.others)
@@ -2046,13 +2450,6 @@ sim::Report fromXplane(const protocol::XplaneState& state) {
                                     .rangeM = a.rangeM,
                                     .seenAt = {a.rightShare, a.upShare},
                                     .zoom = state.others->zoom});
-    if (state.nearby)
-        for (const protocol::NearbyAircraft& a : *state.nearby)
-            r.nearby.push_back({.callsign = a.callsign,
-                                .type = a.aircraftType,
-                                .headingDeg = a.headingDeg,
-                                .rangeM = a.rangeM,
-                                .phase = fromWire(a.phase)});
     return r;
 }
 
@@ -2074,7 +2471,7 @@ void Controller::refresh() {
     const auto followed = session_.followed();
     next.target = followed ? std::optional(followed->value()) : std::nullopt;
     next.others = othersWanted(label_);
-    next.nearby = nearbyWanted() ? std::optional(true) : std::nullopt;
+    next.nearbyNm = nearbyNm();
     if (sameContent(next, intent_)) return;
     next.seq = intent_.seq + 1;
     intent_ = std::move(next);

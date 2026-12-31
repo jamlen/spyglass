@@ -36,6 +36,7 @@ licences() {
   cp "$spyglass/third_party/miniz/LICENSE" "$1/miniz.txt"
   cp "$spyglass/third_party/spdlog/LICENSE" "$1/spdlog.txt"
   cp "$spyglass/xplane/sdk/license.txt" "$1/x-plane-sdk.txt"
+  cp "$repo/site/static/fonts/LICENSE.txt" "$1/overpass.txt"
 }
 
 # The time now as a Windows FILETIME, which is how MSFS's layout.json dates files.

@@ -39,7 +39,7 @@ class SimConnectLink {
 
     /// Whether to report the other aircraft near the camera: those in view for `labels all`, and those in any
     /// direction for the Stream Deck.
-    void wantNeighbours(bool seen, bool around);
+    void wantNeighbours(bool seen, std::optional<double> aroundM);
 
     /// Whether there are labels to show, so that MSFS is asked to open the label panel.
     void wantPanel(bool wanted, Clock::time_point now);

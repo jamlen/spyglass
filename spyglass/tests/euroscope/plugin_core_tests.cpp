@@ -105,7 +105,7 @@ TEST_CASE("a request while the app isn't heard says it waits") {
 
 TEST_CASE(".spyglass alone shows the usage") {
     PluginCore core(kLoadMs);
-    CHECK(core.command(".spyglass", kT0) == Lines{euroscope::kUsage});
+    CHECK(core.command(".spyglass", kT0) == Lines{euroscope::usage(console::ClickKey::Ctrl)});
 }
 
 TEST_CASE(".spyglass autozoom asks the app for that setting") {
@@ -120,9 +120,9 @@ TEST_CASE(".spyglass autozoom off asks the app to stop auto-zoom") {
     CHECK(sent(core).autoZoom == protocol::EsAutoZoom::OFF);
 }
 
-TEST_CASE(".spyglass autozoom on asks the app to start auto-zoom") {
+TEST_CASE(".spyglass autozoom wide asks the app to start auto-zoom") {
     PluginCore core = heard();
-    core.command(".spyglass autozoom on", kT0);
+    core.command(".spyglass autozoom wide", kT0);
     CHECK(sent(core).autoZoom == protocol::EsAutoZoom::ON);
 }
 
@@ -133,6 +133,17 @@ TEST_CASE(".spyglass cinematic asks the app to swing the camera or not") {
     CHECK(request.kind == protocol::EsRequestKind::CINEMATIC);
     CHECK(request.cinematic == false);
     CHECK_FALSE(request.panDegPerSecond);
+}
+
+TEST_CASE(".spyglass voice asks the app to follow whoever transmits, or not") {
+    PluginCore core = heard();
+    core.command(".spyglass voice on", kT0);
+    const auto request = sent(core);
+    CHECK(request.kind == protocol::EsRequestKind::VOICE);
+    CHECK(request.voice == true);
+    CHECK_FALSE(request.voiceStaySeconds);
+    core.command(".spyglass voice 8", kT0);
+    CHECK(sent(core).voiceStaySeconds == 8);
 }
 
 TEST_CASE(".spyglass range passes on the distance") {
@@ -692,7 +703,7 @@ PluginCore drawing() {
 
 TEST_CASE(".spyglass radar off hides the camera and the saved views") {
     PluginCore core = drawing();
-    CHECK(core.command(".spyglass radar off", kT0) == Lines{euroscope::kRadarOff});
+    CHECK(core.command(".spyglass radar off", kT0) == Lines{euroscope::radarOff(console::ClickKey::Ctrl)});
     CHECK_FALSE(core.cameraMark(kT0).has_value());
     CHECK(core.viewMarks(kT0).empty());
 }
@@ -707,7 +718,7 @@ TEST_CASE("radar on, in the Spyglass tab, draws them again") {
 
 TEST_CASE("radar off is the plugin's own: the app is asked nothing, and needn't run") {
     PluginCore core(kLoadMs);
-    CHECK(core.command(".spyglass radar off", kT0) == Lines{euroscope::kRadarOff});
+    CHECK(core.command(".spyglass radar off", kT0) == Lines{euroscope::radarOff(console::ClickKey::Ctrl)});
     CHECK_FALSE(core.outgoing(kT0).value().request.has_value());
 }
 
@@ -722,6 +733,40 @@ TEST_CASE("Ctrl+click still follows an aircraft with the radar screen off") {
     core.command(".spyglass radar off", kT0);
     click(core, "BAW31A");
     CHECK(sent(core).callsign == "BAW31A");
+}
+
+TEST_CASE("Ctrl is the click key until another is set") {
+    CHECK(PluginCore(kLoadMs).clickKey() == console::ClickKey::Ctrl);
+}
+
+TEST_CASE(".spyglass click sets the click key, and the app is asked nothing") {
+    PluginCore core(kLoadMs);
+    CHECK(core.command(".spyglass click alt", kT0) ==
+          Lines{"click Alt: Alt+click an aircraft to follow it, and again to stop"});
+    CHECK(core.clickKey() == console::ClickKey::Alt);
+    CHECK_FALSE(core.outgoing(kT0).value().request.has_value());
+}
+
+TEST_CASE("click works in the Spyglass tab") {
+    PluginCore core(kLoadMs);
+    core.typedInTab("click shift", kT0);
+    CHECK(core.clickKey() == console::ClickKey::Shift);
+}
+
+TEST_CASE("an unknown click key changes nothing") {
+    PluginCore core(kLoadMs, true, console::ClickKey::Alt);
+    CHECK(core.command(".spyglass click space", kT0) == Lines{"Spyglass: usage: click ctrl|alt|shift"});
+    CHECK(core.clickKey() == console::ClickKey::Alt);
+}
+
+TEST_CASE("what the plugin says names the click key kept from the last session") {
+    PluginCore core(kLoadMs, true, console::ClickKey::Alt);
+    for (const char* line : {".spyglass", ".spyglass help", ".spyglass radar off"}) {
+        CAPTURE(line);
+        const std::string said = core.command(line, kT0).value().front();
+        CHECK(said.find("Alt+click") != std::string::npos);
+        CHECK(said.find("Ctrl") == std::string::npos);
+    }
 }
 
 // --- The followed aircraft's flight plan, for the label (ADR 0015)
@@ -781,4 +826,33 @@ TEST_CASE("the flight plan's wake category is sent, and a change of it alone") {
     CHECK_FALSE(core.outgoing(kT0).value().flight.value().wake.has_value());
     core.flightPlan(euroscope::FlightPlan{"LTFM", "EGCC", "B38M", "M"});
     CHECK(core.outgoing(kT0).value().flight.value().wake == "M");
+}
+
+// --- Who transmits, overheard from RDF (ADR 0023 rule 9)
+
+TEST_CASE("who transmits goes to the app at once, only while RDF is loaded") {
+    PluginCore core = heard();
+    CHECK_FALSE(core.outgoing(kT0 + 2s).value().transmitting);
+    core.rdfLoaded(true);
+    CHECK(core.outgoing(kT0).value().transmitting == std::vector<std::string>{});
+    core.rdfLoaded(true);
+    CHECK_FALSE(core.outgoing(kT0));
+    core.transmitting("BAW1:EZY2");
+    CHECK(core.outgoing(kT0).value().transmitting == std::vector<std::string>{"BAW1", "EZY2"});
+    core.transmitting("BAW1:EZY2");
+    CHECK_FALSE(core.outgoing(kT0));
+    core.transmitting("");
+    CHECK(core.outgoing(kT0).value().transmitting == std::vector<std::string>{});
+    core.rdfLoaded(false);
+    CHECK_FALSE(core.outgoing(kT0).value().transmitting);
+}
+
+TEST_CASE("only aircraft count among those who transmit, each once") {
+    PluginCore core = heard();
+    core.transmitting("EGLL_TWR:baw1:BAW1::G-ABCD:TOOLONGTOBEACALLSIGN");
+    CHECK(core.outgoing(kT0).value().transmitting == std::vector<std::string>{"BAW1", "GABCD"});
+    std::string many;
+    for (int i = 0; i < 30; ++i) many += "BAW" + std::to_string(i) + ":";
+    core.transmitting(many);
+    CHECK(core.outgoing(kT0).value().transmitting->size() == 16);
 }
