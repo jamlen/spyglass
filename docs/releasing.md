@@ -59,15 +59,19 @@ These are in the repository's settings, not in its files:
 
 Submitting the extension needs a Google service account that only this
 repository's `release` environment can use. Once, signed in to
-[Google Cloud Shell](https://shell.cloud.google.com) with any Google account:
+[Google Cloud Shell](https://shell.cloud.google.com) with any Google account, and
+with the [Chrome Web Store API's terms](https://console.developers.google.com/terms/chromewebstore)
+accepted:
 
 ```bash
+(
+set -e
 project=spyglass-store-$RANDOM
-account=store@$project.iam.gserviceaccount.com
+account=spyglass-store@$project.iam.gserviceaccount.com
 gcloud projects create $project --name="Spyglass store"
 gcloud config set project $project
-gcloud services enable chromewebstore.googleapis.com iamcredentials.googleapis.com sts.googleapis.com
-gcloud iam service-accounts create store --display-name="Submits the extension"
+gcloud services enable iam.googleapis.com iamcredentials.googleapis.com sts.googleapis.com chromewebstore.googleapis.com
+gcloud iam service-accounts create spyglass-store --display-name="Submits the extension"
 gcloud iam workload-identity-pools create github --location=global
 gcloud iam workload-identity-pools providers create-oidc spyglass \
   --location=global --workload-identity-pool=github \
@@ -75,10 +79,12 @@ gcloud iam workload-identity-pools providers create-oidc spyglass \
   --attribute-mapping=google.subject=assertion.sub,attribute.repository_id=assertion.repository_id \
   --attribute-condition="assertion.repository_id == '1515569877' && assertion.environment == 'release'"
 pool=$(gcloud iam workload-identity-pools describe github --location=global --format='value(name)')
+sleep 10 # a new account isn't found at once
 gcloud iam service-accounts add-iam-policy-binding $account --role=roles/iam.workloadIdentityUser \
   --member="principalSet://iam.googleapis.com/$pool/attribute.repository_id/1515569877"
 echo "STORE_SERVICE_ACCOUNT=$account"
 echo "STORE_IDENTITY_PROVIDER=$pool/providers/spyglass"
+)
 ```
 
 Then:
