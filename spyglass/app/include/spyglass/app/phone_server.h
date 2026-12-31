@@ -38,7 +38,8 @@ class PhoneServer : public Phones {
     static constexpr auto kStuckFor = std::chrono::seconds(15);
 
     /// `page` outlives this.
-    PhoneServer(std::string_view page, Pairing::Random random, std::uint16_t port = kPort);
+    PhoneServer(std::string_view page, Pairing::Random random, std::uint16_t port = kPort,
+                tcp::Reach reach = tcp::Reach::HomeNetwork);
     ~PhoneServer() override;
     PhoneServer(const PhoneServer&) = delete;
     PhoneServer& operator=(const PhoneServer&) = delete;
@@ -98,6 +99,7 @@ class PhoneServer : public Phones {
 
     const std::string_view page_;
     const std::uint16_t port_;
+    const tcp::Reach reach_;
     // Names this run, for pages that outlive it.
     const std::string run_;
 

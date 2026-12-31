@@ -1,4 +1,4 @@
-// Serving phones and tablets (ADR 0024), over real sockets on loopback.
+// Serving phones and tablets (ADR 0024), over real sockets on loopback only: a firewall may ask about others.
 #include <doctest/doctest.h>
 
 #include <nlohmann/json.hpp>
@@ -22,7 +22,7 @@ constexpr const char* kPage = "<meta content=\"font-src data:\">page";
 const std::string kHost = "192.168.1.20:52706";
 
 struct Served {
-    PhoneServer server{kPage, [next = 42U]() mutable { return next++; }, 0};
+    PhoneServer server{kPage, [next = 42U]() mutable { return next++; }, 0, tcp::Reach::ThisPc};
     app::Clock::time_point now = kT0;
 
     Served() {
@@ -102,7 +102,8 @@ class Phone {
                 depth += in[end] == '{' ? 1 : in[end] == '}' ? -1 : 0;
                 if (depth != 0) continue;
                 const auto parsed = json::parse(in.substr(at, end - at + 1), nullptr, false);
-                if (parsed.is_object() && parsed.value("type", "") == type) return std::optional<json>(std::in_place, parsed);
+                if (parsed.is_object() && parsed.value("type", "") == type)
+                    return std::optional<json>(std::in_place, parsed);
                 break;
             }
         }
@@ -276,7 +277,7 @@ TEST_CASE("off, it doesn't listen, and it is kept between runs") {
 }
 
 TEST_CASE("phone on, off and forget are answered, and only on the PC") {
-    PhoneServer server(kPage, [] { return 42U; }, 0);
+    PhoneServer server(kPage, [] { return 42U; }, 0, tcp::Reach::ThisPc);
     app::Controller c = connected();
     c.usePhones(server);
     using Ask = console::Phone::Ask;

@@ -52,8 +52,12 @@ std::string hex(std::uint32_t bits) {
 
 }  // namespace
 
-PhoneServer::PhoneServer(std::string_view page, Pairing::Random random, std::uint16_t port)
-    : page_(page), port_(port), run_(hex(random()) + hex(random())), pairing_(std::move(random)) {}
+PhoneServer::PhoneServer(std::string_view page, Pairing::Random random, std::uint16_t port, tcp::Reach reach)
+    : page_(page),
+      port_(port),
+      reach_(reach),
+      run_(hex(random()) + hex(random())),
+      pairing_(std::move(random)) {}
 
 PhoneServer::~PhoneServer() {
     {
@@ -191,7 +195,7 @@ void PhoneServer::poll(Clock::time_point now) {
 void PhoneServer::listen(Clock::time_point now) {
     if (!listener_.isOpen() && now >= listenAt_) {
         listenAt_ = now + kListenAgain;
-        const auto failed = listener_.open(port_, tcp::Reach::HomeNetwork);
+        const auto failed = listener_.open(port_, reach_);
         const std::lock_guard lock(mutex_);
         failure_ = failed ? std::optional("TCP port " + std::to_string(port_) + " can't be used (error " +
                                           std::to_string(failed->error) + ")")
