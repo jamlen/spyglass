@@ -13,10 +13,19 @@ test('a key asks for the command its face shows', () => {
   const deck = new Deck();
   deck.draw(FIFTEEN, status());
   assert.deepEqual(deck.press('0,0', false, 15), { ask: { command: 'release' } });
-  assert.deepEqual(deck.press('4,1', false, 15), { ask: { command: 'autozoom on' } });
+  assert.deepEqual(deck.press('4,1', false, 15), { ask: { command: 'autozoom wide' } });
   assert.deepEqual(deck.press('0,2', false, 15), { ask: { command: 'labels active' } });
   assert.deepEqual(deck.press('4,2', false, 15), { ask: { command: 'cinematic off' } });
   assert.deepEqual(deck.press('1,1', false, 15), { ask: { press: { lookRight: -1, lookUp: 0, zoomIn: 0 } } });
+});
+
+test("the auto-zoom key goes through every setting, wide being the link's on", () => {
+  const next = { off: 'wide', on: 'spotter', spotter: 'off' } as const;
+  for (const [now, then] of Object.entries(next)) {
+    const deck = new Deck();
+    deck.draw(FIFTEEN, status({ autoZoom: now as keyof typeof next }));
+    assert.deepEqual(deck.press('4,1', false, 15), { ask: { command: `autozoom ${then}` } });
+  }
 });
 
 test('without Spyglass every key is dim or black, and a press is refused', () => {

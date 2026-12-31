@@ -31,7 +31,7 @@ export const settings: Setting[] = [
     name: 'Auto-zoom',
     choices: [
       { label: 'Off', tip: 'Keep the view’s own zoom', command: 'autozoom off', on: (s) => s.autoZoom === 'off' },
-      { label: 'On', tip: 'Fit the aircraft, with room around it', command: 'autozoom on', on: (s) => s.autoZoom === 'on' },
+      { label: 'Wide', tip: 'Fit the aircraft, with room around it', command: 'autozoom wide', on: (s) => s.autoZoom === 'on' },
       { label: 'Close up', tip: 'Fill more of the picture', command: 'autozoom spotter', on: (s) => s.autoZoom === 'spotter' },
     ],
   },

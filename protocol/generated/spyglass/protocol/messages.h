@@ -559,7 +559,8 @@ namespace protocol {
     };
 
     /**
-     * The auto-zoom in use.
+     * The auto-zoom in use. `on` is the wide one, by the name it had up to 0.2.1, so that older
+     * plugins and extensions can read it.
      */
     enum class EsAutoZoom : int { OFF, ON, SPOTTER };
 
@@ -574,7 +575,7 @@ namespace protocol {
          */
         std::optional<double> altM;
         /**
-         * How auto-zoom frames the target: given for autozoom, and only for autozoom.
+         * How auto-zoom frames the target (`on` is wide): given for autozoom, and only for autozoom.
          */
         std::optional<EsAutoZoom> autoZoom;
         /**
@@ -782,7 +783,7 @@ namespace protocol {
      */
     struct BrowserRequest {
         /**
-         * The auto-zoom to use, or null to leave it.
+         * The auto-zoom to use, or null to leave it. `on` is the wide one.
          */
         std::optional<EsAutoZoom> autoZoom;
         /**
@@ -852,7 +853,8 @@ namespace protocol {
          */
         std::optional<BrowserView> at;
         /**
-         * The auto-zoom in use.
+         * The auto-zoom in use. `on` is the wide one, by the name it had up to 0.2.1, so that older
+         * plugins and extensions can read it.
          */
         EsAutoZoom autoZoom;
         /**

@@ -191,9 +191,10 @@ Parsed track(const std::vector<std::string>& w) {
 Parsed autoZoom(const std::vector<std::string>& w) {
     const std::string setting = w.size() == 2 ? lower(w[1]) : "";
     if (setting == "off") return Command{AutoZoom{AutoZoomMode::Off}};
-    if (setting == "on") return Command{AutoZoom{AutoZoomMode::On}};
+    // `on` was the setting's name up to 0.2.1.
+    if (setting == "wide" || setting == "on") return Command{AutoZoom{AutoZoomMode::Wide}};
     if (setting == "spotter") return Command{AutoZoom{AutoZoomMode::Spotter}};
-    return Usage{"usage: autozoom off|on|spotter"};
+    return Usage{"usage: autozoom off|wide|spotter"};
 }
 
 std::string whole(double value) { return std::to_string(std::lround(value)); }
@@ -343,7 +344,8 @@ std::string helpText(Front front) {
         {"range <NM>", "stop aiming at an aircraft that flies off beyond this: " +
                            whole(session::kShortestRangeNm) + " to " + whole(session::kLongestRangeNm) +
                            ", " + whole(session::kStandardRangeNm) + " to start with"},
-        {"autozoom off|on|spotter", "zoom with the target's distance (spotter: close up), or stop"},
+        {"autozoom off|wide|spotter",
+         "zoom with the target's distance (wide: far out, spotter: close up), or stop"},
         {"cinematic on|off", "swing the camera to a new aircraft, or jump straight to it"},
         {"cinematic <deg/s>", "swing no faster than this: " + whole(rig::kSlowestPanDegPerSecond) + " to " +
                                   whole(rig::kFastestPanDegPerSecond) + ", " + whole(rig::kPanDegPerSecond) +
