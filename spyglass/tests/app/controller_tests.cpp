@@ -282,6 +282,8 @@ TEST_CASE("radar says it is EuroScope's") {
     Controller c = connected();
     CHECK(c.command(console::Radar{false}, kT0) ==
           Lines{"radar only works in EuroScope: type .spyglass radar on|off"});
+    CHECK(c.command(console::SetClickKey{console::ClickKey::Alt}, kT0) ==
+          Lines{"click only works in EuroScope: type .spyglass click ctrl|alt|shift"});
 }
 
 TEST_CASE("quit ends the app") {

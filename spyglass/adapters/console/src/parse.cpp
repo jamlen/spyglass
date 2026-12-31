@@ -6,6 +6,7 @@
 #include <locale>
 #include <span>
 #include <sstream>
+#include <stdexcept>
 #include <utility>
 #include <vector>
 
@@ -239,7 +240,32 @@ Parsed radar(const std::vector<std::string>& w) {
     return Usage{"usage: radar on|off"};
 }
 
+Parsed clickKey(const std::vector<std::string>& w) {
+    if (const auto key = w.size() == 2 ? clickKeyNamed(w[1]) : std::nullopt)
+        return Command{SetClickKey{*key}};
+    return Usage{"usage: click ctrl|alt|shift"};
+}
+
 }  // namespace
+
+std::optional<ClickKey> clickKeyNamed(std::string_view name) {
+    const std::string wanted = lower(std::string(name));
+    for (const ClickKey key : {ClickKey::Ctrl, ClickKey::Alt, ClickKey::Shift})
+        if (wanted == lower(nameOf(key))) return key;
+    return std::nullopt;
+}
+
+std::string nameOf(ClickKey key) {
+    switch (key) {
+        case ClickKey::Ctrl:
+            return "Ctrl";
+        case ClickKey::Alt:
+            return "Alt";
+        case ClickKey::Shift:
+            return "Shift";
+    }
+    throw std::invalid_argument("[CON-CLICK-KEY] unknown click key");
+}
 
 Parsed parse(std::string_view line) {
     const auto w = words(line);
@@ -262,6 +288,7 @@ Parsed parse(std::string_view line) {
     // `label` is its old name.
     if (name == "labels" || name == "label") return label(w);
     if (name == "radar") return radar(w);
+    if (name == "click") return clickKey(w);
 
     const auto bare = [&](Command command) -> Parsed {
         if (w.size() > 1) return Usage{"usage: " + name};
@@ -311,9 +338,11 @@ std::string helpText(Front front) {
         lines.emplace_back("position export [ICAO]", "put an airport's saved views in a zip file to share");
         lines.emplace_back("position export all", "put every saved view in one");
         lines.emplace_back("quit", "release the camera and exit");
-    } else
+    } else {
         lines.emplace_back("radar on|off",
                            "draw the camera and saved views on the radar screen, or hide them");
+        lines.emplace_back("click ctrl|alt|shift", "the key to hold when you click an aircraft to follow it");
+    }
     std::size_t width = 0;
     for (const auto& [form, _] : lines) width = std::max(width, form.size());
     std::string text;

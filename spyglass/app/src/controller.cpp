@@ -666,6 +666,10 @@ std::vector<std::string> Controller::command(const console::Command& command, Cl
             [&](const console::Radar&) {
                 return std::vector<std::string>{"radar only works in EuroScope: type .spyglass radar on|off"};
             },
+            [&](const console::SetClickKey&) {
+                return std::vector<std::string>{
+                    "click only works in EuroScope: type .spyglass click ctrl|alt|shift"};
+            },
             [&](const console::Help&) { return std::vector<std::string>{console::helpText()}; },
             [&](const console::Quit&) {
                 quitting_ = true;
