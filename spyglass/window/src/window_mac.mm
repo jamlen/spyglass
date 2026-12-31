@@ -165,6 +165,21 @@
 
 namespace spyglass::window {
 
+namespace {
+
+// Nothing handles macOS's events while there is no window. Without this the closed window stays on the
+// screen, and the hiding that comes with leaving the Dock waits for the next window, and hides that.
+void settle() {
+    NSDate* const until = [NSDate dateWithTimeIntervalSinceNow:0.3];
+    while (NSEvent* event = [NSApp nextEventMatchingMask:NSEventMaskAny
+                                               untilDate:until
+                                                  inMode:NSDefaultRunLoopMode
+                                                 dequeue:YES])
+        [NSApp sendEvent:event];
+}
+
+}  // namespace
+
 struct Window::Impl {
     Events events;
     // The page is to be passed its messages, so it needn't be asked again.
@@ -198,6 +213,7 @@ std::optional<Failure> Window::run(Opening) {
         NSApp.delegate = nil;
         // Or its icon stays in the Dock, for a program with no window.
         [NSApp setActivationPolicy:NSApplicationActivationPolicyProhibited];
+        settle();
         [NSProcessInfo.processInfo endActivity:awake];
     }
     return std::nullopt;
@@ -209,6 +225,8 @@ void Window::poke() {
     // It waits its turn there until `run` runs the main thread's queue.
     dispatch_async(dispatch_get_main_queue(), ^{
       impl->poked = false;
+      // Handled by `settle`: there is no window to tell.
+      if (!impl->host) return;
       if (impl->events.wanted()) {
           [impl->host pass];
           return;
