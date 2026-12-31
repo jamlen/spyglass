@@ -124,9 +124,9 @@ bool PhoneServer::shown() {
     return connected_ > 0;
 }
 
-void PhoneServer::say(const std::string& line, WallClock::time_point at) {
+void PhoneServer::say(const std::string& line, WallClock::time_point at, Clock::time_point now) {
     const std::lock_guard lock(mutex_);
-    if (const auto code = pairing_.code(Clock::now()); code && line.find(*code) != std::string::npos) return;
+    if (const auto code = pairing_.code(now); code && line.find(*code) != std::string::npos) return;
     lines_.push_back(
         {.at = std::chrono::duration_cast<std::chrono::milliseconds>(at.time_since_epoch()).count(),
          .text = line});

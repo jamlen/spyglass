@@ -314,7 +314,7 @@ body:not(.phone) {
 .phone .setting .choice { min-height: 44px; font-size: 17px; }
 .phone .amount { flex-basis: 100%; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; padding-top: 6px; white-space: normal; }
 .phone .amount .about { display: inline; }
-.phone .amount small.about { display: block; width: 100%; font-size: 14px; line-height: 1.3; color: var(--soft); }
+.phone .amount small.about { display: block; width: 100%; margin-top: 8px; font-size: 14px; line-height: 1.3; color: var(--soft); }
 .phone .amount > span:not(.about) { display: flex; align-items: center; gap: 6px; }
 .phone .amount input { width: 42px; height: 44px; border: 0; appearance: textfield; }
 .phone .amount input::-webkit-inner-spin-button { display: none; }

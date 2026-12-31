@@ -182,13 +182,18 @@ std::shared_ptr<spdlog::logger> openLog() {
 }
 
 // A line that starts with an error id, such as [APP-RESTORE], is an error and is logged as one.
-void print(const std::vector<std::string>& lines, spdlog::logger& log) {
+// People send the log with a fault report, so `secret`, if there is one, is left out of it.
+void print(const std::vector<std::string>& lines, const std::optional<std::string>& secret,
+           spdlog::logger& log) {
     for (const auto& line : lines) {
         std::cout << line << std::endl;
+        std::string kept = line;
+        if (const auto at = secret ? line.find(*secret) : std::string::npos; at != std::string::npos)
+            kept.replace(at, secret->size(), "(a code)");
         if (line.starts_with('['))
-            log.error("[APP-SAID] {}", line);
+            log.error("[APP-SAID] {}", kept);
         else
-            log.info("[APP-SAID] {}", line);
+            log.info("[APP-SAID] {}", kept);
     }
 }
 
@@ -293,10 +298,11 @@ int run(const std::shared_ptr<spdlog::logger>& log, bool turnWindowOn, Shared& s
     const auto say = [&](const std::string& line) {
         const auto at = app::UiLink::WallClock::now();
         shared.ui.say(line, at);
-        phones.say(line, at);
+        phones.say(line, at, app::Clock::now());
     };
     const auto show = [&](const std::vector<std::string>& lines, spdlog::logger& to) {
-        print(lines, to);
+        if (lines.empty()) return;
+        print(lines, phones.status(app::Clock::now()).code, to);
         for (const auto& line : lines) say(line);
     };
     if (!app::watchForStop()) log->error("[APP-STOP-WATCH] closing the window will end Spyglass on the spot");

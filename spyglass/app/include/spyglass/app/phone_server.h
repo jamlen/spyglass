@@ -59,7 +59,7 @@ class PhoneServer : public Phones {
     /// Whether a device is connected, and so wants states.
     bool shown();
     /// The terminal showed `line`. One with the code in it isn't passed on.
-    void say(const std::string& line, WallClock::time_point at);
+    void say(const std::string& line, WallClock::time_point at, Clock::time_point now);
     /// A newer state. How to pair is left out of it.
     void send(protocol::UiState state);
     /// The requests since the last call, as the pages sent them.

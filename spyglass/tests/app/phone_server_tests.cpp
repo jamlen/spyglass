@@ -193,7 +193,7 @@ TEST_CASE("a code pairs a phone, which later connects with its key") {
 
 TEST_CASE("a phone that isn't paired is sent nothing, and what it asks is dropped") {
     Served s;
-    s.server.say("Spyglass started", {});
+    s.server.say("Spyglass started", {}, s.now);
     s.server.send(someState());
     Phone wrong(s);
     wrong.openSocket();
@@ -219,7 +219,7 @@ TEST_CASE("one that says nothing is let go") {
 
 TEST_CASE("a paired phone gets the state and the log without the code, and its requests get through") {
     Served s;
-    s.server.say("Spyglass started", {});
+    s.server.say("Spyglass started", {}, s.now);
     const auto code = s.code();
     Phone phone(s);
     phone.openSocket();
@@ -231,7 +231,7 @@ TEST_CASE("a paired phone gets the state and the log without the code, and its r
     phone.in.clear();
     phone.settle();
     CHECK(phone.message("uiState").value().at("phone").is_null());
-    s.server.say("type " + s.code(), {});
+    s.server.say("type " + s.code(), {}, s.now);
     phone.in.clear();
     phone.settle();
     CHECK_FALSE(phone.message("uiLog"));

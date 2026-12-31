@@ -48,7 +48,7 @@ export function headline(s: UIState): { title: string; detail: string; brief?: s
     };
   }
   const title = s.at ? `${s.at.icao} ${s.at.name}` : s.airport ? `Looking around ${s.airport}` : 'Looking around';
-  return { title, detail: 'Click an aircraft to follow it, here or in EuroScope.' };
+  return { title, detail: 'Pick an aircraft to follow it, here or in EuroScope.' };
 }
 
 /** Why no aircraft are listed. */
