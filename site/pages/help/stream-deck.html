@@ -1,0 +1,42 @@
+<!--{"title":"Spyglass on a Stream Deck","description":"Set up the Spyglass plugin for Elgato Stream Deck, SOOMFON and Mirabox controllers, and what its keys do.","class":"page"}-->
+<div class="text">
+<h1>Stream Deck</h1>
+<p class="lead">Pick aircraft, move the camera and go to your saved views from keys and dials.</p>
+<p>This needs Spyglass 0.3.0 or later, on the same PC or Mac as the deck.</p>
+
+<h2 id="install">Install it</h2>
+<p>You need Stream Deck 7.1 or later.</p>
+<ul>
+<li><strong>Windows:</strong> tick <strong>Stream Deck plugin and profile</strong> in the <a href="{{root}}download.html">Spyglass installer</a>. The Stream Deck software opens at the end to add them.</li>
+<li><strong>Mac:</strong> download the file ending in <code>.streamDeckPlugin</code> from the <a href="https://github.com/jamlen/spyglass/releases/latest">latest release</a>, and double-click it.</li>
+</ul>
+<p>It brings a profile named <strong>Spyglass</strong> for the 15-key Stream Decks, Mini, Neo, XL, +, + XL, Pedal and Mobile. On another model, or in a profile of your own, drag an action from <strong>Spyglass</strong> onto a key or dial, and choose what it does in its settings.</p>
+
+<h2 id="keys">What the keys do</h2>
+<img src="{{root}}img/stream-deck.webp" width="1360" height="680" loading="lazy" alt="Spyglass's keys on a Stream Deck XL">
+<div class="scroll"><table>
+<thead><tr><th>Action</th><th>What it can do</th></tr></thead>
+<tbody>
+<tr><td><strong>Camera</strong></td><td>Take the camera or give it back, look around, centre the aircraft, and choose how the camera moves to a new one</td></tr>
+<tr><td><strong>Zoom</strong></td><td>Zoom in and out, and set auto-zoom</td></tr>
+<tr><td><strong>Labels</strong></td><td>Choose which aircraft have labels, their style and their colour</td></tr>
+<tr><td><strong>Saved views</strong></td><td>Go to one view, open them all, go to the next, or save what you see now</td></tr>
+<tr><td><strong>Aircraft</strong></td><td>Follow one nearby, open them all or one airline's, go to the next, or stop following</td></tr>
+</tbody>
+</table></div>
+<p>The aircraft keys show the nearest first. Their colour says where each is in its flight:</p>
+<ul>
+<li><strong>Green:</strong> taxiing</li>
+<li><strong>Violet:</strong> departing</li>
+<li><strong>Pink:</strong> on approach</li>
+<li><strong>Blue:</strong> flying otherwise</li>
+<li><strong>Grey:</strong> on stand, in a folder of their own</li>
+</ul>
+<p>A dim key can't do anything now, mostly because Spyglass doesn't have the camera. If they are all dim, start Spyglass.</p>
+
+<h2 id="airline">Make a folder for one airline</h2>
+<p>Add an <strong>Aircraft</strong> key, choose <strong>All nearby, by callsign</strong> in its settings, and type how the callsigns start, such as <code>VCP</code>. For several, put commas between them: <code>VCP, BAW</code>. The key opens those aircraft, with the ones on stand last. Stream Deck may ask to install a second profile, <strong>Spyglass tiles</strong>, to show them.</p>
+
+<h2 id="soomfon">SOOMFON and Mirabox</h2>
+<p>There is also a version for their 15-key controllers. It hasn't been tried on a real one yet, so please <a href="https://github.com/jamlen/spyglass/discussions">tell us how it goes</a>. <a href="https://github.com/jamlen/spyglass/blob/main/streamdeck/README.md#soomfon-and-mirabox">How to install it, and where to put the keys</a>.</p>
+</div>

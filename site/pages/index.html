@@ -1,7 +1,7 @@
-<!--{"title":"Spyglass: click an aircraft in EuroScope, watch it in your sim","description":"Spyglass points the camera in Microsoft Flight Simulator 2024 or X-Plane 12 at the aircraft you pick in EuroScope or on VATSIM Radar. Free and open source.","class":"home"}-->
+<!--{"title":"Spyglass: pick an aircraft, watch it in your sim","description":"Spyglass is a spotter camera for Microsoft Flight Simulator 2024 and X-Plane 12. Pick an aircraft on its map, on VATSIM Radar, in EuroScope, or from a phone or Stream Deck. Free and open source.","class":"home"}-->
 <section class="hero">
 <div class="words">
-<h1>Click an aircraft in EuroScope. Watch it in your sim.</h1>
+<h1>Pick an aircraft. Watch it in your sim.</h1>
 <p>Put the camera in the tower or beside the runway. Spyglass keeps it on the aircraft you pick, from taxi to take-off.</p>
 <div class="buttons">
 <a class="button" href="{{root}}download.html">Download Spyglass</a>
@@ -27,12 +27,66 @@
 
 <section class="band">
 <div class="inner">
-<h2>Ctrl+click, and the camera turns</h2>
+<h2>Everything nearby, on one map</h2>
+<p class="lead">Spyglass's window shows the aircraft around your camera, and which are taxiing, departing or on approach. Click one to follow it. Your phone or tablet can show the same, with nothing to install.</p>
+<div class="screens">
+<img class="window" src="{{root}}img/window.webp" width="1800" height="1239" loading="lazy" alt="Spyglass's window: a map with the camera following BAW178, a list of the aircraft nearby and what each is doing, saved views and the settings">
+<img class="phone" src="{{root}}img/phone.webp" width="780" height="1520" loading="lazy" alt="The same map on a phone, with tabs for the map, aircraft, views and settings">
+</div>
+<p><a href="{{root}}help/window.html">How to open it, and connect a phone or tablet</a></p>
+</div>
+</section>
+
+<section class="band navy">
+<div class="inner split">
+<img src="{{root}}img/extension-menu.webp" width="912" height="1311" loading="lazy" alt="The extension's menu, with controls for tracking, the camera, saved positions, auto-zoom and labels">
+<div>
+<h2>Or pick it on VATSIM Radar</h2>
+<p>With the browser extension, the camera follows the aircraft you select on vatsim-radar.com. Its menu runs the camera too: saved positions, auto-zoom and labels.</p>
+<p>It works in Chrome, Brave and other Chromium browsers, on the same computer as Spyglass 0.2.1 or later.</p>
+<div class="buttons">
+<a class="button amber" href="https://chromewebstore.google.com/detail/spyglass/lkjkfkbedllbpllgagpcmlhphldemonm">Get it from the Chrome Web Store</a>
+<a class="button plain" href="{{root}}help/browser-extension.html">How to set it up</a>
+</div>
+</div>
+</div>
+</section>
+
+<section class="band">
+<div class="inner">
+<h2>In EuroScope, Ctrl+click it</h2>
 <p class="lead">Your radar screen shows where the camera is, what it is looking at, and the views you have saved. Ctrl+click another aircraft and the camera swings across to it.</p>
 <div class="pair">
 <figure><img src="{{root}}img/radar.webp" width="1215" height="600" loading="lazy" alt="EuroScope's ground radar at Heathrow, with a dotted line from the camera in the tower to AAL81 on the runway"><figcaption>EuroScope: the dotted line runs from the camera to AAL81</figcaption></figure>
 <figure><img src="{{root}}img/sim.webp" width="1215" height="600" loading="lazy" alt="AAL81, a Boeing 777, on the runway in the simulator, with its label"><figcaption>Microsoft Flight Simulator 2024: AAL81 from the tower</figcaption></figure>
 </div>
+</div>
+</section>
+
+<section class="band navy">
+<div class="inner split">
+<img src="{{root}}img/stream-deck.webp" width="1360" height="680" loading="lazy" alt="Spyglass's keys on a Stream Deck XL: the camera, zoom, labels, saved views, and nearby aircraft marked taxiing, departing, on approach or flying">
+<div>
+<h2>Put it on your Stream Deck</h2>
+<p>The keys show the aircraft nearest your camera and what each is doing. Press one to follow it. Others move the camera, zoom, change the labels and go to your saved views.</p>
+<p>It comes with a ready-made profile for most Stream Decks.</p>
+<p><a href="{{root}}help/stream-deck.html">Set up a Stream Deck</a></p>
+</div>
+</div>
+</section>
+
+<section class="band">
+<div class="inner split">
+<div>
+<h2>Or let the radio choose</h2>
+<p>With voice following on, the camera goes to whichever aircraft is talking. It stays until that pilot has finished, then moves to the next.</p>
+<p>It listens to TrackAudio, or to the older Audio for VATSIM client through EuroScope's RDF plugin.</p>
+</div>
+<ul class="typed">
+<li><code>voice on</code> Go to each aircraft near the camera as its pilot talks</li>
+<li><code>voice 10</code> Stay at least 10 seconds on each</li>
+<li><code>voice off</code> Stay on this one</li>
+</ul>
 </div>
 </section>
 
@@ -58,6 +112,7 @@
 <div>
 <h2>Your favourite spots, one command away</h2>
 <p>Save a view under an airport and a name, and go back to it whenever you like. Auto-zoom keeps the aircraft a good size as it comes and goes.</p>
+<p>You can also share your views as a zip file, and add other people's.</p>
 <p><a href="{{root}}help/commands.html">See every command</a></p>
 </div>
 <ul class="typed">
@@ -69,28 +124,13 @@
 </div>
 </section>
 
-<section class="band navy">
-<div class="inner split">
-<img src="{{root}}img/extension-menu.webp" width="449" height="644" loading="lazy" alt="The extension's menu, with controls for tracking, the camera, saved positions, auto-zoom and labels">
-<div>
-<h2>No EuroScope? Use VATSIM Radar</h2>
-<p>With the browser extension, the camera follows the aircraft you select on vatsim-radar.com. Its menu runs the camera too: saved positions, auto-zoom and labels.</p>
-<p>It works in Chrome, Brave and other Chromium browsers, on the same computer as Spyglass 0.2.1 or later.</p>
-<div class="buttons">
-<a class="button amber" href="https://chromewebstore.google.com/detail/spyglass/lkjkfkbedllbpllgagpcmlhphldemonm">Get it from the Chrome Web Store</a>
-<a class="button plain" href="{{root}}help/browser-extension.html">How to set it up</a>
-</div>
-</div>
-</div>
-</section>
-
 <section class="band amber-band" id="download">
 <div class="inner">
 <h2>Get Spyglass</h2>
 <table class="stack">
 <thead><tr><th>System</th><th>Simulator</th><th>What you get</th></tr></thead>
 <tbody>
-<tr><th>Windows</th><td>Microsoft Flight Simulator 2024, X-Plane 12</td><td>The app, the EuroScope plugin, the X-Plane plugin, and labels</td></tr>
+<tr><th>Windows</th><td>Microsoft Flight Simulator 2024, X-Plane 12</td><td>The app, labels, and plugins for EuroScope, X-Plane and Stream Deck</td></tr>
 <tr><th>Mac</th><td>X-Plane 12</td><td>The app and the X-Plane plugin</td></tr>
 <tr><th>Linux</th><td>X-Plane 12</td><td>The app and the X-Plane plugin</td></tr>
 </tbody>
