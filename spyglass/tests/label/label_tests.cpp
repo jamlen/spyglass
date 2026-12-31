@@ -41,6 +41,7 @@ TEST_CASE("a virtual airline has its name") {
     CHECK(airlineOf("VCP613") == "Alpaca Airways");
     CHECK(airlineOf("BVX21") == "Osprey Airways");
     CHECK(airlineOf("OAI102") == "Ostend Air");
+    CHECK(airlineOf("XNO12") == "AirNOTT");
 }
 TEST_CASE("an airline not listed is left out") { CHECK_FALSE(airlineOf("QQQ12").has_value()); }
 
