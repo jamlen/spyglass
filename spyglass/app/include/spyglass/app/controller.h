@@ -18,6 +18,7 @@
 #include "spyglass/session/ownership.h"
 #include "spyglass/session/saved_views.h"
 #include "spyglass/session/session.h"
+#include "spyglass/session/voices.h"
 #include "spyglass/sim/report.h"
 #include "spyglass/vatsim/plans.h"
 
@@ -174,6 +175,16 @@ class Controller {
     /// `kDeckStatusEvery`, and after `kDeckStatusResend` unchanged.
     std::optional<protocol::DeckStatus> deckStatus(Clock::time_point now);
 
+    /// Whether to listen to TrackAudio: `voice` is on (ADR 0023).
+    bool voiceWanted() const { return voice_; }
+
+    /// Whether TrackAudio is connected, once known. Returns what to show when that changes where `voice`
+    /// hears who transmits.
+    std::vector<std::string> trackAudio(std::optional<bool> connected);
+
+    /// An aircraft started or ended a transmission. `tick` moves the camera.
+    void received(const session::Transmission& t, Clock::time_point now);
+
     /// Time passed: returns the notices for a sim, the EuroScope plugin or the browser that went quiet, or a
     /// command the sim never confirmed.
     std::vector<std::string> tick(Clock::time_point now);
@@ -191,8 +202,8 @@ class Controller {
     /// The intent to send now, if it changed or `kIntentResend` passed since it was last sent.
     std::optional<protocol::Intent> outgoing(Clock::time_point now);
 
-    /// The named views saved by earlier runs (issue #44), and the `cinematic` and `range` settings. Returns
-    /// what to show.
+    /// The named views saved by earlier runs (issue #44), and the `cinematic`, `range` and
+    /// `voice <seconds>` settings. Returns what to show.
     std::vector<std::string> load(const protocol::SavedViews& saved);
 
     /// Adds the views someone shared (ADR 0020), changing none of the user's own. Returns what to show.
@@ -201,7 +212,7 @@ class Controller {
     /// The views `wanted` names, to share, without the user's settings; or why there are none.
     std::variant<protocol::SavedViews, std::string> viewsToShare(const console::ExportViews& wanted) const;
 
-    /// Every named view and the `cinematic` and `range` settings, if they changed since `viewsSaved`.
+    /// Every named view and the settings `load` takes, if they changed since `viewsSaved`.
     std::optional<protocol::SavedViews> viewsToSave() const;
 
     /// What `viewsToSave` returned was written: it isn't offered again until one changes. A failed
@@ -384,6 +395,19 @@ class Controller {
     std::vector<std::string> setRange(session::Range range);
     std::vector<std::string> ui(bool on);
     std::vector<std::string> cinematic(const console::Cinematic& wanted, Clock::time_point now);
+    std::vector<std::string> setVoice(const console::Voice& wanted);
+    std::string voiceText() const;
+    // Where `voice` hears who transmits: TrackAudio, or RDF while that isn't connected.
+    enum class VoiceFrom { Unknown, Nowhere, TrackAudio, Rdf };
+    VoiceFrom voiceFrom() const;
+    // What to show if that changed since it was last told.
+    std::vector<std::string> voiceFromChanged();
+    // The aircraft the user chose while `voice` is on, which the camera stays with until they stop.
+    std::optional<rig::Callsign> voiceWaitsFor() const;
+    // Whether `voice` may go to `callsign`: it is near the camera.
+    bool voiceCanSee(const rig::Callsign& callsign) const;
+    // Goes to whoever is transmitting, if the camera is to move. Returns what to show in the console only.
+    std::vector<std::string> followVoice(Clock::time_point now);
     std::vector<std::string> showLabel(console::LabelMode mode);
     std::vector<std::string> setLook(console::LabelLook look);
     std::vector<std::string> setStyle(console::LabelStyle style);
@@ -492,11 +516,16 @@ class Controller {
         Clock::time_point heardAt{};
         // The flight plan it last sent, for the label.
         std::optional<protocol::EsFlight> flight;
+        // The aircraft it last said transmit, or nothing if it has no RDF to hear them from.
+        std::optional<std::vector<std::string>> transmitting;
         std::int64_t answeredId = 0;
         std::vector<std::string> lines;
         std::optional<protocol::EsStatus> sent;
         Clock::time_point sentAt{};
     };
+    // `es` now hears `next` transmit: those that began and ended since its last list.
+    void transmitting(EuroScope& es, const std::optional<std::vector<std::string>>& next,
+                      Clock::time_point now);
     std::map<EsPlugin, EuroScope> euroScopes_;
     // What VATSIM's data last said, and of which aircraft.
     std::string vatsimFor_;
@@ -548,11 +577,22 @@ class Controller {
     std::optional<protocol::UiAnswer> uiAnswer_;
     std::optional<protocol::UiState> uiSent_;
     Clock::time_point uiCheckedAt_{};
+    // Whether a Stream Deck shows the aircraft near the camera.
+    bool deckNearby() const;
     Clock::time_point deckCheckedAt_{};
     std::optional<protocol::DeckStatus> deckSent_;
     Clock::time_point deckSentAt_{};
     std::optional<protocol::BrowserStatus> browserSent_;
     Clock::time_point browserSentAt_{};
+    // The camera follows whoever is transmitting (ADR 0023).
+    bool voice_ = false;
+    session::Voices voices_;
+    // The user chose the aircraft followed since `voice` was turned on.
+    bool chosenOverVoice_ = false;
+    // Whether TrackAudio is connected, as last told.
+    std::optional<bool> trackAudio_;
+    // As last told.
+    VoiceFrom voiceFrom_ = VoiceFrom::Unknown;
 };
 
 }  // namespace spyglass::app

@@ -104,6 +104,13 @@ struct Cinematic {
     /// `rig::kFastestPanDegPerSecond`; nothing keeps the speed set before.
     std::optional<double> panDegPerSecond = std::nullopt;
 };
+/// Have the camera follow whichever aircraft is transmitting, or not (ADR 0023).
+struct Voice {
+    bool on;
+    /// The shortest time the camera stays with each, from `session::kShortestVoiceStaySeconds` to
+    /// `session::kLongestVoiceStaySeconds`; nothing keeps the time set before.
+    std::optional<double> staySeconds = std::nullopt;
+};
 /// Which aircraft have a label (ADR 0015).
 enum class LabelMode {
     /// None.
@@ -147,6 +154,16 @@ struct SetLabelStyle {
 struct Radar {
     bool on;
 };
+/// The key that, held with a left click in EuroScope, picks the aircraft to follow (ADR 0013 rule 12).
+enum class ClickKey { Ctrl, Alt, Shift };
+/// The key named `name`, in any case; nothing if it isn't one.
+std::optional<ClickKey> clickKeyNamed(std::string_view name);
+/// The key's name as shown, such as `Ctrl`.
+std::string nameOf(ClickKey key);
+/// Set the key that picks aircraft in EuroScope.
+struct SetClickKey {
+    ClickKey key;
+};
 /// Undo the look keys' framing: centre the target again (ADR 0012).
 struct Reset {};
 /// Show the camera, target and link.
@@ -157,10 +174,10 @@ struct Help {};
 struct Quit {};
 
 /// A command the user typed.
-using Command =
-    std::variant<Acquire, Release, Position, SaveView, LoadView, ListViews, DefaultView, DeleteView,
-                 UndeleteView, ImportViews, ExportViews, Track, ClearTarget, SetRange, Ui, AutoZoom,
-                 Cinematic, Label, SetLabelLook, SetLabelStyle, Radar, Reset, Status, Help, Quit>;
+using Command = std::variant<Acquire, Release, Position, SaveView, LoadView, ListViews, DefaultView,
+                             DeleteView, UndeleteView, ImportViews, ExportViews, Track, ClearTarget, SetRange,
+                             Ui, AutoZoom, Cinematic, Voice, Label, SetLabelLook, SetLabelStyle, Radar,
+                             SetClickKey, Reset, Status, Help, Quit>;
 
 /// A line that isn't a command, with the line to show the user.
 struct Usage {

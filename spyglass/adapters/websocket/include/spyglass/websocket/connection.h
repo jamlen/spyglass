@@ -56,7 +56,6 @@ class Connection {
     void fail(std::uint16_t code, std::string why);
     // Takes one whole frame from the input, if there is one, adding a text message to `messages`.
     bool takeFrame(std::vector<std::string>& messages);
-    void sendFrame(std::uint8_t opcode, std::string_view payload);
 
     std::vector<std::string> origins_;
     State state_ = State::Handshake;

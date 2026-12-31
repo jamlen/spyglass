@@ -39,6 +39,7 @@
                 "ui",
                 "autozoom",
                 "cinematic",
+                "voice",
                 "position",
                 "positionSave",
                 "positionLoad",
@@ -96,6 +97,22 @@
                 "null"
               ],
               "description": "Whether Spyglass's window is to be open: given for ui, and only for ui."
+            },
+            "voice": {
+              "type": [
+                "boolean",
+                "null"
+              ],
+              "description": "Whether the camera follows whichever aircraft is transmitting: given for voice, and only for voice."
+            },
+            "voiceStaySeconds": {
+              "type": [
+                "number",
+                "null"
+              ],
+              "minimum": 1,
+              "maximum": 60,
+              "description": "The shortest time the camera stays with an aircraft that transmitted: may be given for voice, and only for voice; null leaves it as it is."
             },
             "rangeNm": {
               "type": [
@@ -454,6 +471,35 @@
                   }
                 }
               }
+            },
+            {
+              "if": {
+                "properties": {
+                  "kind": {
+                    "const": "voice"
+                  }
+                }
+              },
+              "then": {
+                "required": [
+                  "voice"
+                ],
+                "properties": {
+                  "voice": {
+                    "type": "boolean"
+                  }
+                }
+              },
+              "else": {
+                "properties": {
+                  "voice": {
+                    "type": "null"
+                  },
+                  "voiceStaySeconds": {
+                    "type": "null"
+                  }
+                }
+              }
             }
           ],
           "additionalProperties": false,
@@ -463,6 +509,18 @@
           "type": "null"
         }
       ]
+    },
+    "transmitting": {
+      "description": "The aircraft whose transmissions the user hears now, as the voice client tells the RDF plugin in this EuroScope (ADR 0023 rule 9); absent or null: RDF isn't loaded.",
+      "type": [
+        "array",
+        "null"
+      ],
+      "maxItems": 16,
+      "items": {
+        "type": "string",
+        "pattern": "^[A-Z0-9]{1,16}$"
+      }
     },
     "flight": {
       "description": "The flight plan of the aircraft the app says it follows, for its label (ADR 0015); absent: none known.",

@@ -51,23 +51,25 @@ ids (ADR 0011). This link does the same.
 2. **`esRequest` carries the user's latest request, with an id, until the
    app answers it.** A request is a console command with its arguments:
    `track` with a callsign, `autozoom` with its setting, `cinematic` with
-   on or off and maybe a speed, `range` with a distance, `ui` with
-   on or off (ADR 0021 rule 9), `label` with which aircraft or which look
-   (ADR 0015), `position` with a latitude, a longitude and maybe an
+   on or off and maybe a speed, `voice` with on or off and maybe a time
+   (ADR 0023), `range` with a distance, `ui` with on or off (ADR 0021 rule 9),
+   `label` with which aircraft or which look (ADR 0015), `position` with a
+   latitude, a longitude and maybe an
    altitude, `positionSave`,
    `positionLoad`, `positionDefault` or `positionDelete` with a view's name
    and maybe an ICAO, `positionList` with maybe an ICAO, `acquire` with
    maybe a view's name and ICAO (issue #44), or `release`, `none`, `reset`
    or `status`. The schema requires each argument for its
-   own kind and refuses it for any other. The plugin answers `help` and
-   `radar` (rule 10) itself, `help` with the console's help less `quit`
-   plus `radar`, and refuses `quit`. A line typed in the plugin's own
+   own kind and refuses it for any other. The plugin answers `help`,
+   `radar` (rule 10) and `click` (rule 12) itself, `help` with the
+   console's help less `quit` plus `radar` and `click`, and refuses `quit`. A line typed in the plugin's own
    message tab needs no `.spyglass`: EuroScope hands it over as a private chat to the tab (spike finding P12). The plugin raises the id for each one: a dot-command,
    or a Ctrl+click on an aircraft, which the core turns into `track` or
    `none` (issue #36). Ids start above the plugin's load time in ms since
    the epoch, so a reloaded plugin's are new. Once `esStatus` says the app
    answered the id, the snapshot carries the id without the request. It
    is sent at once on a new request, and at least once a second.
+   It also carries who transmits, when the RDF plugin is loaded (ADR 0023 rule 9).
 3. **The app carries out a request whose id isn't the last it carried
    out.** A resent snapshot changes nothing. A request is a command from
    the EuroScope source: `track` and `none` choose through the session as
@@ -112,8 +114,8 @@ ids (ADR 0011). This link does the same.
    `scripts/check.sh` cross-builds it.
 8. **Ctrl+click is seen through a mouse hook** (`SetWindowsHookEx`,
    `WH_MOUSE`) on EuroScope's own thread, set when the plugin loads and
-   removed when it unloads. A left press with Ctrl held is a Ctrl+click.
-   Its aircraft is the one selected at the first poll after the button is
+   removed when it unloads. A left press with Ctrl held is a Ctrl+click
+   (rule 12 lets the user choose another key). Its aircraft is the one selected at the first poll after the button is
    released, whether or not the selection changed. The adapter only reports
    the press, the release and the selection; the core decides what they
    mean. Each saved view's mark, square and name, is a screen object, so
@@ -142,6 +144,13 @@ ids (ADR 0011). This link does the same.
    and status. A request's answer goes to the EuroScope that made it, and
    notices go to all. For the target they are one source (ADR 0009): the
    latest choice from any wins, and it is cleared once the last has gone.
+12. **The user can choose the key for Ctrl+click.** Many controllers use Ctrl
+    for push-to-talk, so a plain click made while talking would move the
+    camera. `click ctrl|alt|shift` sets the key, which the plugin answers and
+    keeps itself, as it does `radar`. It is Ctrl until changed. Only keys that
+    type nothing are offered. Other keys held at the same time don't matter,
+    so Alt+click works while talking on Ctrl. EuroScopes already open keep the
+    key they loaded with.
 
 ## Alternatives rejected
 
