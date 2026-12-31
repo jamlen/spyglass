@@ -119,9 +119,12 @@ TEST_CASE("help lists every command") {
           "none                            stop aiming at an aircraft\n"
           "range <NM>                      stop aiming at an aircraft that flies off beyond this: 1 to 20, 5 "
           "to start with\n"
-          "autozoom off|on|spotter         zoom with the target's distance (spotter: close up), or stop\n"
+          "autozoom off|wide|spotter       zoom with the target's distance (wide: far out, spotter: close "
+          "up), or stop\n"
           "cinematic on|off                swing the camera to a new aircraft, or jump straight to it\n"
           "cinematic <deg/s>               swing no faster than this: 10 to 120, 30 to start with\n"
+          "voice on|off                    aim at whichever aircraft is transmitting, from TrackAudio\n"
+          "voice <seconds>                 stay at least this long on each: 1 to 60, 4 to start with\n"
           "labels off|on|active|all        label the aircraft, or also those near the camera (active: not "
           "parked)\n"
           "labels auto|day|night           dark labels at night in the sim, or always light or dark\n"
@@ -138,13 +141,14 @@ TEST_CASE("help lists every command") {
           "To import a zip file of views, you can also drop it on this window and press Enter.");
 }
 
-TEST_CASE("EuroScope's help is the console's with radar in place of what needs its window") {
+TEST_CASE("EuroScope's help is the console's with radar and click in place of what needs its window") {
     std::string console = helpText();
     const auto first = console.find("position undo");
     console.erase(first, console.find("Without an ICAO") - first);
     console.erase(console.find("\nTo import"));
     const std::string radar =
-        "radar on|off                    draw the camera and saved views on the radar screen, or hide them\n";
+        "radar on|off                    draw the camera and saved views on the radar screen, or hide them\n"
+        "click ctrl|alt|shift            the key to hold when you click an aircraft to follow it\n";
     console.insert(console.find("Without an ICAO"), radar);
     CHECK(helpText(Front::EuroScope) == console);
 }
@@ -161,6 +165,19 @@ TEST_CASE("radar without on or off shows its usage") {
     }
 }
 
+TEST_CASE("click parses its key in any case") {
+    CHECK(std::get<SetClickKey>(std::get<Command>(parse("click CTRL"))).key == ClickKey::Ctrl);
+    CHECK(std::get<SetClickKey>(std::get<Command>(parse("click alt"))).key == ClickKey::Alt);
+    CHECK(std::get<SetClickKey>(std::get<Command>(parse("click Shift"))).key == ClickKey::Shift);
+}
+
+TEST_CASE("click without a key it knows shows its usage") {
+    for (const char* bad : {"click", "click space", "click alt now"}) {
+        CAPTURE(bad);
+        CHECK(usage(parse(bad)) == "usage: click ctrl|alt|shift");
+    }
+}
+
 TEST_CASE("only a whole plain number is a coordinate") {
     for (const char* bad : {"0x10", "+5", "1e", "1.5x", "1,5", "--1", "nan", "inf", "1e999", "."}) {
         CAPTURE(bad);
@@ -172,9 +189,14 @@ TEST_CASE("only a whole plain number is a coordinate") {
     }
 }
 
-TEST_CASE("autozoom on parses as on") {
+TEST_CASE("autozoom on, its name up to 0.2.1, parses as wide") {
     const auto p = parse("autozoom on");
-    CHECK((is<AutoZoom>(p) && std::get<AutoZoom>(std::get<Command>(p)).mode == AutoZoomMode::On));
+    CHECK((is<AutoZoom>(p) && std::get<AutoZoom>(std::get<Command>(p)).mode == AutoZoomMode::Wide));
+}
+
+TEST_CASE("autozoom wide parses as wide") {
+    const auto p = parse("autozoom wide");
+    CHECK((is<AutoZoom>(p) && std::get<AutoZoom>(std::get<Command>(p)).mode == AutoZoomMode::Wide));
 }
 
 TEST_CASE("autozoom spotter parses as spotter") {
@@ -219,6 +241,27 @@ TEST_CASE("cinematic takes speeds from 10 to 120") {
     CHECK(usage(parse("cinematic -30")) == expected);
 }
 
+TEST_CASE("voice parses as on or off, and shows its usage for anything else") {
+    const auto on = parse("voice on");
+    CHECK((is<Voice>(on) && std::get<Voice>(std::get<Command>(on)).on));
+    const auto off = parse("Voice OFF");
+    CHECK((is<Voice>(off) && !std::get<Voice>(std::get<Command>(off)).on));
+    CHECK(usage(parse("voice")) == "usage: voice on|off, or voice <seconds>");
+    CHECK(usage(parse("voice on 118.5")) == "usage: voice on|off, or voice <seconds>");
+}
+
+TEST_CASE("voice parses as a time from 1 to 60 seconds, which turns it on") {
+    const auto parsed = parse("voice 7.5");
+    REQUIRE(is<Voice>(parsed));
+    CHECK(std::get<Voice>(std::get<Command>(parsed)).on);
+    CHECK(std::get<Voice>(std::get<Command>(parsed)).staySeconds == 7.5);
+    CHECK(is<Voice>(parse("voice 1")));
+    CHECK(is<Voice>(parse("voice 60")));
+    const std::string expected = "voice's time on each aircraft must be from 1 to 60 seconds";
+    CHECK(usage(parse("voice 0")) == expected);
+    CHECK(usage(parse("voice 61")) == expected);
+}
+
 TEST_CASE("range parses as a distance from 1 to 20 NM") {
     const auto parsed = parse("Range 7.5");
     REQUIRE(is<SetRange>(parsed));
@@ -238,15 +281,15 @@ TEST_CASE("range with anything else shows its usage") {
 }
 
 TEST_CASE("autozoom without a mode shows its usage") {
-    CHECK(usage(parse("autozoom")) == "usage: autozoom off|on|spotter");
+    CHECK(usage(parse("autozoom")) == "usage: autozoom off|wide|spotter");
 }
 
 TEST_CASE("autozoom with another word shows its usage") {
-    CHECK(usage(parse("autozoom yes")) == "usage: autozoom off|on|spotter");
+    CHECK(usage(parse("autozoom yes")) == "usage: autozoom off|wide|spotter");
 }
 
 TEST_CASE("autozoom with extra words shows its usage") {
-    CHECK(usage(parse("autozoom on now")) == "usage: autozoom off|on|spotter");
+    CHECK(usage(parse("autozoom on now")) == "usage: autozoom off|wide|spotter");
 }
 
 namespace {

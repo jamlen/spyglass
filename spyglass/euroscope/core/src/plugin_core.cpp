@@ -31,7 +31,7 @@ protocol::EsAutoZoom settingFor(console::AutoZoomMode mode) {
     switch (mode) {
         case console::AutoZoomMode::Off:
             return protocol::EsAutoZoom::OFF;
-        case console::AutoZoomMode::On:
+        case console::AutoZoomMode::Wide:
             return protocol::EsAutoZoom::ON;
         case console::AutoZoomMode::Spotter:
             return protocol::EsAutoZoom::SPOTTER;
@@ -93,7 +93,9 @@ protocol::EsCommand ask(protocol::EsRequestKind kind) {
             .lonDeg = std::nullopt,
             .panDegPerSecond = std::nullopt,
             .rangeNm = std::nullopt,
-            .view = std::nullopt};
+            .view = std::nullopt,
+            .voice = std::nullopt,
+            .voiceStaySeconds = std::nullopt};
 }
 
 protocol::EsCommand askAt(protocol::EsRequestKind kind, const std::optional<session::Icao>& icao) {
@@ -114,9 +116,9 @@ protocol::EsCommand trackRequest(const rig::Callsign& callsign) {
     return r;
 }
 
-// The request a console command makes from EuroScope (ADR 0013 rule 2): every command but help and
-// radar, which the plugin answers itself, and quit, position undo, position import and position export, which
-// EuroScope doesn't take.
+// The request a console command makes from EuroScope (ADR 0013 rule 2): every command but help, radar
+// and click, which the plugin answers itself, and quit, position undo, position import and position export,
+// which EuroScope doesn't take.
 protocol::EsCommand requestFor(const console::Command& command) {
     using protocol::EsRequestKind;
     if (const auto* a = std::get_if<console::Acquire>(&command))
@@ -152,6 +154,12 @@ protocol::EsCommand requestFor(const console::Command& command) {
         r.panDegPerSecond = c->panDegPerSecond;
         return r;
     }
+    if (const auto* v = std::get_if<console::Voice>(&command)) {
+        auto r = ask(EsRequestKind::VOICE);
+        r.voice = v->on;
+        r.voiceStaySeconds = v->staySeconds;
+        return r;
+    }
     if (const auto* l = std::get_if<console::Label>(&command)) {
         auto r = ask(EsRequestKind::LABEL);
         r.label = settingFor(l->mode);
@@ -183,8 +191,8 @@ bool same(const std::optional<protocol::EsFlight>& a, const std::optional<protoc
            a->aircraftType == b->aircraftType && a->wake == b->wake;
 }
 
-std::vector<std::string> helpLines() {
-    std::vector<std::string> lines{kHelpIntro};
+std::vector<std::string> helpLines(console::ClickKey key) {
+    std::vector<std::string> lines{helpIntro(key)};
     std::istringstream help(console::helpText(console::Front::EuroScope));
     for (std::string line; std::getline(help, line);) lines.push_back(line);
     return lines;
@@ -192,8 +200,28 @@ std::vector<std::string> helpLines() {
 
 }  // namespace
 
-PluginCore::PluginCore(std::int64_t loadMs, bool drawsOnRadar)
-    : requestId_(loadMs), drawsOnRadar_(drawsOnRadar) {}
+std::string usage(console::ClickKey key) {
+    return "Spyglass: .spyglass help lists the commands; or " + console::nameOf(key) +
+           "+click an aircraft to follow it, and again to stop";
+}
+
+std::string radarOff(console::ClickKey key) {
+    return "radar off: the camera and saved views aren't drawn on the radar screen; " + console::nameOf(key) +
+           "+click an aircraft still follows it";
+}
+
+std::string clickKeySet(console::ClickKey key) {
+    const std::string name = console::nameOf(key);
+    return "click " + name + ": " + name + "+click an aircraft to follow it, and again to stop";
+}
+
+std::string helpIntro(console::ClickKey key) {
+    return "Spyglass: type .spyglass and one of these (in the Spyglass tab, the command alone), or " +
+           console::nameOf(key) + "+click an aircraft to follow it";
+}
+
+PluginCore::PluginCore(std::int64_t loadMs, bool drawsOnRadar, console::ClickKey clickKey)
+    : requestId_(loadMs), drawsOnRadar_(drawsOnRadar), clickKey_(clickKey) {}
 
 std::optional<std::vector<std::string>> PluginCore::command(std::string_view line, Clock::time_point now) {
     if (!startsWithCommand(line)) return std::nullopt;
@@ -208,8 +236,8 @@ std::vector<std::string> PluginCore::run(std::string_view line, Clock::time_poin
     const auto parsed = console::parse(line);
     if (const auto* usage = std::get_if<console::Usage>(&parsed)) return {"Spyglass: " + usage->message};
     const auto* command = std::get_if<console::Command>(&parsed);
-    if (!command) return {kUsage};
-    if (std::holds_alternative<console::Help>(*command)) return helpLines();
+    if (!command) return {usage(clickKey_)};
+    if (std::holds_alternative<console::Help>(*command)) return helpLines(clickKey_);
     if (std::holds_alternative<console::Quit>(*command)) return {kQuitInConsole};
     if (std::holds_alternative<console::UndeleteView>(*command)) return {kUndoInSpyglass};
     if (std::holds_alternative<console::ImportViews>(*command) ||
@@ -217,15 +245,19 @@ std::vector<std::string> PluginCore::run(std::string_view line, Clock::time_poin
         return {kShareInConsole};
     if (const auto* radar = std::get_if<console::Radar>(command)) {
         drawsOnRadar_ = radar->on;
-        return {radar->on ? kRadarOn : kRadarOff};
+        return {radar->on ? kRadarOn : radarOff(clickKey_)};
+    }
+    if (const auto* click = std::get_if<console::SetClickKey>(command)) {
+        clickKey_ = click->key;
+        return {clickKeySet(clickKey_)};
     }
     request(requestFor(*command));
     if (!appHeard(now)) return {"Spyglass isn't running: the request waits until it is"};
     return {};
 }
 
-void PluginCore::leftPressed(bool ctrl) {
-    if (ctrl)
+void PluginCore::leftPressed(bool keyHeld) {
+    if (keyHeld)
         click_ = Click{.released = false,
                        .selectedBefore = selected_,
                        .loadView = std::nullopt,
@@ -325,6 +357,29 @@ void PluginCore::flightPlan(const std::optional<FlightPlan>& plan) {
     sendNow_ = true;
 }
 
+void PluginCore::rdfLoaded(bool loaded) {
+    if (loaded == transmitting_.has_value()) return;
+    transmitting_.reset();
+    if (loaded) transmitting_.emplace();
+    sendNow_ = true;
+}
+
+void PluginCore::transmitting(std::string_view callsigns) {
+    std::vector<std::string> next;
+    while (!callsigns.empty() && next.size() < kMostTransmitting) {
+        const auto end = callsigns.find(':');
+        // Controllers and ATIS have an underscore (EGLL_TWR), which no aircraft's callsign may.
+        const auto aircraft = rig::Callsign::parse(callsigns.substr(0, end));
+        callsigns = end == std::string_view::npos ? std::string_view{} : callsigns.substr(end + 1);
+        if (aircraft && aircraft->value().size() <= kLongestCallsign &&
+            std::ranges::find(next, aircraft->value()) == next.end())
+            next.push_back(aircraft->value());
+    }
+    if (transmitting_ == next) return;
+    transmitting_ = std::move(next);
+    sendNow_ = true;
+}
+
 std::optional<Clock::duration> StallWatch::tick(Clock::time_point now) {
     const std::optional<Clock::time_point> last = std::exchange(last_, now);
     if (!last || now - *last <= kStallAfter) return std::nullopt;
@@ -352,6 +407,7 @@ std::optional<protocol::EsRequest> PluginCore::outgoing(Clock::time_point now) {
                                .request = pending_,
                                .requestId = requestId_,
                                .seq = seq_++,
+                               .transmitting = transmitting_,
                                .type = protocol::EsRequestType::ES_REQUEST,
                                .v = protocol::schema::kLinkVersion};
 }

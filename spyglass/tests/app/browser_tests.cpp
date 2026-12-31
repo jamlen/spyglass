@@ -312,15 +312,22 @@ TEST_CASE("a label chosen in the browser is used") {
 
 TEST_CASE("choosing a label in the browser leaves auto-zoom") {
     Controller c = holding();
-    c.command(console::AutoZoom{console::AutoZoomMode::On}, kT0);
+    c.command(console::AutoZoom{console::AutoZoomMode::Wide}, kT0);
     c.received(asks(std::nullopt, protocol::BrowserLabel::ALL), kT0);
-    CHECK(c.outgoing(kT0)->autoZoom == rig::kAutoZoomShare);
+    CHECK(c.outgoing(kT0)->autoZoom == rig::kWideShare);
 }
 
 TEST_CASE("a setting chosen in the browser is shown in the console") {
     Controller c = connected();
     CHECK(c.received(asks(std::nullopt, protocol::BrowserLabel::ON), kT0) ==
           Lines{"Browser: labels on", "labels on: shown on the aircraft followed"});
+}
+
+TEST_CASE("the browser's on is auto-zoom wide, and wide is on to the browser") {
+    Controller c = tracking();
+    c.received(asks(protocol::EsAutoZoom::ON, std::nullopt), kT0);
+    CHECK(c.command(console::Status{}, kT0).at(2) == "auto-zoom: wide");
+    CHECK(c.browserStatus(kT0).value().autoZoom == protocol::EsAutoZoom::ON);
 }
 
 TEST_CASE("the status says which auto-zoom is in use") {

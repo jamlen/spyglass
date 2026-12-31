@@ -38,7 +38,7 @@ inline constexpr const char* browserRequest = R"schema({
         null
       ],
       "title": "EsAutoZoom",
-      "description": "The auto-zoom to use, or null to leave it."
+      "description": "The auto-zoom to use, or null to leave it. `on` is the wide one."
     },
     "label": {
       "type": [
@@ -204,7 +204,7 @@ inline constexpr const char* browserStatus = R"schema({
         "spotter"
       ],
       "title": "EsAutoZoom",
-      "description": "The auto-zoom in use."
+      "description": "The auto-zoom in use. `on` is the wide one, by the name it had up to 0.2.1, so that older plugins and extensions can read it."
     },
     "label": {
       "type": "string",
@@ -804,6 +804,7 @@ inline constexpr const char* esRequest = R"schema({
                 "range",
                 "autozoom",
                 "cinematic",
+                "voice",
                 "position",
                 "positionSave",
                 "positionLoad",
@@ -837,7 +838,7 @@ inline constexpr const char* esRequest = R"schema({
                 null
               ],
               "title": "EsAutoZoom",
-              "description": "How auto-zoom frames the target: given for autozoom, and only for autozoom."
+              "description": "How auto-zoom frames the target (`on` is wide): given for autozoom, and only for autozoom."
             },
             "cinematic": {
               "type": [
@@ -854,6 +855,22 @@ inline constexpr const char* esRequest = R"schema({
               "minimum": 10,
               "maximum": 120,
               "description": "The fastest the camera swings to a new target, in degrees a second: may be given for cinematic, and only for cinematic; null leaves it as it is."
+            },
+            "voice": {
+              "type": [
+                "boolean",
+                "null"
+              ],
+              "description": "Whether the camera follows whichever aircraft is transmitting: given for voice, and only for voice."
+            },
+            "voiceStaySeconds": {
+              "type": [
+                "number",
+                "null"
+              ],
+              "minimum": 1,
+              "maximum": 60,
+              "description": "The shortest time the camera stays with an aircraft that transmitted: may be given for voice, and only for voice; null leaves it as it is."
             },
             "rangeNm": {
               "type": [
@@ -1186,6 +1203,35 @@ inline constexpr const char* esRequest = R"schema({
                   }
                 }
               }
+            },
+            {
+              "if": {
+                "properties": {
+                  "kind": {
+                    "const": "voice"
+                  }
+                }
+              },
+              "then": {
+                "required": [
+                  "voice"
+                ],
+                "properties": {
+                  "voice": {
+                    "type": "boolean"
+                  }
+                }
+              },
+              "else": {
+                "properties": {
+                  "voice": {
+                    "type": "null"
+                  },
+                  "voiceStaySeconds": {
+                    "type": "null"
+                  }
+                }
+              }
             }
           ],
           "additionalProperties": false,
@@ -1195,6 +1241,18 @@ inline constexpr const char* esRequest = R"schema({
           "type": "null"
         }
       ]
+    },
+    "transmitting": {
+      "description": "The aircraft whose transmissions the user hears now, as the voice client tells the RDF plugin in this EuroScope (ADR 0023 rule 9); absent or null: RDF isn't loaded.",
+      "type": [
+        "array",
+        "null"
+      ],
+      "maxItems": 16,
+      "items": {
+        "type": "string",
+        "pattern": "^[A-Z0-9]{1,16}$"
+      }
     },
     "flight": {
       "description": "The flight plan of the aircraft the app says it follows, for its label (ADR 0015); absent: none known.",
@@ -1599,7 +1657,7 @@ inline constexpr const char* savedViews = R"schema({
   "$schema": "http://json-schema.org/draft-07/schema#",
   "$id": "saved-views.schema.json",
   "title": "SavedViews",
-  "description": "What the app keeps between runs: named camera views by airport (issue #44), how the camera goes to a new target, and how far away it follows one.",
+  "description": "What the app keeps between runs: named camera views by airport (issue #44), how the camera goes to a new target, how far away it follows one, and how long it stays with one that transmitted.",
   "type": "object",
   "properties": {
     "cinematic": {
@@ -1617,6 +1675,12 @@ inline constexpr const char* savedViews = R"schema({
       "minimum": 1,
       "maximum": 20,
       "description": "How far away a target can be and still be followed, in nautical miles; absent: the usual 5."
+    },
+    "voiceStaySeconds": {
+      "type": ["number", "null"],
+      "minimum": 1,
+      "maximum": 60,
+      "description": "The shortest time the camera stays with an aircraft that transmitted; absent: the usual 4."
     },
     "airports": {
       "type": "array",

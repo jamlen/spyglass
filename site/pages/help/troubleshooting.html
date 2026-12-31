@@ -8,13 +8,25 @@
 <li>Type <code>acquire</code>. Spyglass only follows an aircraft while it has the camera.</li>
 <li>Look in EuroScope's <strong>Spyglass</strong> tab for "connected to Spyglass". If you closed Spyglass, start it again from the Start menu.</li>
 <li>If Ctrl+click is slow, or the camera isn't on the radar screen, add your radar display to <strong>Allowed to draw on types</strong> in <strong>Other SET → Plug-ins…</strong>, then reopen the display.</li>
+<li>If you chose another key with <code>click</code>, hold that one instead. <code>click ctrl</code> goes back to Ctrl.</li>
 </ul>
+
+<h2 id="push-to-talk">The camera moves when I click while talking</h2>
+<p>Ctrl is probably your push-to-talk key. Type <code>click alt</code> or <code>click shift</code> in EuroScope's <strong>Spyglass</strong> tab to pick aircraft with that key instead.</p>
 
 <h2 id="not-found">It says there is no such aircraft</h2>
 <p>The aircraft must be in your sim, under the same callsign. An aircraft you see on the radar may not have appeared in the sim yet. FSLTL's live traffic, unlike its VATSIM traffic, is listed by registration, so Spyglass can't find it by callsign.</p>
 
 <h2 id="stops">It stops following an aircraft</h2>
 <p>Spyglass lets go once the aircraft is more than 5 NM from the camera and moving away. The camera then goes back to its view.</p>
+
+<h2 id="voice">The camera doesn't go to the aircraft that is talking</h2>
+<ul>
+<li>Type <code>voice on</code>, and have the camera: <code>acquire</code>.</li>
+<li>TrackAudio must be running and connected on the same PC, with RX on for that frequency. Type <code>status</code>: the <strong>voice</strong> line says if Spyglass has found it. With the older Audio for VATSIM client, EuroScope must have both the RDF plugin and Spyglass's loaded, and the line says <strong>through RDF in EuroScope</strong>.</li>
+<li>The aircraft must be in your sim, within 5 NM of the camera or whatever you set with <code>range</code>, or on approach within 10 NM.</li>
+<li>If you chose an aircraft yourself, type <code>none</code>.</li>
+</ul>
 
 <h2 id="lost">It loses the camera</h2>
 <p>Changing view in the sim takes the camera from Spyglass, and so can another add-on that controls it. Type <code>acquire</code> to take it back.</p>

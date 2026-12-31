@@ -68,11 +68,11 @@ TEST_CASE("auto-zoom's limit is within MSFS's narrowest field of view") {
 }
 
 // MSFS's Fov is vertical (seen in the PC test of #34), so a 16:10 view is 1.6 times as wide.
-TEST_CASE("auto-zoom frames a 40 m wingspan across about 45% of a 16:10 view") {
+TEST_CASE("auto-zoom frames a 40 m wingspan across about 20% of a 16:10 view") {
     const double distanceM = 500;
-    const double zoom = (rig::kAutoZoomShare * rig::kViewWidthPerRange) * distanceM / rig::kDefaultSpanM;
+    const double zoom = (rig::kWideShare * rig::kViewWidthPerRange) * distanceM / rig::kDefaultSpanM;
     const double viewWidthRad = msfs::fovFor(zoom) * 1.6;
-    CHECK(40 / distanceM / viewWidthRad == doctest::Approx(0.45).epsilon(0.05));
+    CHECK(40 / distanceM / viewWidthRad == doctest::Approx(0.2).epsilon(0.05));
 }
 
 TEST_CASE("half the normal field of view is zoom 2") { CHECK(msfs::zoomFor(0.4) == doctest::Approx(2)); }
@@ -360,12 +360,12 @@ TEST_CASE("a held camera has the view's zoom") {
 TEST_CASE("a held camera with auto-zoom zooms with the target's distance") {
     Held h;
     protocol::Intent zoomed = intent(true, 1, kTowerView, "BAW752", 2);
-    zoomed.autoZoom = rig::kAutoZoomShare;
+    zoomed.autoZoom = rig::kWideShare;
     h.core.received(zoomed);
     h.traffic.listed(7, "BAW752", rig::fromEnu({51.154355, -0.183988, 106.1}, {0, 800, 0}), 0, "",
                      kNoHeading);
     CHECK(h.core.frame(kT0)->zoom ==
-          doctest::Approx((rig::kAutoZoomShare * rig::kViewWidthPerRange) * 800 / rig::kDefaultSpanM)
+          doctest::Approx((rig::kWideShare * rig::kViewWidthPerRange) * 800 / rig::kDefaultSpanM)
               .epsilon(0.001));
 }
 

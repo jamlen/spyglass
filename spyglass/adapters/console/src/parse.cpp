@@ -6,10 +6,12 @@
 #include <locale>
 #include <span>
 #include <sstream>
+#include <stdexcept>
 #include <utility>
 #include <vector>
 
 #include "spyglass/rig/rig.h"
+#include "spyglass/session/voices.h"
 
 namespace spyglass::console {
 
@@ -189,9 +191,10 @@ Parsed track(const std::vector<std::string>& w) {
 Parsed autoZoom(const std::vector<std::string>& w) {
     const std::string setting = w.size() == 2 ? lower(w[1]) : "";
     if (setting == "off") return Command{AutoZoom{AutoZoomMode::Off}};
-    if (setting == "on") return Command{AutoZoom{AutoZoomMode::On}};
+    // `on` was the setting's name up to 0.2.1.
+    if (setting == "wide" || setting == "on") return Command{AutoZoom{AutoZoomMode::Wide}};
     if (setting == "spotter") return Command{AutoZoom{AutoZoomMode::Spotter}};
-    return Usage{"usage: autozoom off|on|spotter"};
+    return Usage{"usage: autozoom off|wide|spotter"};
 }
 
 std::string whole(double value) { return std::to_string(std::lround(value)); }
@@ -206,6 +209,19 @@ Parsed cinematic(const std::vector<std::string>& w) {
         return Usage{"cinematic's speed must be from " + whole(rig::kSlowestPanDegPerSecond) + " to " +
                      whole(rig::kFastestPanDegPerSecond) + " degrees a second"};
     return Command{Cinematic{true, speed}};
+}
+
+Parsed voice(const std::vector<std::string>& w) {
+    const std::string setting = w.size() == 2 ? lower(w[1]) : "";
+    if (setting == "on") return Command{Voice{true}};
+    if (setting == "off") return Command{Voice{false}};
+    const auto stay = number(setting);
+    if (!stay) return Usage{"usage: voice on|off, or voice <seconds>"};
+    if (*stay < session::kShortestVoiceStaySeconds || *stay > session::kLongestVoiceStaySeconds)
+        return Usage{"voice's time on each aircraft must be from " +
+                     whole(session::kShortestVoiceStaySeconds) + " to " +
+                     whole(session::kLongestVoiceStaySeconds) + " seconds"};
+    return Command{Voice{true, stay}};
 }
 
 Parsed range(const std::vector<std::string>& w) {
@@ -239,7 +255,32 @@ Parsed radar(const std::vector<std::string>& w) {
     return Usage{"usage: radar on|off"};
 }
 
+Parsed clickKey(const std::vector<std::string>& w) {
+    if (const auto key = w.size() == 2 ? clickKeyNamed(w[1]) : std::nullopt)
+        return Command{SetClickKey{*key}};
+    return Usage{"usage: click ctrl|alt|shift"};
+}
+
 }  // namespace
+
+std::optional<ClickKey> clickKeyNamed(std::string_view name) {
+    const std::string wanted = lower(std::string(name));
+    for (const ClickKey key : {ClickKey::Ctrl, ClickKey::Alt, ClickKey::Shift})
+        if (wanted == lower(nameOf(key))) return key;
+    return std::nullopt;
+}
+
+std::string nameOf(ClickKey key) {
+    switch (key) {
+        case ClickKey::Ctrl:
+            return "Ctrl";
+        case ClickKey::Alt:
+            return "Alt";
+        case ClickKey::Shift:
+            return "Shift";
+    }
+    throw std::invalid_argument("[CON-CLICK-KEY] unknown click key");
+}
 
 Parsed parse(std::string_view line) {
     const auto w = words(line);
@@ -259,9 +300,11 @@ Parsed parse(std::string_view line) {
     if (name == "range") return range(w);
     if (name == "autozoom") return autoZoom(w);
     if (name == "cinematic") return cinematic(w);
+    if (name == "voice") return voice(w);
     // `label` is its old name.
     if (name == "labels" || name == "label") return label(w);
     if (name == "radar") return radar(w);
+    if (name == "click") return clickKey(w);
 
     const auto bare = [&](Command command) -> Parsed {
         if (w.size() > 1) return Usage{"usage: " + name};
@@ -293,11 +336,16 @@ std::string helpText(Front front) {
         {"range <NM>", "stop aiming at an aircraft that flies off beyond this: " +
                            whole(session::kShortestRangeNm) + " to " + whole(session::kLongestRangeNm) +
                            ", " + whole(session::kStandardRangeNm) + " to start with"},
-        {"autozoom off|on|spotter", "zoom with the target's distance (spotter: close up), or stop"},
+        {"autozoom off|wide|spotter",
+         "zoom with the target's distance (wide: far out, spotter: close up), or stop"},
         {"cinematic on|off", "swing the camera to a new aircraft, or jump straight to it"},
         {"cinematic <deg/s>", "swing no faster than this: " + whole(rig::kSlowestPanDegPerSecond) + " to " +
                                   whole(rig::kFastestPanDegPerSecond) + ", " + whole(rig::kPanDegPerSecond) +
                                   " to start with"},
+        {"voice on|off", "aim at whichever aircraft is transmitting, from TrackAudio"},
+        {"voice <seconds>", "stay at least this long on each: " + whole(session::kShortestVoiceStaySeconds) +
+                                " to " + whole(session::kLongestVoiceStaySeconds) + ", " +
+                                whole(session::kVoiceStaySeconds) + " to start with"},
         {"labels off|on|active|all",
          "label the aircraft, or also those near the camera (active: not parked)"},
         {"labels auto|day|night", "dark labels at night in the sim, or always light or dark"},
@@ -311,9 +359,11 @@ std::string helpText(Front front) {
         lines.emplace_back("position export [ICAO]", "put an airport's saved views in a zip file to share");
         lines.emplace_back("position export all", "put every saved view in one");
         lines.emplace_back("quit", "release the camera and exit");
-    } else
+    } else {
         lines.emplace_back("radar on|off",
                            "draw the camera and saved views on the radar screen, or hide them");
+        lines.emplace_back("click ctrl|alt|shift", "the key to hold when you click an aircraft to follow it");
+    }
     std::size_t width = 0;
     for (const auto& [form, _] : lines) width = std::max(width, form.size());
     std::string text;

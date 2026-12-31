@@ -46,7 +46,9 @@ const cycle = <T>(values: readonly T[], now: T): T => values[(values.indexOf(now
 const step = (n: number, by: number, count: number): number => (((n + by) % count) + count) % count;
 const capital = (word: string): string => word.charAt(0).toUpperCase() + word.slice(1);
 
-const ZOOMS = ['off', 'on', 'spotter'] as const;
+const ZOOMS = ['off', 'wide', 'spotter'] as const;
+/** The auto-zoom in use, by its command's word: the link calls wide `on`. */
+const zoomOf = (s: DeckStatus | null): (typeof ZOOMS)[number] => (s?.autoZoom === 'on' ? 'wide' : (s?.autoZoom ?? 'off'));
 const LABELS = ['off', 'on', 'active', 'all'] as const;
 const COLOURS = ['auto', 'day', 'night'] as const;
 
@@ -292,7 +294,7 @@ export class Deck {
       case 'zoom-out':
         return { ...withCamera(art.line('M32 44H68') + art.text('Zoom out', 88, { size: 15 }), press(0, 0, -1)), repeats: true };
       case 'autozoom': {
-        const now = s?.autoZoom ?? 'off';
+        const now = zoomOf(s);
         return always(art.setting('Auto-zoom', capital(now), now !== 'off'), { command: `autozoom ${cycle(ZOOMS, now)}` });
       }
       case 'labels': {
@@ -365,8 +367,8 @@ export class Deck {
         return art.dialSvg('Aircraft', pick, pick === s?.following?.callsign ? AMBER : WHITE, !held);
       }
       case 'dial-zoom': {
-        const auto = s?.autoZoom ?? 'off';
-        return art.dialSvg('Zoom', auto === 'on' ? 'Auto' : auto === 'spotter' ? 'Spotter' : s?.zoom ? `${s.zoom.toFixed(1)}x` : '-', auto === 'off' ? WHITE : AMBER, !held);
+        const auto = zoomOf(s);
+        return art.dialSvg('Zoom', auto === 'wide' ? 'Wide' : auto === 'spotter' ? 'Spotter' : s?.zoom ? `${s.zoom.toFixed(1)}x` : '-', auto === 'off' ? WHITE : AMBER, !held);
       }
       case 'dial-look':
       case 'dial-tilt':
@@ -418,7 +420,7 @@ export class Deck {
         return pick ? { ask: { command: `track ${pick}` } } : {};
       }
       case 'dial-zoom':
-        return { ask: { command: `autozoom ${cycle(ZOOMS, s.autoZoom)}` } };
+        return { ask: { command: `autozoom ${cycle(ZOOMS, zoomOf(s))}` } };
       case 'dial-look':
       case 'dial-tilt':
         return { ask: { command: 'reset' } };

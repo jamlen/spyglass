@@ -2,7 +2,7 @@
   "$schema": "http://json-schema.org/draft-07/schema#",
   "$id": "saved-views.schema.json",
   "title": "SavedViews",
-  "description": "What the app keeps between runs: named camera views by airport (issue #44), how the camera goes to a new target, and how far away it follows one.",
+  "description": "What the app keeps between runs: named camera views by airport (issue #44), how the camera goes to a new target, how far away it follows one, and how long it stays with one that transmitted.",
   "type": "object",
   "properties": {
     "cinematic": {
@@ -20,6 +20,12 @@
       "minimum": 1,
       "maximum": 20,
       "description": "How far away a target can be and still be followed, in nautical miles; absent: the usual 5."
+    },
+    "voiceStaySeconds": {
+      "type": ["number", "null"],
+      "minimum": 1,
+      "maximum": 60,
+      "description": "The shortest time the camera stays with an aircraft that transmitted; absent: the usual 4."
     },
     "airports": {
       "type": "array",

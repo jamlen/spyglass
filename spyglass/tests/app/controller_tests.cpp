@@ -282,6 +282,8 @@ TEST_CASE("radar says it is EuroScope's") {
     Controller c = connected();
     CHECK(c.command(console::Radar{false}, kT0) ==
           Lines{"radar only works in EuroScope: type .spyglass radar on|off"});
+    CHECK(c.command(console::SetClickKey{console::ClickKey::Alt}, kT0) ==
+          Lines{"click only works in EuroScope: type .spyglass click ctrl|alt|shift"});
 }
 
 TEST_CASE("quit ends the app") {
@@ -535,16 +537,16 @@ TEST_CASE("status shows the camera, view, target and link") {
           Lines{"camera: held", "view: 51.154355, -0.183988, 106.1 m, heading 269, pitch -5, zoom 2.0",
                 "auto-zoom: off", "cinematic: on, at up to 30 degrees a second", "framing: centred",
                 "labels: off", "target: following EZY41PR, 2.3 km away, size unknown", "range: 5 NM",
-                "sim: X-Plane, connected", "airport: none: name one, as position list EGCC"});
+                "sim: X-Plane, connected", "airport: none: name one, as position list EGCC", "voice: off"});
 }
 
 TEST_CASE("status before anything is known says so") {
     Controller c(session::Range::standard());
-    CHECK(c.command(console::Status{}, kT0) == Lines{"camera: not held", "view: MSFS's own", "auto-zoom: off",
-                                                     "cinematic: on, at up to 30 degrees a second",
-                                                     "framing: centred", "labels: off", "target: none",
-                                                     "range: 5 NM", "sim: MSFS, not connected",
-                                                     "airport: none: name one, as position list EGCC"});
+    CHECK(c.command(console::Status{}, kT0) ==
+          Lines{"camera: not held", "view: MSFS's own", "auto-zoom: off",
+                "cinematic: on, at up to 30 degrees a second", "framing: centred", "labels: off",
+                "target: none", "range: 5 NM", "sim: MSFS, not connected",
+                "airport: none: name one, as position list EGCC", "voice: off"});
 }
 
 TEST_CASE("help lists the commands") {
@@ -565,7 +567,7 @@ console::ViewRef ref(const char* icao, const char* name) {
 }
 
 protocol::SavedViews saved(std::vector<protocol::AirportViews> airports) {
-    return protocol::SavedViews{std::move(airports), std::nullopt, std::nullopt, std::nullopt};
+    return protocol::SavedViews{std::move(airports), std::nullopt, std::nullopt, std::nullopt, std::nullopt};
 }
 
 protocol::AirportViews at(const char* icao, std::vector<protocol::NamedView> views,
@@ -670,7 +672,7 @@ TEST_CASE("an ICAO typed wins over the airport in context") {
 
 TEST_CASE("status says which airport is in context, and why") {
     Controller c = withViews();
-    CHECK(c.command(console::Status{}, kT0).back() == "airport: EGKK, whose views are nearby");
+    CHECK(c.command(console::Status{}, kT0).at(9) == "airport: EGKK, whose views are nearby");
 }
 
 TEST_CASE("position load moves the camera to the saved view") {
@@ -1116,10 +1118,10 @@ TEST_CASE("auto-zoom is off to start with") {
     CHECK_FALSE(c.outgoing(kT0)->autoZoom);
 }
 
-TEST_CASE("autozoom on asks the sim to zoom with the target's distance") {
+TEST_CASE("autozoom wide asks the sim to zoom with the target's distance") {
     Controller c = holding();
-    c.command(console::AutoZoom{console::AutoZoomMode::On}, kT0);
-    CHECK(c.outgoing(kT0)->autoZoom == rig::kAutoZoomShare);
+    c.command(console::AutoZoom{console::AutoZoomMode::Wide}, kT0);
+    CHECK(c.outgoing(kT0)->autoZoom == rig::kWideShare);
 }
 
 TEST_CASE("autozoom spotter asks the sim to frame the target close up") {
@@ -1134,9 +1136,9 @@ TEST_CASE("autozoom spotter while holding is answered once applied") {
           Lines{"auto-zoom spotter: the zoom follows the target's distance, close up"});
 }
 
-TEST_CASE("autozoom spotter after on is sent") {
+TEST_CASE("autozoom spotter after wide is sent") {
     Controller c = holding();
-    c.command(console::AutoZoom{console::AutoZoomMode::On}, kT0);
+    c.command(console::AutoZoom{console::AutoZoomMode::Wide}, kT0);
     c.outgoing(kT0);
     c.command(console::AutoZoom{console::AutoZoomMode::Spotter}, kT0);
     CHECK(c.outgoing(kT0)->autoZoom == rig::kSpotterShare);
@@ -1157,28 +1159,28 @@ TEST_CASE("status shows auto-zoom spotter") {
 
 TEST_CASE("autozoom off stops it") {
     Controller c = holding();
-    c.command(console::AutoZoom{console::AutoZoomMode::On}, kT0);
+    c.command(console::AutoZoom{console::AutoZoomMode::Wide}, kT0);
     c.command(console::AutoZoom{console::AutoZoomMode::Off}, kT0);
     CHECK_FALSE(c.outgoing(kT0)->autoZoom);
 }
 
-TEST_CASE("autozoom on while holding is answered once applied") {
+TEST_CASE("autozoom wide while holding is answered once applied") {
     Controller c = holding();
-    CHECK(afterApplied(c, console::AutoZoom{console::AutoZoomMode::On}, protocol::CameraHold::HELD) ==
-          Lines{"auto-zoom on: the zoom follows the target's distance"});
+    CHECK(afterApplied(c, console::AutoZoom{console::AutoZoomMode::Wide}, protocol::CameraHold::HELD) ==
+          Lines{"auto-zoom wide: the zoom follows the target's distance, with room around it"});
 }
 
 TEST_CASE("autozoom off while holding is answered once applied") {
     Controller c = holding();
-    c.command(console::AutoZoom{console::AutoZoomMode::On}, kT0);
+    c.command(console::AutoZoom{console::AutoZoomMode::Wide}, kT0);
     CHECK(afterApplied(c, console::AutoZoom{console::AutoZoomMode::Off}, protocol::CameraHold::HELD) ==
           Lines{"auto-zoom off: the zoom is the view's"});
 }
 
 TEST_CASE("autozoom without the camera answers at once") {
     Controller c = connected();
-    CHECK(c.command(console::AutoZoom{console::AutoZoomMode::On}, kT0) ==
-          Lines{"auto-zoom on: the zoom follows the target's distance"});
+    CHECK(c.command(console::AutoZoom{console::AutoZoomMode::Wide}, kT0) ==
+          Lines{"auto-zoom wide: the zoom follows the target's distance, with room around it"});
 }
 
 TEST_CASE("autozoom that is already set says so") {
@@ -1186,18 +1188,18 @@ TEST_CASE("autozoom that is already set says so") {
     CHECK(c.command(console::AutoZoom{console::AutoZoomMode::Off}, kT0) == Lines{"auto-zoom already off"});
 }
 
-TEST_CASE("autozoom on is kept through a release and the next acquire") {
+TEST_CASE("autozoom wide is kept through a release and the next acquire") {
     Controller c = holding();
-    c.command(console::AutoZoom{console::AutoZoomMode::On}, kT0);
+    c.command(console::AutoZoom{console::AutoZoomMode::Wide}, kT0);
     c.command(console::Release{}, kT0);
     c.command(console::Acquire{}, kT0);
-    CHECK(c.outgoing(kT0)->autoZoom == rig::kAutoZoomShare);
+    CHECK(c.outgoing(kT0)->autoZoom == rig::kWideShare);
 }
 
 TEST_CASE("status shows auto-zoom") {
     Controller c = connected();
-    c.command(console::AutoZoom{console::AutoZoomMode::On}, kT0);
-    CHECK(c.command(console::Status{}, kT0).at(2) == "auto-zoom: on");
+    c.command(console::AutoZoom{console::AutoZoomMode::Wide}, kT0);
+    CHECK(c.command(console::Status{}, kT0).at(2) == "auto-zoom: wide");
 }
 
 // --- Look and zoom keys (issue #31, ADR 0012)
@@ -1388,7 +1390,7 @@ TEST_CASE("zoom out while following with auto-zoom zooms out from the zoom shown
 
 TEST_CASE("zoom in while following with auto-zoom zooms in from the zoom shown") {
     Controller c = following();
-    c.command(console::AutoZoom{console::AutoZoomMode::On}, kT0);
+    c.command(console::AutoZoom{console::AutoZoomMode::Wide}, kT0);
     pressedAtZoom(c, &protocol::Keys::zoomIn, 20);
     CHECK(sentView(c).zoom == doctest::Approx(20 * app::kZoomStep));
 }
@@ -1402,7 +1404,7 @@ TEST_CASE("a zoom key taking over from auto-zoom says how to give it back") {
 
 TEST_CASE("a zoom key taking over from auto-zoom before a zoom is shown zooms from the view's") {
     Controller c = following();
-    c.command(console::AutoZoom{console::AutoZoomMode::On}, kT0);
+    c.command(console::AutoZoom{console::AutoZoomMode::Wide}, kT0);
     pressed(c, &protocol::Keys::zoomIn);
     CHECK(sentView(c).zoom == doctest::Approx(2 * app::kZoomStep));
 }
@@ -1420,9 +1422,9 @@ TEST_CASE("a zoom key in a report without the target zooms from the zoom last sh
 
 TEST_CASE("a look key while following with auto-zoom leaves auto-zoom on") {
     Controller c = following();
-    c.command(console::AutoZoom{console::AutoZoomMode::On}, kT0);
+    c.command(console::AutoZoom{console::AutoZoomMode::Wide}, kT0);
     pressedAtZoom(c, &protocol::Keys::lookLeft, 20);
-    CHECK(c.outgoing(kT0)->autoZoom == doctest::Approx(rig::kAutoZoomShare));
+    CHECK(c.outgoing(kT0)->autoZoom == doctest::Approx(rig::kWideShare));
 }
 
 TEST_CASE("zoom in while following without auto-zoom zooms the held view") {
@@ -1472,8 +1474,8 @@ TEST_CASE("status shows the nudge") {
 
 TEST_CASE("status shows the share auto-zoom fills") {
     Controller c = following();
-    c.command(console::AutoZoom{console::AutoZoomMode::On}, kT0);
-    CHECK(c.command(console::Status{}, kT0).at(4) == "framing: centred, wingspan fills 45% of the width");
+    c.command(console::AutoZoom{console::AutoZoomMode::Wide}, kT0);
+    CHECK(c.command(console::Status{}, kT0).at(4) == "framing: centred, wingspan fills 20% of the width");
 }
 
 TEST_CASE("status names the unit on a nudge up or down alone") {

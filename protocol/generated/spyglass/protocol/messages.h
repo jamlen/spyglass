@@ -511,7 +511,8 @@ namespace protocol {
 
     /**
      * What the app keeps between runs: named camera views by airport (issue #44), how the
-     * camera goes to a new target, and how far away it follows one.
+     * camera goes to a new target, how far away it follows one, and how long it stays with one
+     * that transmitted.
      */
     struct SavedViews {
         std::vector<AirportViews> airports;
@@ -528,6 +529,10 @@ namespace protocol {
          * 5.
          */
         std::optional<double> rangeNm;
+        /**
+         * The shortest time the camera stays with an aircraft that transmitted; absent: the usual 4.
+         */
+        std::optional<double> voiceStaySeconds;
     };
 
     struct EsFlight {
@@ -554,11 +559,12 @@ namespace protocol {
     };
 
     /**
-     * The auto-zoom in use.
+     * The auto-zoom in use. `on` is the wide one, by the name it had up to 0.2.1, so that older
+     * plugins and extensions can read it.
      */
     enum class EsAutoZoom : int { OFF, ON, SPOTTER };
 
-    enum class EsRequestKind : int { ACQUIRE, RELEASE, NONE, TRACK, RANGE, AUTOZOOM, CINEMATIC, POSITION, POSITION_SAVE, POSITION_LOAD, POSITION_LIST, POSITION_DEFAULT, POSITION_DELETE, LABEL, RESET, STATUS };
+    enum class EsRequestKind : int { ACQUIRE, RELEASE, NONE, TRACK, RANGE, AUTOZOOM, CINEMATIC, VOICE, POSITION, POSITION_SAVE, POSITION_LOAD, POSITION_LIST, POSITION_DEFAULT, POSITION_DELETE, LABEL, RESET, STATUS };
 
     enum class EsLabel : int { OFF, ON, ACTIVE, ALL, AUTO, DAY, NIGHT, CARD, RADAR };
 
@@ -569,7 +575,7 @@ namespace protocol {
          */
         std::optional<double> altM;
         /**
-         * How auto-zoom frames the target: given for autozoom, and only for autozoom.
+         * How auto-zoom frames the target (`on` is wide): given for autozoom, and only for autozoom.
          */
         std::optional<EsAutoZoom> autoZoom;
         /**
@@ -616,6 +622,16 @@ namespace protocol {
          * positionDelete, may be for acquire, and is null for any other kind.
          */
         std::optional<std::string> view;
+        /**
+         * Whether the camera follows whichever aircraft is transmitting: given for voice, and only
+         * for voice.
+         */
+        std::optional<bool> voice;
+        /**
+         * The shortest time the camera stays with an aircraft that transmitted: may be given for
+         * voice, and only for voice; null leaves it as it is.
+         */
+        std::optional<double> voiceStaySeconds;
     };
 
     enum class EsRequestType : int { ES_REQUEST };
@@ -640,6 +656,11 @@ namespace protocol {
          */
         int64_t requestId;
         int64_t seq;
+        /**
+         * The aircraft whose transmissions the user hears now, as the voice client tells the RDF
+         * plugin in this EuroScope (ADR 0023 rule 9); absent or null: RDF isn't loaded.
+         */
+        std::optional<std::vector<std::string>> transmitting;
         EsRequestType type;
         int64_t v;
     };
@@ -758,7 +779,7 @@ namespace protocol {
      */
     struct BrowserRequest {
         /**
-         * The auto-zoom to use, or null to leave it.
+         * The auto-zoom to use, or null to leave it. `on` is the wide one.
          */
         std::optional<EsAutoZoom> autoZoom;
         /**
@@ -828,7 +849,8 @@ namespace protocol {
          */
         std::optional<BrowserView> at;
         /**
-         * The auto-zoom in use.
+         * The auto-zoom in use. `on` is the wide one, by the name it had up to 0.2.1, so that older
+         * plugins and extensions can read it.
          */
         EsAutoZoom autoZoom;
         /**
@@ -1863,6 +1885,7 @@ namespace protocol {
         x.cinematic = get_stack_optional<bool>(j, "cinematic");
         x.panDegPerSecond = get_stack_optional<double>(j, "panDegPerSecond");
         x.rangeNm = get_stack_optional<double>(j, "rangeNm");
+        x.voiceStaySeconds = get_stack_optional<double>(j, "voiceStaySeconds");
     }
 
     inline void to_json(json & j, const SavedViews & x) {
@@ -1871,6 +1894,7 @@ namespace protocol {
         j["cinematic"] = x.cinematic;
         j["panDegPerSecond"] = x.panDegPerSecond;
         j["rangeNm"] = x.rangeNm;
+        j["voiceStaySeconds"] = x.voiceStaySeconds;
     }
 
     inline void from_json(const json & j, EsFlight& x) {
@@ -1905,6 +1929,8 @@ namespace protocol {
         x.panDegPerSecond = get_stack_optional<double>(j, "panDegPerSecond");
         x.rangeNm = get_stack_optional<double>(j, "rangeNm");
         x.view = get_stack_optional<std::string>(j, "view");
+        x.voice = get_stack_optional<bool>(j, "voice");
+        x.voiceStaySeconds = get_stack_optional<double>(j, "voiceStaySeconds");
     }
 
     inline void to_json(json & j, const EsCommand & x) {
@@ -1921,6 +1947,8 @@ namespace protocol {
         j["panDegPerSecond"] = x.panDegPerSecond;
         j["rangeNm"] = x.rangeNm;
         j["view"] = x.view;
+        j["voice"] = x.voice;
+        j["voiceStaySeconds"] = x.voiceStaySeconds;
     }
 
     inline void from_json(const json & j, EsRequest& x) {
@@ -1931,6 +1959,7 @@ namespace protocol {
         x.requestId = j.at("requestId").get<int64_t>();
         if (j.find("seq") != j.end() && !j.at("seq").is_number_integer()) throw std::runtime_error("Expected integer");
         x.seq = j.at("seq").get<int64_t>();
+        x.transmitting = get_stack_optional<std::vector<std::string>>(j, "transmitting");
         x.type = j.at("type").get<EsRequestType>();
         if (j.find("v") != j.end() && !j.at("v").is_number_integer()) throw std::runtime_error("Expected integer");
         x.v = j.at("v").get<int64_t>();
@@ -1942,6 +1971,7 @@ namespace protocol {
         j["request"] = x.request;
         j["requestId"] = x.requestId;
         j["seq"] = x.seq;
+        j["transmitting"] = x.transmitting;
         j["type"] = x.type;
         j["v"] = x.v;
     }
@@ -2749,6 +2779,7 @@ namespace protocol {
             {"range", EsRequestKind::RANGE},
             {"autozoom", EsRequestKind::AUTOZOOM},
             {"cinematic", EsRequestKind::CINEMATIC},
+            {"voice", EsRequestKind::VOICE},
             {"position", EsRequestKind::POSITION},
             {"positionSave", EsRequestKind::POSITION_SAVE},
             {"positionLoad", EsRequestKind::POSITION_LOAD},
@@ -2775,6 +2806,7 @@ namespace protocol {
             case EsRequestKind::RANGE: j = "range"; break;
             case EsRequestKind::AUTOZOOM: j = "autozoom"; break;
             case EsRequestKind::CINEMATIC: j = "cinematic"; break;
+            case EsRequestKind::VOICE: j = "voice"; break;
             case EsRequestKind::POSITION: j = "position"; break;
             case EsRequestKind::POSITION_SAVE: j = "positionSave"; break;
             case EsRequestKind::POSITION_LOAD: j = "positionLoad"; break;

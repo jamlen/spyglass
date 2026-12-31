@@ -35,7 +35,7 @@ link is loopback UDP, where a datagram can be lost (ADR 0011 rule 1).
    | | Look keys | Zoom keys |
    |---|---|---|
    | No target | turn the held view | zoom the held view |
-   | Following, auto-zoom on or spotter | nudge the framing | turn auto-zoom off, then zoom the held view from the zoom shown |
+   | Following, auto-zoom wide or spotter | nudge the framing | turn auto-zoom off, then zoom the held view from the zoom shown |
    | Following, auto-zoom off | nudge the framing | zoom the held view |
 
    The nudge is measured in shares of the view's width, 2% a press, up to

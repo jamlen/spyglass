@@ -8,6 +8,7 @@
 #include <stdexcept>
 #include <tuple>
 #include <type_traits>
+#include <utility>
 
 #include "spyglass/label/names.h"
 #include "spyglass/link/link.h"
@@ -129,8 +130,8 @@ std::string modeName(console::AutoZoomMode mode) {
     switch (mode) {
         case console::AutoZoomMode::Off:
             return "off";
-        case console::AutoZoomMode::On:
-            return "on";
+        case console::AutoZoomMode::Wide:
+            return "wide";
         case console::AutoZoomMode::Spotter:
             return "spotter";
     }
@@ -141,8 +142,8 @@ std::optional<double> shareFor(console::AutoZoomMode mode) {
     switch (mode) {
         case console::AutoZoomMode::Off:
             return std::nullopt;
-        case console::AutoZoomMode::On:
-            return rig::kAutoZoomShare;
+        case console::AutoZoomMode::Wide:
+            return rig::kWideShare;
         case console::AutoZoomMode::Spotter:
             return rig::kSpotterShare;
     }
@@ -178,8 +179,8 @@ std::string autoZoomText(console::AutoZoomMode mode) {
     switch (mode) {
         case console::AutoZoomMode::Off:
             return "auto-zoom off: the zoom is the view's";
-        case console::AutoZoomMode::On:
-            return "auto-zoom on: the zoom follows the target's distance";
+        case console::AutoZoomMode::Wide:
+            return "auto-zoom wide: the zoom follows the target's distance, with room around it";
         case console::AutoZoomMode::Spotter:
             return "auto-zoom spotter: the zoom follows the target's distance, close up";
     }
@@ -195,6 +196,10 @@ std::string typed(double value) {
 }
 
 std::string speedText(double degPerSecond) { return "at up to " + typed(degPerSecond) + " degrees a second"; }
+
+std::string stayText(double seconds) {
+    return "for at least " + typed(seconds) + (seconds == 1 ? " second" : " seconds") + " each";
+}
 
 std::string cinematicText(bool on, double degPerSecond) {
     return on ? "cinematic on: the camera swings to a new aircraft, " + speedText(degPerSecond)
@@ -272,7 +277,7 @@ console::AutoZoomMode modeFor(protocol::EsAutoZoom setting) {
         case protocol::EsAutoZoom::OFF:
             return console::AutoZoomMode::Off;
         case protocol::EsAutoZoom::ON:
-            return console::AutoZoomMode::On;
+            return console::AutoZoomMode::Wide;
         case protocol::EsAutoZoom::SPOTTER:
             return console::AutoZoomMode::Spotter;
     }
@@ -309,7 +314,7 @@ protocol::EsAutoZoom toBrowser(console::AutoZoomMode mode) {
     switch (mode) {
         case console::AutoZoomMode::Off:
             return protocol::EsAutoZoom::OFF;
-        case console::AutoZoomMode::On:
+        case console::AutoZoomMode::Wide:
             return protocol::EsAutoZoom::ON;
         case console::AutoZoomMode::Spotter:
             return protocol::EsAutoZoom::SPOTTER;
@@ -540,6 +545,9 @@ std::string requestText(const protocol::EsCommand& r) {
         case protocol::EsRequestKind::CINEMATIC:
             if (r.panDegPerSecond) return "cinematic " + typed(*r.panDegPerSecond);
             return r.cinematic ? std::string("cinematic ") + (*r.cinematic ? "on" : "off") : "cinematic";
+        case protocol::EsRequestKind::VOICE:
+            if (r.voiceStaySeconds) return "voice " + typed(*r.voiceStaySeconds);
+            return r.voice ? std::string("voice ") + (*r.voice ? "on" : "off") : "voice";
         case protocol::EsRequestKind::RANGE:
             return r.rangeNm ? "range " + typed(*r.rangeNm) : "range";
         case protocol::EsRequestKind::LABEL:
@@ -670,6 +678,7 @@ std::vector<std::string> Controller::command(const console::Command& command, Cl
             [&](const console::AutoZoom& z) { return autoZoom(z.mode, now); },
             [&](const console::SetRange& r) { return setRange(r.range); },
             [&](const console::Cinematic& c) { return cinematic(c, now); },
+            [&](const console::Voice& v) { return setVoice(v); },
             [&](const console::Label& l) { return showLabel(l.mode); },
             [&](const console::SetLabelLook& l) { return setLook(l.look); },
             [&](const console::SetLabelStyle& l) { return setStyle(l.style); },
@@ -677,6 +686,10 @@ std::vector<std::string> Controller::command(const console::Command& command, Cl
             [&](const console::Status&) { return status(now); },
             [&](const console::Radar&) {
                 return std::vector<std::string>{"radar only works in EuroScope: type .spyglass radar on|off"};
+            },
+            [&](const console::SetClickKey&) {
+                return std::vector<std::string>{
+                    "click only works in EuroScope: type .spyglass click ctrl|alt|shift"};
             },
             [&](const console::Help&) { return std::vector<std::string>{console::helpText()}; },
             [&](const console::Quit&) {
@@ -870,17 +883,31 @@ std::vector<std::string> Controller::undeleteView() {
 
 std::vector<std::string> Controller::track(const rig::Callsign& callsign, session::Source source,
                                            Clock::time_point now) {
-    if (session_.followed() == callsign) return {"already following " + callsign.value()};
+    std::vector<std::string> out;
+    if (voice_) {
+        chosenOverVoice_ = true;
+        out.push_back("voice waits until you stop following " + callsign.value());
+    }
+    if (session_.followed() == callsign) {
+        // Now the user's choice, no longer the voice's.
+        if (session_.selection()->source == session::Source::Voice) session_.choose(source, callsign);
+        out.insert(out.begin(), "already following " + callsign.value());
+        return out;
+    }
     session_.choose(source, callsign);
     lastTarget_.reset();
     refresh();
-    if (!held(ownership_)) return {"will follow " + callsign.value() + " once the camera is held"};
-    await(Awaiting::Track, now);
-    return {};
+    if (held(ownership_))
+        await(Awaiting::Track, now);
+    else
+        out.insert(out.begin(), "will follow " + callsign.value() + " once the camera is held");
+    return out;
 }
 
 std::vector<std::string> Controller::clearTarget(session::Source source, Clock::time_point now) {
     session_.chooseNone(source);
+    // Or an aircraft still transmitting would take the camera straight back.
+    voices_.forget();
     lastTarget_.reset();
     refresh();
     if (!held(ownership_)) return {"no target: the camera rests at its view"};
@@ -922,6 +949,123 @@ std::vector<std::string> Controller::cinematic(const console::Cinematic& wanted,
     return {};
 }
 
+std::vector<std::string> Controller::setVoice(const console::Voice& wanted) {
+    const bool on = wanted.on;
+    const bool resumes = on && voiceWaitsFor();
+    const double stay = wanted.staySeconds.value_or(voices_.staySeconds());
+    const bool newStay = stay != voices_.staySeconds();
+    if (voice_ == on && !resumes && !newStay)
+        return {on ? "voice already on, " + stayText(stay) : "voice already off"};
+    if (newStay) {
+        voices_.setStay(stay);
+        viewsChanged_ = true;
+    }
+    if (voice_ != on) {
+        voices_.forget();
+        trackAudio_.reset();
+        voiceFrom_ = VoiceFrom::Unknown;
+    }
+    voice_ = on;
+    chosenOverVoice_ = false;
+    refresh();
+    if (on)
+        return {held(ownership_)
+                    ? "voice on: the camera goes to aircraft near it as they transmit, " + stayText(stay)
+                    : "voice on: once held, the camera goes to aircraft near it as they transmit, " +
+                          stayText(stay)};
+    const auto followed = session_.followed();
+    return {followed ? "voice off: the camera stays on " + followed->value() : "voice off"};
+}
+
+std::string Controller::voiceText() const {
+    if (!voice_) return "off";
+    std::string text = "on, " + stayText(voices_.staySeconds());
+    if (trackAudio_)
+        text += voiceFrom() == VoiceFrom::TrackAudio ? ", TrackAudio connected"
+                : voiceFrom() == VoiceFrom::Rdf      ? ", through RDF in EuroScope"
+                                                     : ", TrackAudio not connected";
+    if (const auto chosen = voiceWaitsFor()) text += "; waits until you stop following " + chosen->value();
+    return text;
+}
+
+std::optional<rig::Callsign> Controller::voiceWaitsFor() const {
+    return voice_ && chosenOverVoice_ ? session_.followed() : std::nullopt;
+}
+
+std::vector<std::string> Controller::trackAudio(std::optional<bool> connected) {
+    if (!voice_ || !connected || connected == trackAudio_) return {};
+    trackAudio_ = connected;
+    voices_.forget();
+    auto out = voiceFromChanged();
+    tellEuroScope(out);
+    return out;
+}
+
+Controller::VoiceFrom Controller::voiceFrom() const {
+    if (!trackAudio_) return VoiceFrom::Unknown;
+    if (*trackAudio_) return VoiceFrom::TrackAudio;
+    const bool rdf = std::ranges::any_of(
+        euroScopes_, [](const auto& es) { return es.second.alive && es.second.transmitting; });
+    return rdf ? VoiceFrom::Rdf : VoiceFrom::Nowhere;
+}
+
+std::vector<std::string> Controller::voiceFromChanged() {
+    if (!voice_ || voiceFrom() == voiceFrom_) return {};
+    const auto before = std::exchange(voiceFrom_, voiceFrom());
+    switch (voiceFrom_) {
+        case VoiceFrom::Unknown:
+            return {};
+        case VoiceFrom::TrackAudio:
+            return {"voice: TrackAudio connected"};
+        case VoiceFrom::Rdf:
+            return {"voice: TrackAudio isn't connected: listening through RDF in EuroScope"};
+        case VoiceFrom::Nowhere:
+            if (before == VoiceFrom::TrackAudio)
+                return {"voice: TrackAudio closed: the camera stays where it is"};
+            if (before == VoiceFrom::Rdf) return {"voice: RDF has gone: the camera stays where it is"};
+            return {"voice: TrackAudio isn't running on this PC: start it"};
+    }
+    throw std::logic_error("[APP-VOICE-FROM] unknown source of voice");
+}
+
+void Controller::transmitting(EuroScope& es, const std::optional<std::vector<std::string>>& next,
+                              Clock::time_point now) {
+    const auto before = std::exchange(es.transmitting, next).value_or(std::vector<std::string>{});
+    const auto after = next.value_or(std::vector<std::string>{});
+    const auto tell = [&](const std::vector<std::string>& in, const std::vector<std::string>& notIn,
+                          bool began) {
+        for (const auto& name : in)
+            if (const auto callsign = rig::Callsign::parse(name);
+                callsign && std::ranges::find(notIn, name) == notIn.end())
+                received(session::Transmission{.callsign = *callsign, .began = began}, now);
+    };
+    tell(before, after, false);
+    tell(after, before, true);
+}
+
+void Controller::received(const session::Transmission& t, Clock::time_point now) {
+    if (voice_) voices_.heard(t, now);
+}
+
+bool Controller::voiceCanSee(const rig::Callsign& callsign) const {
+    const auto n = std::ranges::find_if(
+        nearby_, [&](const sim::Nearby& a) { return rig::Callsign::parse(a.callsign) == callsign; });
+    // Beyond the range only an arrival: one flying off would be dropped again at once.
+    return n != nearby_.end() && (n->rangeM <= range_.metres() || n->phase == sim::Phase::Approach);
+}
+
+std::vector<std::string> Controller::followVoice(Clock::time_point now) {
+    if (!voice_ || voiceWaitsFor() || !std::holds_alternative<own::Tracking>(ownership_)) return {};
+    const auto next =
+        voices_.next(session_.followed(), [&](const rig::Callsign& c) { return voiceCanSee(c); }, now);
+    if (!next) return {};
+    chosenOverVoice_ = false;
+    session_.choose(session::Source::Voice, *next);
+    lastTarget_.reset();
+    refresh();
+    return {"Voice: " + next->value()};
+}
+
 std::vector<std::string> Controller::status(Clock::time_point) const {
     std::string target = "none";
     if (const auto& sel = session_.selection(); sel && sel->target) {
@@ -943,7 +1087,8 @@ std::vector<std::string> Controller::status(Clock::time_point) const {
             "target: " + target,
             "range: " + rangeText(),
             "sim: " + simName(active_) + (alive() ? ", connected" : ", not connected"),
-            "airport: " + airportText()};
+            "airport: " + airportText(),
+            "voice: " + voiceText()};
 }
 
 std::vector<std::string> Controller::received(const protocol::XplaneState& state, Clock::time_point now) {
@@ -983,6 +1128,10 @@ std::vector<std::string> Controller::received(const protocol::EsRequest& request
     es.alive = true;
     es.heardAt = now;
     es.flight = request.flight;
+    transmitting(es, request.transmitting, now);
+    const auto heard = voiceFromChanged();
+    tellEuroScope(heard);
+    out.insert(out.end(), heard.begin(), heard.end());
     if (!request.request || request.requestId == es.answeredId) return out;
     es.answeredId = request.requestId;
     const auto& r = *request.request;
@@ -1023,6 +1172,9 @@ std::vector<std::string> Controller::carryOut(const protocol::EsCommand& r, Cloc
             if (!r.cinematic)
                 return {"[APP-ES-CINEMATIC] EuroScope asked for cinematic without saying on or off"};
             return cinematic({*r.cinematic, r.panDegPerSecond}, now);
+        case protocol::EsRequestKind::VOICE:
+            if (!r.voice) return {"[APP-ES-VOICE] EuroScope asked for voice without saying on or off"};
+            return setVoice({*r.voice, r.voiceStaySeconds});
         case protocol::EsRequestKind::RANGE:
             if (const auto range = session::Range::nauticalMiles(r.rangeNm.value_or(0)))
                 return setRange(*range);
@@ -1346,9 +1498,11 @@ bool Controller::labelsWanted() const {
 }
 
 bool Controller::nearbyWanted() const {
-    return (windowShown_ ||
-            std::any_of(decks_.begin(), decks_.end(), [](const Deck& d) { return d.alive && d.nearby; })) &&
-           std::holds_alternative<own::Tracking>(ownership_);
+    return (voice_ || windowShown_ || deckNearby()) && std::holds_alternative<own::Tracking>(ownership_);
+}
+
+bool Controller::deckNearby() const {
+    return std::any_of(decks_.begin(), decks_.end(), [](const Deck& d) { return d.alive && d.nearby; });
 }
 
 std::optional<double> Controller::nearbyNm() const {
@@ -1524,10 +1678,14 @@ std::vector<std::string> Controller::tick(Clock::time_point now) {
         if (!es.alive || now - es.heardAt <= kEuroScopeSilence) continue;
         es.alive = false;
         es.flight.reset();
+        transmitting(es, std::nullopt, now);
         // EuroScope is one source however many run, so its target stays while another is heard.
         out.push_back(euroScopes().empty()
                           ? euroScopeGone()
                           : "a EuroScope plugin stopped answering: another is still connected");
+        const auto heard = voiceFromChanged();
+        tellEuroScope(heard);
+        out.insert(out.end(), heard.begin(), heard.end());
     }
     if (browserAlive_ && now - browserHeardAt_ > kBrowserSilence) {
         const auto closed = browserClosed();
@@ -1537,6 +1695,8 @@ std::vector<std::string> Controller::tick(Clock::time_point now) {
         const Deck& deck = decks_[static_cast<std::size_t>(which)];
         if (deck.alive && now - deck.heardAt > kDeckSilence) deckClosed(which);
     }
+    const auto moved = followVoice(now);
+    out.insert(out.end(), moved.begin(), moved.end());
     // The camera may have been taken or lost since the last intent.
     if (nearbyNm() != intent_.nearbyNm) refresh();
     return out;
@@ -1726,7 +1886,7 @@ std::optional<protocol::DeckStatus> Controller::deckStatus(Clock::time_point now
     next.zoom = shownZoom();
     for (const auto& v : browserViews())
         next.views.push_back({.headingDeg = v.headingDeg, .icao = v.icao, .name = v.name});
-    if (nearbyWanted())
+    if (deckNearby() && nearbyWanted())
         for (const sim::Nearby& n : nearby_)
             if (next.nearby.size() < kDeckMaxNearby && n.rangeM <= kNearbyNm * kMetresPerNm)
                 next.nearby.push_back(
@@ -2090,6 +2250,7 @@ std::vector<std::string> Controller::load(const protocol::SavedViews& saved) {
     range_ = session::Range::nauticalMiles(saved.rangeNm.value_or(session::kStandardRangeNm))
                  .value_or(session::Range::standard());
     session_.setRange(range_);
+    voices_.setStay(saved.voiceStaySeconds.value_or(session::kVoiceStaySeconds));
     refresh();
     std::vector<std::string> out;
     if (unusable)
@@ -2164,6 +2325,7 @@ std::optional<protocol::SavedViews> Controller::viewsToSave() const {
     out.cinematic = cinematic_;
     out.panDegPerSecond = panDegPerSecond_;
     out.rangeNm = range_.nm();
+    out.voiceStaySeconds = voices_.staySeconds();
     for (const auto& a : views_.airports()) out.airports.push_back(toWire(a));
     return out;
 }
@@ -2261,7 +2423,10 @@ void Controller::checkRange(const sim::Report& state, Clock::time_point now, std
 void Controller::noticeTargetChange(const sim::Report& state, std::vector<std::string>& out) {
     const auto followed = session_.followed();
     if (!followed || !state.target || state.target->callsign != followed->value()) return;
-    if (!lastTarget_ || lastTarget_->state != state.target->state)
+    // The voice moves all the time, so EuroScope isn't told of each aircraft it finds.
+    const bool quiet = session_.selection()->source == session::Source::Voice &&
+                       state.target->state == protocol::TargetState::TRACKING;
+    if (!quiet && (!lastTarget_ || lastTarget_->state != state.target->state))
         out.push_back(targetNotice(*state.target, active_));
     lastTarget_ = state.target;
 }
