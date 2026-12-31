@@ -31,7 +31,7 @@ if(WIN32)
   target_include_directories(spyglass_window PRIVATE src/webview2)
   target_compile_definitions(spyglass_window PRIVATE WIN32_LEAN_AND_MEAN NOMINMAX)
   target_link_libraries(spyglass_window PRIVATE "${webview2}/x64/WebView2LoaderStatic.lib"
-    advapi32 ole32 psapi shell32 shlwapi user32 version)
+    advapi32 dwmapi ole32 psapi shell32 shlwapi user32 version)
 elseif(APPLE)
   add_library(spyglass_window STATIC src/window_mac.mm "${page}")
   target_compile_options(spyglass_window PRIVATE -fobjc-arc)

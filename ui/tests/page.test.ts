@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { JSDOM } from 'jsdom';
-import type { UIMap, UIState } from '../../protocol/generated/ui/messages';
+import type { UIMap, UIState, UITheme } from '../../protocol/generated/ui/messages';
 import html from '../src/index.html';
 import { openPage } from '../src/page';
 import { aircraft, following, state, view } from './state';
@@ -10,12 +10,15 @@ function open(first: Partial<UIState> = {}) {
   const { document, Event } = new JSDOM(html).window;
   const asked: string[] = [];
   const maps: UIMap[] = [];
-  const page = openPage(document, { ask: (command) => asked.push(command), setMap: (map) => maps.push(map) });
+  const themes: UITheme[] = [];
+  const frames: string[] = [];
+  const systemDark = Object.assign(new EventTarget(), { matches: false });
+  const page = openPage(document, { ask: (command) => asked.push(command), setMap: (map) => maps.push(map), setTheme: (theme) => themes.push(theme), systemDark, colourFrame: (theme, dark) => frames.push(`${theme} ${dark}`) });
   const $ = <T extends HTMLElement>(selector: string) => document.querySelector<T>(selector)!;
   const show = (extra: Partial<UIState>) => page.received(state(extra));
   show(first);
   return {
-    asked, maps, document, show, $,
+    asked, maps, themes, frames, systemDark, document, show, $,
     log: (fresh: boolean, ...texts: string[]) => page.received({ v: 2, type: 'uiLog', fresh, lines: texts.map((text) => ({ at: 0, text })) }),
     named: (text: string) => [...document.querySelectorAll<HTMLElement>('button:not(.plane)')].filter((b) => b.textContent === text)[0]!,
     type: (selector: string, text: string) => { $<HTMLInputElement>(selector).value = text; },
@@ -89,7 +92,7 @@ test('the views are those of the airport picked, until the camera goes to anothe
   p.type('#airport', 'EGKK');
   p.fire('#airport', 'change');
   assert.deepEqual(p.texts('.go'), ['pier']);
-  p.show({ night: true });
+  p.show({ theme: 'dark' });
   assert.deepEqual(p.texts('.go'), ['pier']);
   p.named('pier').click();
   p.show({ airport: 'EGKK', at: { icao: 'EGKK', name: 'pier' } });
@@ -175,11 +178,26 @@ test('why only the followed aircraft has a label is said', () => {
   p.show({});
   assert.ok(p.$('#settings-note').hidden);
 });
-test('it is dark at night in the sim', () => {
-  const p = open({ night: true });
-  assert.ok(p.document.documentElement.classList.contains('night'));
-  p.show({});
-  assert.ok(!p.document.documentElement.classList.contains('night'));
+test('the colours are as chosen, or as the computer is set', () => {
+  const p = open();
+  const isDark = () => p.document.documentElement.classList.contains('dark');
+  const setTo = (dark: boolean) => { p.systemDark.matches = dark; p.systemDark.dispatchEvent(new Event('change')); };
+  assert.deepEqual(p.texts('#theme .choice'), ['Light', 'Dark', 'System']);
+  p.$('#theme .open').click();
+  p.$('#theme .choice:nth-child(2)').click();
+  assert.deepEqual(p.themes, ['dark']);
+  assert.ok(!p.$('#theme').classList.contains('opened') && !isDark()); // until Spyglass says so
+  p.show({ theme: 'dark' });
+  assert.ok(isDark());
+  assert.equal(p.$('#theme .open').title, 'Colours: dark');
+  p.show({ theme: 'light' });
+  setTo(true);
+  assert.ok(!isDark());
+  p.show({ theme: 'system' });
+  assert.ok(isDark());
+  setTo(false);
+  assert.ok(!isDark());
+  assert.deepEqual(p.frames, ['system false', 'light false', 'dark true', 'light false', 'system true', 'system false']);
 });
 test('the log shows its lines as text, starts again when told, and is hidden at first', () => {
   const p = open();
