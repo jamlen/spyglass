@@ -46,7 +46,7 @@ const cycle = <T>(values: readonly T[], now: T): T => values[(values.indexOf(now
 const step = (n: number, by: number, count: number): number => (((n + by) % count) + count) % count;
 const capital = (word: string): string => word.charAt(0).toUpperCase() + word.slice(1);
 
-const ZOOMS = ['off', 'on', 'spotter', 'wide'] as const;
+const ZOOMS = ['off', 'wide', 'on', 'spotter'] as const;
 const LABELS = ['off', 'on', 'active', 'all'] as const;
 const COLOURS = ['auto', 'day', 'night'] as const;
 
