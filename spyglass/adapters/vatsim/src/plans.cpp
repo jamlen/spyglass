@@ -186,19 +186,14 @@ bool Lookup::due(Clock::time_point now) {
     return true;
 }
 
-void Lookup::downloaded(std::variant<std::string, Failure> body, Clock::time_point now) {
+void Lookup::downloaded(std::variant<Plans, Failure> plans, Clock::time_point now) {
     downloading_ = false;
     failure_.reset();
-    if (auto* f = std::get_if<Failure>(&body)) {
+    if (auto* f = std::get_if<Failure>(&plans)) {
         failure_ = std::move(*f);
         return;
     }
-    auto parsed = parsePlans(std::get<std::string>(body));
-    if (auto* f = std::get_if<Failure>(&parsed)) {
-        failure_ = std::move(*f);
-        return;
-    }
-    plans_ = std::move(std::get<Plans>(parsed));
+    plans_ = std::move(std::get<Plans>(plans));
     gotAt_ = now;
 }
 

@@ -61,6 +61,12 @@ export const groups = [
       },
       { id: "position-delete", form: "position delete [ICAO] <view>", what: "Removes a saved view." },
       {
+        id: "position-undo",
+        form: "position undo",
+        what: "Brings back the view you removed last, until you close Spyglass.",
+        note: "This works in Spyglass's own window, not in EuroScope.",
+      },
+      {
         id: "position-import",
         form: "position import <zip>",
         what: "Adds the views in a zip file someone shared. The easy way is to drop the file on Spyglass's window and press Enter, with no command. Leave it zipped.",

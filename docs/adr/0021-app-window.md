@@ -48,6 +48,9 @@ What each system offers for showing a web page in a program's own window:
    window. Each host is a small file of ours: open the window, pass messages,
    remember its place and size. The page and the app talk through the web view
    itself, so no port is opened.
+   - Two of the page's words are for the host, not the app: `small` for a strip
+     with only what the camera is on, to sit beside EuroScope, and `large` for
+     the size it had.
 3. **On Linux it opens in the user's browser**, served by Spyglass on loopback.
    The address holds a secret made at each start, and Spyglass checks it and
    the `Host` and `Origin` headers, so other pages can't use it. The terminal
@@ -78,8 +81,17 @@ What each system offers for showing a web page in a program's own window:
    - It shows the aircraft the sim reports, out to its edge. The labels need
      them only to 10 NM, so the map asks for more. MSFS finds aircraft up to
      40 km (21.6 NM) from the user's own, so the map may be empty beyond that.
-   - From 8 NM up, parked aircraft lose their callsigns, which would pile up on
-     each other.
+   - They come about once a second. X-Plane's plugin sends them in a message of
+     their own, `xplaneNearby`, as its state has no room for them.
+   - The camera's beam shows where it looks now, whatever it follows, and is as
+     wide as its picture, so it narrows as the camera zooms in.
+   - The followed aircraft waits at the map's edge when it is further out.
+   - It leaves out parked aircraft, which at a big airport hide the rest: those
+     that haven't moved for five minutes, as with `labels active`. The list has
+     them in one row that opens, and the followed one always shows. From 8 NM up, aircraft on the
+     ground are dots, as the whole airport is no larger than the camera's mark.
+   - A callsign goes on whichever side of its aircraft is free, and is left out
+     where none is. The followed one comes first, then those in the air.
    - How far away Spyglass follows an aircraft is a setting of its own, the
      same as the `range` command.
 9. **The terminal stays, as `spyglass --console`**, with every command.

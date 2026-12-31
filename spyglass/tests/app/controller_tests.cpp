@@ -795,6 +795,36 @@ TEST_CASE("position delete says so") {
     CHECK(c.command(console::DeleteView{ref("EGCC", "tower")}, kT0) == Lines{"removed EGCC tower"});
 }
 
+TEST_CASE("a view brought back has its place again, and so is the default if it was the first") {
+    Controller c = holding();
+    c.windowShown(true);
+    for (const char* name : {"tower", "pier", "roof"}) c.command(console::SaveView{ref("EGCC", name)}, kT0);
+    c.command(console::DeleteView{ref("EGCC", "tower")}, kT0);
+    CHECK_FALSE(c.uiState(kT0 + 1s)->views.empty());
+    c.command(console::UndeleteView{}, kT0);
+    const auto views = c.uiState(kT0 + 2s)->views;
+    REQUIRE(views.size() == 3);
+    CHECK(views[0].name == "tower");
+    CHECK(views[0].isDefault);
+    CHECK(views[2].name == "roof");
+}
+
+TEST_CASE("the view removed last can be brought back, once, as the default if it was") {
+    Controller c = holding();
+    CHECK(c.command(console::UndeleteView{}, kT0) ==
+          Lines{"no view has been removed since Spyglass started"});
+    c.command(console::SaveView{ref("EGCC", "tower")}, kT0);
+    c.command(console::SaveView{ref("EGCC", "pier")}, kT0);
+    c.command(console::DefaultView{ref("EGCC", "pier")}, kT0);
+    c.command(console::DeleteView{ref("EGCC", "pier")}, kT0);
+    CHECK(c.command(console::UndeleteView{}, kT0) == Lines{"brought back EGCC pier"});
+    CHECK(c.command(console::DefaultView{ref("EGCC", "pier")}, kT0).size() == 1);
+    c.command(console::DeleteView{ref("EGCC", "tower")}, kT0);
+    c.command(console::SaveView{ref("EGCC", "tower")}, kT0);
+    CHECK(c.command(console::UndeleteView{}, kT0) ==
+          Lines{"there is another EGCC tower now: delete that first"});
+}
+
 TEST_CASE("loaded views aren't to be saved again") {
     Controller c = withViews();
     CHECK_FALSE(c.viewsToSave().has_value());

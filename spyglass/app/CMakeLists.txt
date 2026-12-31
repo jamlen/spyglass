@@ -1,5 +1,5 @@
 # The app's core: portable, tested on the host. The executable is added below.
-add_library(spyglass_app_core STATIC src/controller.cpp src/arguments.cpp src/share_views.cpp)
+add_library(spyglass_app_core STATIC src/controller.cpp src/arguments.cpp src/share_views.cpp src/ui_link.cpp)
 target_include_directories(spyglass_app_core PUBLIC include)
 target_link_libraries(spyglass_app_core PUBLIC spyglass_label spyglass_vatsim spyglass_session spyglass_sim spyglass_console spyglass_protocol PRIVATE spyglass_link spyglass_share spyglass_warnings)
 # PUBLIC so the tests can check `versionText()` against it.
