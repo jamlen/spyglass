@@ -109,7 +109,7 @@
 - (void)userClosed {
     if (_told) return;
     _told = YES;
-    // The app gives the camera back first, then calls `close`.
+    // The app gives the camera back first, then no longer wants the window.
     [_window orderOut:nil];
     [self pass];
     _events->closed();
@@ -169,10 +169,8 @@ struct Window::Impl {
     Events events;
     // The page is to be passed its messages, so it needn't be asked again.
     std::atomic<bool> poked{false};
+    // Only touched on the main thread.
     SpyglassHost* host = nil;
-    // Whether `run` is to end, and whether it can be told to: only touched on the main thread.
-    bool closing = false;
-    bool running = false;
 };
 
 Window::Window(std::filesystem::path, Events events) : impl_(std::make_unique<Impl>()) {
@@ -181,7 +179,7 @@ Window::Window(std::filesystem::path, Events events) : impl_(std::make_unique<Im
 
 Window::~Window() = default;
 
-std::optional<Failure> Window::run() {
+std::optional<Failure> Window::run(Opening) {
     @autoreleasepool {
         [NSApplication sharedApplication];
         [NSApp setActivationPolicy:NSApplicationActivationPolicyRegular];
@@ -194,12 +192,12 @@ std::optional<Failure> Window::run() {
                                      NSActivityLatencyCritical
                               reason:@"answering the sim's frames"];
         [host open];
-        impl_->running = true;
         [NSApp run];
-        impl_->running = false;
         impl_->host = nil;
         [host shut];
         NSApp.delegate = nil;
+        // Or its icon stays in the Dock, for a program with no window.
+        [NSApp setActivationPolicy:NSApplicationActivationPolicyProhibited];
         [NSProcessInfo.processInfo endActivity:awake];
     }
     return std::nullopt;
@@ -208,18 +206,13 @@ std::optional<Failure> Window::run() {
 void Window::poke() {
     Impl* const impl = impl_.get();
     if (impl->poked.exchange(true)) return;
-    dispatch_async(dispatch_get_main_queue(), ^{
-      impl->poked = false;
-      [impl->host pass];
-    });
-}
-
-void Window::close() {
-    Impl* const impl = impl_.get();
     // It waits its turn there until `run` runs the main thread's queue.
     dispatch_async(dispatch_get_main_queue(), ^{
-      if (!impl->running || impl->closing) return;
-      impl->closing = true;
+      impl->poked = false;
+      if (impl->events.wanted()) {
+          [impl->host pass];
+          return;
+      }
       [NSApp stop:nil];
       // `stop` takes hold after the next event.
       [NSApp postEvent:[NSEvent otherEventWithType:NSEventTypeApplicationDefined

@@ -23,6 +23,8 @@ in its own EuroScope message tab.
 - `.spyglass range 10` keeps following an aircraft that flies away until it is
   10 NM from the camera, instead of 5. It takes 1 to 20, and Spyglass
   remembers it.
+- `.spyglass ui on` opens Spyglass's own window, and `ui off` closes it.
+  Spyglass remembers which, for its next start.
 - In the Spyglass message tab, type the command alone, as `track BAW31A`.
 - `.spyglass labels on` shows a label on the aircraft followed, in the sim's
   picture: callsign, airline, route, type, altitude and distance (ADR 0015).

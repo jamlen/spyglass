@@ -1,6 +1,6 @@
 # The page in Spyglass's window
 
-`spyglass --window` shows it, on Windows and the Mac. It is TypeScript with no
+The command `ui on` opens it, on Windows and the Mac. It is TypeScript with no
 framework, and the build puts it, its style and its fonts into the program as one
 file ([ADR 0021](../docs/adr/0021-app-window.md)). The fonts are the website's.
 

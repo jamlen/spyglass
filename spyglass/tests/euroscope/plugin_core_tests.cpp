@@ -135,6 +135,14 @@ TEST_CASE(".spyglass cinematic asks the app to swing the camera or not") {
     CHECK_FALSE(request.panDegPerSecond);
 }
 
+TEST_CASE(".spyglass ui asks the app to open its window or close it") {
+    PluginCore core = heard();
+    core.command(".spyglass ui on", kT0);
+    const auto request = sent(core);
+    CHECK(request.kind == protocol::EsRequestKind::UI);
+    CHECK(request.ui == true);
+}
+
 TEST_CASE(".spyglass range passes on the distance") {
     PluginCore core = heard();
     core.command(".spyglass range 10", kT0);

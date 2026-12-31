@@ -9,7 +9,7 @@ namespace spyglass::app {
 
 /// No options: start the console.
 struct RunConsole {};
-/// `--window`: start the console and, as a trial, Spyglass's window (ADR 0021).
+/// `--window`: start the console and turn Spyglass's window on, as `ui on` does (ADR 0021).
 struct RunWindow {};
 /// `--help`, `-h` or `/?`: print `helpText()` and exit.
 struct ShowHelp {};

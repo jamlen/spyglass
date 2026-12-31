@@ -80,6 +80,10 @@ struct ClearTarget {};
 struct SetRange {
     session::Range range;
 };
+/// Open Spyglass's window, or close it (ADR 0021 rule 9).
+struct Ui {
+    bool on = true;
+};
 /// How auto-zoom frames the target (issue #33).
 enum class AutoZoomMode {
     /// The view's own zoom.
@@ -155,8 +159,8 @@ struct Quit {};
 /// A command the user typed.
 using Command =
     std::variant<Acquire, Release, Position, SaveView, LoadView, ListViews, DefaultView, DeleteView,
-                 UndeleteView, ImportViews, ExportViews, Track, ClearTarget, SetRange, AutoZoom, Cinematic,
-                 Label, SetLabelLook, SetLabelStyle, Radar, Reset, Status, Help, Quit>;
+                 UndeleteView, ImportViews, ExportViews, Track, ClearTarget, SetRange, Ui, AutoZoom,
+                 Cinematic, Label, SetLabelLook, SetLabelStyle, Radar, Reset, Status, Help, Quit>;
 
 /// A line that isn't a command, with the line to show the user.
 struct Usage {

@@ -802,6 +802,7 @@ inline constexpr const char* esRequest = R"schema({
                 "none",
                 "track",
                 "range",
+                "ui",
                 "autozoom",
                 "cinematic",
                 "position",
@@ -854,6 +855,13 @@ inline constexpr const char* esRequest = R"schema({
               "minimum": 10,
               "maximum": 120,
               "description": "The fastest the camera swings to a new target, in degrees a second: may be given for cinematic, and only for cinematic; null leaves it as it is."
+            },
+            "ui": {
+              "type": [
+                "boolean",
+                "null"
+              ],
+              "description": "Whether Spyglass's window is to be open: given for ui, and only for ui."
             },
             "rangeNm": {
               "type": [
@@ -1003,6 +1011,32 @@ inline constexpr const char* esRequest = R"schema({
               "else": {
                 "properties": {
                   "rangeNm": {
+                    "type": "null"
+                  }
+                }
+              }
+            },
+            {
+              "if": {
+                "properties": {
+                  "kind": {
+                    "const": "ui"
+                  }
+                }
+              },
+              "then": {
+                "required": [
+                  "ui"
+                ],
+                "properties": {
+                  "ui": {
+                    "type": "boolean"
+                  }
+                }
+              },
+              "else": {
+                "properties": {
+                  "ui": {
                     "type": "null"
                   }
                 }

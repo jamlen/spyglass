@@ -200,6 +200,16 @@ export const groups = [
         note: "Only in EuroScope.",
       },
       {
+        id: "ui",
+        form: "ui on|off",
+        what: "Opens or closes Spyglass's own window, on Windows and the Mac: a map, the aircraft nearby, your saved views and the settings. It starts off, and Spyglass remembers your choice for the next time it starts.",
+        examples: [
+          ["ui on", "Open the window, now and each time Spyglass starts"],
+          ["ui off", "Close the window and carry on without it"],
+        ],
+        note: "Closing the window itself also closes Spyglass.",
+      },
+      {
         id: "quit",
         form: "quit",
         what: "Gives the camera back and closes Spyglass.",

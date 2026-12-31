@@ -528,6 +528,8 @@ std::string requestText(const protocol::EsCommand& r) {
         case protocol::EsRequestKind::CINEMATIC:
             if (r.panDegPerSecond) return "cinematic " + typed(*r.panDegPerSecond);
             return r.cinematic ? std::string("cinematic ") + (*r.cinematic ? "on" : "off") : "cinematic";
+        case protocol::EsRequestKind::UI:
+            return r.ui ? std::string("ui ") + (*r.ui ? "on" : "off") : "ui";
         case protocol::EsRequestKind::RANGE:
             return r.rangeNm ? "range " + typed(*r.rangeNm) : "range";
         case protocol::EsRequestKind::LABEL:
@@ -657,6 +659,7 @@ std::vector<std::string> Controller::command(const console::Command& command, Cl
             [&](const console::ClearTarget&) { return clearTarget(session::Source::Console, now); },
             [&](const console::AutoZoom& z) { return autoZoom(z.mode, now); },
             [&](const console::SetRange& r) { return setRange(r.range); },
+            [&](const console::Ui& u) { return ui(u.on); },
             [&](const console::Cinematic& c) { return cinematic(c, now); },
             [&](const console::Label& l) { return showLabel(l.mode); },
             [&](const console::SetLabelLook& l) { return setLook(l.look); },
@@ -885,6 +888,21 @@ std::vector<std::string> Controller::autoZoom(console::AutoZoomMode mode, Clock:
     return {};
 }
 
+std::vector<std::string> Controller::ui(bool on) {
+    if (on ? uiWanted() : !uiOn_) return {"ui already " + uiSetting()};
+    uiOn_ = on;
+    uiFailed_ = false;
+    if (!on) return {"ui off: no window, now or when Spyglass starts"};
+    return {
+        "ui on: Spyglass's window opens, now and each time Spyglass starts. Closing it stops Spyglass; "
+        "ui off closes only the window"};
+}
+
+std::vector<std::string> Controller::uiFailed(const std::string& why) {
+    uiFailed_ = true;
+    return {"no window: " + why + ". Spyglass carries on in the terminal"};
+}
+
 std::vector<std::string> Controller::setRange(session::Range range) {
     if (range_.nm() == range.nm()) return {"range already " + rangeText()};
     range_ = range;
@@ -1011,6 +1029,9 @@ std::vector<std::string> Controller::carryOut(const protocol::EsCommand& r, Cloc
             if (!r.cinematic)
                 return {"[APP-ES-CINEMATIC] EuroScope asked for cinematic without saying on or off"};
             return cinematic({*r.cinematic, r.panDegPerSecond}, now);
+        case protocol::EsRequestKind::UI:
+            if (!r.ui) return {"[APP-ES-UI] EuroScope asked for ui without saying on or off"};
+            return ui(*r.ui);
         case protocol::EsRequestKind::RANGE:
             if (const auto range = session::Range::nauticalMiles(r.rangeNm.value_or(0)))
                 return setRange(*range);

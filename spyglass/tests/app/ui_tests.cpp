@@ -225,6 +225,32 @@ TEST_CASE("ranges the map can't have are refused") {
     }
 }
 
+TEST_CASE("ui on and off open and close the window, and are kept between runs") {
+    Controller c = connected();
+    CHECK_FALSE(c.uiWanted());
+    CHECK(c.command(console::Ui{false}, kT0) == std::vector<std::string>{"ui already off"});
+    c.command(console::Ui{true}, kT0);
+    CHECK(c.uiWanted());
+    CHECK(c.command(console::Ui{true}, kT0) == std::vector<std::string>{"ui already on"});
+    Controller next = connected();
+    next.restoreUi(c.uiSetting());
+    CHECK(next.uiWanted());
+    c.command(console::Ui{false}, kT0);
+    CHECK_FALSE(c.uiWanted());
+    next.restoreUi(c.uiSetting());
+    CHECK_FALSE(next.uiWanted());
+}
+
+TEST_CASE("a window that failed is opened again when asked for, and at the next start") {
+    Controller c = connected();
+    c.command(console::Ui{true}, kT0);
+    CHECK(c.uiFailed("this PC has no WebView2").size() == 1);
+    CHECK_FALSE(c.uiWanted());
+    CHECK(c.uiSetting() == "on");
+    c.command(console::Ui{true}, kT0);
+    CHECK(c.uiWanted());
+}
+
 TEST_CASE("the window gets the saved views and which is the airport's default") {
     Controller c = shownIn(holding());
     c.received(chooses(1, "position save EGKK tower"), kT0);
