@@ -1,5 +1,6 @@
 # Builds every file of a release, and puts them in a draft release when a version tag is pushed (ADR 0019).
-# Run by hand, from the Actions page, it only builds: the files are on the run's page. docs/releasing.md says how to use it.
+# Run by hand, from the Actions page, it only builds: the files are on the run's page, and a tag on the same commit uses
+# them instead of building again. docs/releasing.md says how to use it.
 name: Release
 
 on:
@@ -21,8 +22,12 @@ jobs:
   check:
     runs-on: ubuntu-24.04
     timeout-minutes: 5
+    permissions:
+      contents: read
+      actions: read # to look for a trial build
     outputs:
       version: ${{ steps.version.outputs.version }}
+      trial: ${{ steps.trial.outputs.trial }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -34,10 +39,21 @@ jobs:
         run: |
           version=$(scripts/release-version.sh "$TAG")
           echo "version=$version" | tee -a "$GITHUB_OUTPUT"
+      - id: trial
+        if: github.ref_type == 'tag'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          trial=$(scripts/release-trial.sh "$GITHUB_SHA")
+          echo "trial=$trial" >> "$GITHUB_OUTPUT"
+          if [ -n "$trial" ]; then
+            echo "::notice::Using the files of the trial build $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$trial"
+          fi
 
   # The Mac and Linux installers, and the files the Windows one packs. On a Mac, as installer/build.sh needs.
   build:
     needs: check
+    if: needs.check.outputs.trial == ''
     runs-on: macos-15
     timeout-minutes: 60
     environment: release # holds the EuroScope SDK's files, for main, release branches and version tags only
@@ -81,7 +97,7 @@ jobs:
 
   # Inno Setup only runs on Windows.
   windows:
-    needs: [check, build]
+    needs: [check, build] # so it is skipped when build is
     runs-on: windows-2025
     timeout-minutes: 15
     env:
@@ -114,6 +130,7 @@ jobs:
 
   extension:
     needs: check
+    if: needs.check.outputs.trial == ''
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     env:
@@ -143,6 +160,7 @@ jobs:
   # The Stream Deck plugin, and the same one for SOOMFON's and Mirabox's software (ADR 0022).
   streamdeck:
     needs: check
+    if: needs.check.outputs.trial == ''
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
@@ -169,12 +187,18 @@ jobs:
 
   # A draft, as a published release can't be changed: it waits for someone to try the files and publish it.
   draft:
-    if: github.ref_type == 'tag'
+    # Without a status function, GitHub skips a job whose needs were skipped, as they are when a trial's files are used.
+    if: >-
+      !cancelled() && github.ref_type == 'tag' && needs.check.result == 'success' &&
+      (needs.check.outputs.trial != '' ||
+      (needs.build.result == 'success' && needs.windows.result == 'success' &&
+      needs.extension.result == 'success' && needs.streamdeck.result == 'success'))
     needs: [check, build, windows, extension, streamdeck]
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     permissions:
       contents: write
+      actions: read # to download a trial build's files
     env:
       VERSION: ${{ needs.check.outputs.version }}
       GH_TOKEN: ${{ github.token }}
@@ -187,6 +211,8 @@ jobs:
           pattern: release-*
           merge-multiple: true
           path: files
+          run-id: ${{ needs.check.outputs.trial || github.run_id }}
+          github-token: ${{ github.token }} # needed for another run's files
       - name: Make the draft release
         run: |
           if gh release view "v$VERSION" >/dev/null 2>&1; then
