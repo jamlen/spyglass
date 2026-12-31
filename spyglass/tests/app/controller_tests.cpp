@@ -1092,6 +1092,19 @@ TEST_CASE("autozoom on asks the sim to zoom with the target's distance") {
     CHECK(c.outgoing(kT0)->autoZoom == rig::kAutoZoomShare);
 }
 
+TEST_CASE("autozoom wide asks the sim to leave more around the target than on") {
+    Controller c = holding();
+    c.command(console::AutoZoom{console::AutoZoomMode::Wide}, kT0);
+    CHECK(c.outgoing(kT0)->autoZoom == rig::kWideShare);
+    CHECK(rig::kWideShare < rig::kAutoZoomShare);
+}
+
+TEST_CASE("autozoom wide without the camera answers at once") {
+    Controller c = connected();
+    CHECK(c.command(console::AutoZoom{console::AutoZoomMode::Wide}, kT0) ==
+          Lines{"auto-zoom wide: the zoom follows the target's distance, with more around it"});
+}
+
 TEST_CASE("autozoom spotter asks the sim to frame the target close up") {
     Controller c = holding();
     c.command(console::AutoZoom{console::AutoZoomMode::Spotter}, kT0);

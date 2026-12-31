@@ -25,6 +25,7 @@
       "enum": [
         "off",
         "on",
+        "wide",
         "spotter",
         null
       ],

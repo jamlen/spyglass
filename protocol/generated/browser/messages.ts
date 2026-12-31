@@ -71,7 +71,7 @@ export interface BrowserRequest {
 /**
  * The auto-zoom in use.
  */
-export type EsAutoZoom = "off" | "on" | "spotter";
+export type EsAutoZoom = "off" | "on" | "wide" | "spotter";
 
 /**
  * Which aircraft have a label (ADR 0015).
@@ -439,6 +439,7 @@ const typeMap: any = {
     "EsAutoZoom": [
         "off",
         "on",
+        "wide",
         "spotter",
     ],
     "BrowserLabel": [

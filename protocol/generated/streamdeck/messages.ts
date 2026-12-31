@@ -107,7 +107,7 @@ export interface BrowserView {
     name: string;
 }
 
-export type EsAutoZoom = "off" | "on" | "spotter";
+export type EsAutoZoom = "off" | "on" | "wide" | "spotter";
 
 /**
  * Whether Spyglass holds the sim's camera, or is asking for it.
@@ -433,6 +433,7 @@ const typeMap: any = {
     "EsAutoZoom": [
         "off",
         "on",
+        "wide",
         "spotter",
     ],
     "BrowserCamera": [

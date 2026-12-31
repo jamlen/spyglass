@@ -19,6 +19,15 @@ test('a key asks for the command its face shows', () => {
   assert.deepEqual(deck.press('1,1', false, 15), { ask: { press: { lookRight: -1, lookUp: 0, zoomIn: 0 } } });
 });
 
+test('the auto-zoom key goes through every setting, wide last', () => {
+  const next = { off: 'on', on: 'spotter', spotter: 'wide', wide: 'off' } as const;
+  for (const [now, then] of Object.entries(next)) {
+    const deck = new Deck();
+    deck.draw(FIFTEEN, status({ autoZoom: now as keyof typeof next }));
+    assert.deepEqual(deck.press('4,1', false, 15), { ask: { command: `autozoom ${then}` } });
+  }
+});
+
 test('without Spyglass every key is dim or black, and a press is refused', () => {
   const deck = new Deck();
   const faces = deck.draw(XL, null);

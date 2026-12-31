@@ -39,6 +39,7 @@
       "enum": [
         "off",
         "on",
+        "wide",
         "spotter"
       ],
       "title": "EsAutoZoom",

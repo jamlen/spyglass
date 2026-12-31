@@ -12,7 +12,7 @@ export const keys = {
   swing: ['New aircraft', 'Choose if the camera swings to a new aircraft, or jumps straight to it'],
   'zoom-in': ['In', 'Zoom in; hold to keep zooming'],
   'zoom-out': ['Out', 'Zoom out; hold to keep zooming'],
-  autozoom: ['Auto-zoom', "Zoom with the aircraft's distance: off, on or spotter"],
+  autozoom: ['Auto-zoom', "Zoom with the aircraft's distance: off, on, spotter or wide"],
   labels: ['Which aircraft', 'Which aircraft have a label: off, on, active or all'],
   'label-style': ['Style', "An information card, or a controller's radar label"],
   'label-colour': ['Colour', 'Light, dark, or by the time in the sim'],

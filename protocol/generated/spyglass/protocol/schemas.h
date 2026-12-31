@@ -34,6 +34,7 @@ inline constexpr const char* browserRequest = R"schema({
       "enum": [
         "off",
         "on",
+        "wide",
         "spotter",
         null
       ],
@@ -201,6 +202,7 @@ inline constexpr const char* browserStatus = R"schema({
       "enum": [
         "off",
         "on",
+        "wide",
         "spotter"
       ],
       "title": "EsAutoZoom",
@@ -579,6 +581,7 @@ inline constexpr const char* deckStatus = R"schema({
       "enum": [
         "off",
         "on",
+        "wide",
         "spotter"
       ],
       "title": "EsAutoZoom"
@@ -833,6 +836,7 @@ inline constexpr const char* esRequest = R"schema({
               "enum": [
                 "off",
                 "on",
+                "wide",
                 "spotter",
                 null
               ],

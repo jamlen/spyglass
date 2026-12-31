@@ -310,6 +310,13 @@ TEST_CASE("a label chosen in the browser is used") {
     CHECK(c.neighboursWanted());
 }
 
+TEST_CASE("auto-zoom wide chosen in the browser is used and reported") {
+    Controller c = tracking();
+    c.received(asks(protocol::EsAutoZoom::WIDE, std::nullopt), kT0);
+    CHECK(c.outgoing(kT0)->autoZoom == rig::kWideShare);
+    CHECK(c.browserStatus(kT0).value().autoZoom == protocol::EsAutoZoom::WIDE);
+}
+
 TEST_CASE("choosing a label in the browser leaves auto-zoom") {
     Controller c = holding();
     c.command(console::AutoZoom{console::AutoZoomMode::On}, kT0);

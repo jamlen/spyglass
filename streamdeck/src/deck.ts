@@ -46,7 +46,7 @@ const cycle = <T>(values: readonly T[], now: T): T => values[(values.indexOf(now
 const step = (n: number, by: number, count: number): number => (((n + by) % count) + count) % count;
 const capital = (word: string): string => word.charAt(0).toUpperCase() + word.slice(1);
 
-const ZOOMS = ['off', 'on', 'spotter'] as const;
+const ZOOMS = ['off', 'on', 'spotter', 'wide'] as const;
 const LABELS = ['off', 'on', 'active', 'all'] as const;
 const COLOURS = ['auto', 'day', 'night'] as const;
 
@@ -366,7 +366,7 @@ export class Deck {
       }
       case 'dial-zoom': {
         const auto = s?.autoZoom ?? 'off';
-        return art.dialSvg('Zoom', auto === 'on' ? 'Auto' : auto === 'spotter' ? 'Spotter' : s?.zoom ? `${s.zoom.toFixed(1)}x` : '-', auto === 'off' ? WHITE : AMBER, !held);
+        return art.dialSvg('Zoom', auto === 'on' ? 'Auto' : auto === 'spotter' ? 'Spotter' : auto === 'wide' ? 'Wide' : s?.zoom ? `${s.zoom.toFixed(1)}x` : '-', auto === 'off' ? WHITE : AMBER, !held);
       }
       case 'dial-look':
       case 'dial-tilt':
