@@ -21,6 +21,7 @@ export const keys = {
   'next-view': ['Next view', 'Move the camera to the next saved view'],
   save: ['Save view', "Save the camera's view under the next free name"],
   aircraft: ['One nearby', 'An aircraft near the camera and not on stand. Add several, and each shows the next nearest'],
+  matching: ['One nearby, by callsign', 'The nearest aircraft whose callsign starts with what you type. Add several, and each shows the next nearest'],
   following: ['Following', 'The aircraft the camera follows. Press for those nearby, hold to stop following'],
   nearby: ['All nearby', 'Show every aircraft near the camera on the keys'],
   'next-aircraft': ['Next nearby', 'Follow the next aircraft near the camera that is not on stand'],
@@ -82,7 +83,7 @@ export const actions = {
   aircraft: {
     name: 'Aircraft',
     tooltip: 'Follow an aircraft near the camera, or stop following',
-    keys: ['aircraft', 'following', 'nearby', 'next-aircraft', 'stop'],
+    keys: ['aircraft', 'matching', 'following', 'nearby', 'next-aircraft', 'stop'],
     dials: ['dial-aircraft'],
     turn: 'Pick an aircraft',
     push: 'Follow it',
@@ -95,12 +96,17 @@ export const actionIds = Object.keys(actions) as ActionId[];
 /** A key's or dial's settings, as the software keeps them. */
 export interface Settings {
   does?: string;
+  /** The callsigns a `matching` key shows, as typed. */
+  filter?: string;
 }
 
 const chosen = <T extends string>(all: readonly [T, ...T[]], settings: Settings | undefined): T => all.find((id) => id === settings?.does) ?? all[0];
 
 export const keyOf = (action: ActionId, settings?: Settings): KeyId => chosen<KeyId>(actions[action].keys, settings);
 export const dialOf = (action: ActionId, settings?: Settings): DialId => chosen<DialId>(actions[action].dials, settings);
+
+/** The starts of callsigns in `filter`, such as `VCP, BAW`, in capitals. */
+export const startsOf = (filter = ''): string[] => [...new Set(filter.toUpperCase().split(/[^A-Z0-9]+/).filter(Boolean))].sort();
 
 /** The action a key or dial is one of. */
 export const actionOf = (id: KeyId | DialId): ActionId =>

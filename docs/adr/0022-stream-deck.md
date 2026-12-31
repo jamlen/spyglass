@@ -49,8 +49,11 @@ model of Stream Deck.
    them**: within 10 NM in any direction, the nearest to the camera first
    (jamlen, 30-Dec). Those on stand are in a folder, as they took the keys from
    the ones on the move (jamlen, 31-Dec), and are the first left out where there
-   isn't room for all. The user's own keys follow that order as it changes. The page of them all keeps the order it opened in, so that a key
-   can't move under a finger.
+   isn't room for all. The user's own keys follow that order as it changes. The
+   page of them all keeps the order it opened in, so that a key can't move under
+   a finger. A key can show only callsigns with a given start, such as `VCP`
+   (jamlen, 31-Dec). Its aircraft on stand aren't in a folder, as they are few.
+   The plugin picks them out of the same 60, so the sims are asked nothing new.
    Each says if it is on stand, taxiing, departing, on approach or flying otherwise, in a
    colour of its own (jamlen, 30-Dec). One on the ground is taxiing if it has
    moved in the last 5 minutes, as in ADR 0015 rule 9, so that it isn't on stand

@@ -268,3 +268,43 @@ test('keys keep who they had, and others take those left over', () => {
 test("a view's name is written as a person would", () => {
   assert.deepEqual(['tower', 't5-roof', '27l-final', 'view-12', 'north_side_stands'].map(spoken), ['Tower', 'T5 roof', '27L final', 'View 12', 'North side stands']);
 });
+
+const matching = (filter: string, row: number, count: number) =>
+  Array.from({ length: count }, (_, column) => ({ id: `${column},${row}`, key: 'matching' as const, filter, row, column }));
+
+test('a key by callsign shows only those that match, the ones on stand last', () => {
+  const s = status();
+  s.nearby = ['VCP1', 'BAW2', 'VCP3', 'EZY4VCP', 'VCP5'].map((callsign, i) => ({ ...s.nearby[1]!, callsign, distanceNm: 1 + i, phase: i === 0 ? 'stand' : 'taxi' }));
+  const deck = new Deck();
+  const all = [...matching('vcp', 0, 4), ...matching('ezy, BAW2', 1, 4)];
+  const commands = () => {
+    const faces = deck.draw(all, s);
+    return all.map((k) => (faces.get(k.id)!.act as { command?: string } | null)?.command ?? null);
+  };
+  assert.deepEqual(commands(), ['track VCP3', 'track VCP5', 'track VCP1', null, 'track BAW2', 'track EZY4VCP', null, null]);
+  assert.deepEqual(deck.once('matching', s, 'VCP'), { ask: { command: 'track VCP3' } });
+  assert.ok(deck.showsNearby(matching('VCP', 0, 1), []));
+});
+
+test('with more that match than keys, the last key opens the page of them', () => {
+  const s = status();
+  s.nearby = ['VCP1', 'VCP2', 'VCP3', 'BAW4'].map((callsign, i) => ({ ...s.nearby[1]!, callsign, distanceNm: 1 + i }));
+  const deck = new Deck();
+  const all = [...matching('VCP', 0, 2), ...matching('KLM', 1, 6)];
+  assert.deepEqual(deck.draw(all, s).get('1,0')!.act, { page: 'matching', filter: 'VCP' });
+  assert.deepEqual(deck.press('1,0', false, all.length), {});
+  const shown = [...deck.draw(all, s).values()].map((f) => (f.act as { command?: string } | null)?.command).filter((c) => c?.startsWith('track'));
+  assert.deepEqual(shown, ['track VCP1', 'track VCP2', 'track VCP3']);
+  // One key has no room to say there are more.
+  assert.deepEqual(new Deck().draw(matching('VCP', 0, 1), s).get('0,0')!.act, { command: 'track VCP1' });
+});
+
+test('a key by callsign with none to show, or none typed, is dim and says so', () => {
+  for (const filter of ['QFA', '', ' , ']) {
+    const deck = new Deck();
+    const faces = deck.draw(matching(filter, 0, 2), status());
+    assert.ok(faces.get('0,0')!.dim && faces.get('0,0')!.art);
+    assert.deepEqual(deck.press('0,0', false, 2), { refused: true });
+    assert.equal(faces.get('1,0')!.art, '');
+  }
+});

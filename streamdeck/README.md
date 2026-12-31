@@ -48,7 +48,7 @@ There are five actions, and each can do several things:
 | **Zoom** | In, out, auto-zoom | Zoom |
 | **Labels** | Which aircraft, style, colour | Which aircraft |
 | **Saved views** | One view, all views, next view, save view | Pick a view |
-| **Aircraft** | One nearby, following, all nearby, next nearby, stop following | Pick an aircraft |
+| **Aircraft** | One nearby, one nearby by callsign, following, all nearby, next nearby, stop following | Pick an aircraft |
 
 - **Take or give back** takes the sim's camera, or gives it back.
 - **Following** shows the aircraft, where it is in its flight and how far away it is,
@@ -72,6 +72,11 @@ There are five actions, and each can do several things:
   nearby and the dial pass over them.
 - **One nearby** goes by distance from the camera, the nearest first. The order
   changes as they move, but not while **All nearby** is open.
+- **One nearby, by callsign** shows only aircraft whose callsign starts with what
+  you type in its settings, such as `VCP` for one airline or `BAW12` for a flight.
+  Type several with commas between, such as `VCP, BAW`. Those on stand are shown
+  too, after the ones on the move. Keys with the same callsigns share the
+  aircraft out, and if there are more, the last opens the rest.
 - **One view** and **One nearby** can be added several times: each shows the
   next one, and the last opens the rest.
 
