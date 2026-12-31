@@ -1,12 +1,16 @@
 // The page itself: shows what Spyglass sends, and asks for what the user picks. It keeps no copy of a setting:
 // each shows what Spyglass last said (ADR 0021 rule 4).
-import type { UILog, UILogLine, UIState, UIView } from '../../protocol/generated/ui/messages';
+import type { UILog, UILogLine, UIMap, UIState, UIView } from '../../protocol/generated/ui/messages';
+import { tools } from './dom';
+import { openMap } from './map';
 import { current, settings, type Setting } from './settings';
 import { distance, headline, height, isAlert, links, note, noPlanes, viewName } from './words';
 
 export interface Host {
   /** Asks Spyglass for a command, and gives the request's id. */
   ask(command: string): number;
+  /** Asks Spyglass for the map to be like this. */
+  setMap(map: UIMap): void;
   /** Makes the window small, or as large as it was. Left out where the page can't have that. */
   resize?(small: boolean): void;
 }
@@ -15,20 +19,7 @@ const kMostLines = 500;
 const kOther = 'other';
 
 export function openPage(doc: Document, host: Host) {
-  const at = <T extends HTMLElement = HTMLElement>(id: string) => doc.getElementById(id) as T;
-  const make = <K extends keyof HTMLElementTagNameMap>(tag: K, props: object = {}, ...inside: (Node | string)[]) => {
-    const made = Object.assign(doc.createElement(tag), props);
-    made.append(...inside);
-    return made;
-  };
-  const button = (text: string, className: string, click: () => void) => {
-    const made = make('button', { type: 'button', className }, text);
-    made.addEventListener('click', click);
-    return made;
-  };
-  const say = (element: HTMLElement, text: string) => {
-    if (element.textContent !== text) element.textContent = text;
-  };
+  const { at, make, button, say, fill } = tools(doc);
 
   let state: UIState | undefined;
   // The request whose answer goes beside what it is about.
@@ -41,26 +32,6 @@ export function openPage(doc: Document, host: Host) {
     refused = '';
     at('undo').hidden = true;
     asked = { id: host.ask(command), where, undoable: command.startsWith('position delete') };
-  }
-
-  // Shows `items` as the children of `list`, keeping those there were, so that a click or the focus isn't lost.
-  function fill<T>(list: HTMLElement, items: T[], keyOf: (item: T) => string, create: (key: string) => HTMLElement, update: (row: HTMLElement, item: T) => void) {
-    const old = new Map([...list.children].map((row) => [(row as HTMLElement).dataset.key!, row as HTMLElement]));
-    const wanted = new Set(items.map(keyOf));
-    for (const [key, row] of old) if (!wanted.has(key)) row.remove();
-    // The order rests while the mouse or the keyboard is there, or the row about to be clicked could move.
-    const inUse = list.matches(':hover, :focus-within');
-    items.forEach((item, i) => {
-      const key = keyOf(item);
-      let row = old.get(key);
-      if (!row) {
-        row = create(key);
-        row.dataset.key = key;
-        list.append(row);
-      }
-      if (!inUse && list.children[i] !== row) list.insertBefore(row, list.children[i] ?? null);
-      update(row, item);
-    });
   }
 
   // --- The camera
@@ -172,23 +143,32 @@ export function openPage(doc: Document, host: Host) {
     });
   }
 
+  // --- The map
+  const showMap = openMap(doc, {
+    ask: (command) => ask(command, command.startsWith('position') ? 'views' : 'planes'),
+    set: (map) => host.setMap(map),
+  });
+
   // --- Settings
   const closeMenus = () => {
-    for (const open of doc.querySelectorAll('.setting.opened')) {
+    for (const open of doc.querySelectorAll('.opened')) {
       open.classList.remove('opened');
       open.querySelector('.open')!.setAttribute('aria-expanded', 'false');
     }
   };
+  const openMenu = (menu: HTMLElement, open: HTMLElement) => {
+    const wasOpen = menu.classList.contains('opened');
+    closeMenus();
+    menu.classList.toggle('opened', !wasOpen);
+    open.setAttribute('aria-expanded', String(!wasOpen));
+  };
+  const steps = at('map-menu');
+  steps.querySelector('.open')!.addEventListener('click', (event) => openMenu(steps, event.currentTarget as HTMLElement));
   const updates = settings.map((setting) => showSetting(setting));
 
   function showSetting(setting: Setting) {
     const value = make('b');
-    const open = button('', 'open', () => {
-      const wasOpen = group.classList.contains('opened');
-      closeMenus();
-      group.classList.toggle('opened', !wasOpen);
-      open.setAttribute('aria-expanded', String(!wasOpen));
-    });
+    const open = button('', 'open', () => openMenu(group, open));
     open.setAttribute('aria-expanded', 'false');
     open.append(make('span', { className: 'name' }, setting.name), value);
     const choices = make('div', { className: 'choices' });
@@ -231,11 +211,11 @@ export function openPage(doc: Document, host: Host) {
     };
   }
   doc.addEventListener('click', (event) => {
-    if (!(event.target as Element).closest('.setting.opened')) closeMenus();
+    if (!(event.target as Element).closest('.opened')) closeMenus();
   });
   doc.addEventListener('keydown', (event) => {
     if (event.key !== 'Escape') return;
-    const open = doc.querySelector<HTMLElement>('.setting.opened .open');
+    const open = doc.querySelector<HTMLElement>('.opened .open');
     closeMenus();
     open?.focus();
   });
@@ -303,6 +283,7 @@ export function openPage(doc: Document, host: Host) {
     showCamera(s);
     showViews(s);
     showPlanes(s);
+    showMap(s);
     for (const update of updates) update(s);
     showAnswer(s);
     const why = at('settings-note');

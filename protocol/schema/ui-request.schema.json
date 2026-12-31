@@ -64,6 +64,47 @@
           "type": "null"
         }
       ]
+    },
+    "map": {
+      "description": "How the map is to be, all of it; null: as it is.",
+      "anyOf": [
+        {
+          "type": "object",
+          "title": "UiNewMap",
+          "description": "The map (ADR 0021 rule 8).",
+          "properties": {
+            "shown": {
+              "type": "boolean"
+            },
+            "rangesNm": {
+              "type": "array",
+              "minItems": 4,
+              "maxItems": 4,
+              "items": {
+                "type": "number",
+                "minimum": 0.5,
+                "maximum": 40
+              },
+              "description": "The ranges to pick from, the shortest first, no two alike."
+            },
+            "rangeNm": {
+              "type": "number",
+              "minimum": 0.5,
+              "maximum": 40,
+              "description": "The one picked: one of `rangesNm`."
+            }
+          },
+          "required": [
+            "shown",
+            "rangesNm",
+            "rangeNm"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "null"
+        }
+      ]
     }
   },
   "required": [
@@ -71,7 +112,8 @@
     "type",
     "id",
     "command",
-    "press"
+    "press",
+    "map"
   ],
   "additionalProperties": false
 }

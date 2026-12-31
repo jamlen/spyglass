@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <numbers>
 #include <set>
 #include <tuple>
 #include <utility>
@@ -17,10 +18,10 @@ double metresBetween(rig::GeoPoint a, rig::GeoPoint b) {
 
 }  // namespace
 
-void Neighbours::want(bool seen, bool around) {
+void Neighbours::want(bool seen, std::optional<double> aroundM) {
     const bool was = wanted();
     wantSeen_ = seen;
-    wantAround_ = around;
+    aroundM_ = aroundM;
     if (wanted() != was) forget();
 }
 
@@ -45,7 +46,8 @@ bool Neighbours::scanDue() {
 }
 
 std::uint32_t Neighbours::scanRadiusM() const {
-    const double farthest = std::max(kNearFlyingM, wantAround_ ? targetM_.value_or(0) : 0);
+    const double farthest =
+        std::max({kNearFlyingM, aroundM_.value_or(0), aroundM_ ? targetM_.value_or(0) : 0});
     const double needed = kNearMargin * farthest + (camera_ && user_ ? metresBetween(*camera_, *user_) : 0);
     // Also false for a number that isn't finite.
     return static_cast<std::uint32_t>(needed < kMostScanRadiusM ? needed : kMostScanRadiusM);
@@ -196,25 +198,35 @@ std::vector<Neighbour> Neighbours::seen(const std::optional<std::string>& target
     return near;
 }
 
-std::vector<Nearby> Neighbours::around() const {
+std::vector<Nearby> Neighbours::around(std::size_t most) const {
     std::vector<std::pair<double, const Aircraft*>> near;
-    if (!wantAround_ || !camera_) return {};
+    if (!aroundM_ || !camera_) return {};
     for (const auto& [id, a] : aircraft_)
-        if (!own(a) && a.rangeM <= kNearFlyingM) near.emplace_back(a.rangeM, &a);
+        if (!own(a) && a.rangeM <= *aroundM_) near.emplace_back(a.rangeM, &a);
     std::ranges::sort(near);
     std::vector<Nearby> out;
     // Of two aircraft with the same callsign, the nearer has it, as in `seen`.
     std::set<std::string> named;
     for (const auto& [range, a] : near) {
         if (!named.insert(a->callsign).second) continue;
+        const rig::Enu to = rig::toEnu(*camera_, a->position);
+        const double bearing = std::atan2(to.eastM, to.northM) * 180 / std::numbers::pi;
         out.push_back(
             {.callsign = a->callsign,
              .type = a->airframe.type,
              .headingDeg = std::isfinite(a->headingDeg) ? std::optional(a->headingDeg) : std::nullopt,
              .rangeM = range,
+             .bearingDeg = bearing < 0 ? bearing + 360 : bearing,
              .altM = a->position.altM,
              .phase = phase(*a)});
     }
+    std::size_t over = out.size() > most ? out.size() - most : 0;
+    for (std::size_t i = out.size(); i-- > 0 && over > 0;)
+        if (out[i].phase == Phase::Stand) {
+            out.erase(out.begin() + static_cast<std::ptrdiff_t>(i));
+            --over;
+        }
+    if (out.size() > most) out.resize(most);
     return out;
 }
 

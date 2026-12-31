@@ -1,0 +1,18 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { fromCamera, nearest, readRanges } from '../src/map';
+
+test('four ranges are taken in any order, and nothing else is', () => {
+  assert.deepEqual(readRanges(['10', '0.5', ' 3 ', '2,5']), [0.5, 2.5, 3, 10]);
+  for (const typed of [['1', '3', '3', '10'], ['1', '3', '', '10'], ['0.4', '3', '5', '10'], ['1', '3', '5', '41'], ['1', '3', 'x', '10']])
+    assert.equal(readRanges(typed), undefined);
+});
+test('a range that was taken away gives way to the nearest', () => {
+  assert.equal(nearest([1, 4, 8, 20], 5), 4);
+  assert.equal(nearest([1, 5, 8, 20], 5), 5);
+});
+test('a view is where it is from the camera', () => {
+  const near = (point: { x: number; y: number }, x: number, y: number) => assert.ok(Math.hypot(point.x - x, point.y - y) < 0.01, JSON.stringify(point));
+  near(fromCamera({ latDeg: 60, lonDeg: 10 }, { latDeg: 60.05, lonDeg: 10.1 }), 3, 3);
+  near(fromCamera({ latDeg: 0, lonDeg: 179.99 }, { latDeg: 0, lonDeg: -179.99 }), 1.2, 0);
+});

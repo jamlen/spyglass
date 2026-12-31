@@ -8,6 +8,8 @@ file ([ADR 0021](../docs/adr/0021-app-window.md)). The fonts are the website's.
 |---|---|
 | `src/index.html`, `src/style.css` | What is on the page, by day, by night and in a small window |
 | `src/page.ts` | Shows what Spyglass sends, and asks for what you pick |
+| `src/map.ts` | The map around the camera, and its ranges |
+| `src/dom.ts` | Makes and changes what is on the page |
 | `src/words.ts` | What the page says |
 | `src/settings.ts` | The settings, and the command that sets each |
 | `src/main.ts` | Joins the page to the web view that shows it |
@@ -16,8 +18,8 @@ The page keeps no copy of a setting: it asks for what the same typed command doe
 and shows what Spyglass sends back. The message types come from
 `protocol/generate.sh`.
 
-It can't yet show the map, import or export views, set the labels' day or night
-look, or move the view as the look keys do.
+It can't yet import or export views, set the labels' day or night look, or move
+the view as the look keys do.
 
 ## Develop
 

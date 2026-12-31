@@ -18,12 +18,14 @@ declare global {
 const webview2 = window.chrome?.webview;
 const host = webview2 ?? window.webkit?.messageHandlers.spyglass;
 let id = 0;
+const send = (what: Partial<UIRequest>) => {
+  const request: UIRequest = { v: linkVersion, type: 'uiRequest', id: ++id, command: null, press: null, map: null, ...what };
+  host?.postMessage(JSON.stringify(request));
+  return id;
+};
 const page = openPage(document, {
-  ask(command) {
-    const request: UIRequest = { v: linkVersion, type: 'uiRequest', id: ++id, command, press: null };
-    host?.postMessage(JSON.stringify(request));
-    return id;
-  },
+  ask: (command) => send({ command }),
+  setMap: (map) => send({ map }),
   // Both words are the window's own (spyglass/window).
   resize: host && ((small) => host.postMessage(small ? 'small' : 'large')),
 });

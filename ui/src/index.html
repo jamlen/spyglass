@@ -9,7 +9,7 @@
 </head>
 <body>
 <header>
-  <div class="bar"><span id="links" role="status"></span><button type="button" id="log-toggle" class="tall-only" aria-expanded="false" aria-controls="log">Show log</button><button type="button" id="size" hidden></button></div>
+  <div class="bar"><span id="links" role="status"></span><button type="button" id="map-toggle" class="tall-only">Hide map</button><button type="button" id="log-toggle" class="tall-only" aria-expanded="false" aria-controls="log">Show log</button><button type="button" id="size" hidden></button></div>
   <section class="now" aria-label="What the camera sees">
     <div class="headline" role="status"><h1 id="title"></h1><p id="detail" class="tall-only"></p><p id="brief"></p></div>
     <div class="actions">
@@ -19,7 +19,23 @@
     </div>
   </section>
 </header>
-<main class="tall-only">
+<div class="middle tall-only">
+<section id="map" aria-label="Map">
+  <svg id="map-drawing" aria-hidden="true" width="1600" height="1600" viewBox="-800 -800 1600 1600">
+    <g class="rings"><circle/><circle/><circle/></g>
+    <text></text><text></text>
+    <g class="camera"><g class="aim"><path class="beam" d="M0 0L-112-747H112Z"/><path class="tick" d="M0-13V-46"/></g><path class="line"/><circle r="10"/></g>
+  </svg>
+  <div id="map-marks"><div id="map-views"></div><div id="map-planes"></div></div>
+  <div id="map-ranges" role="group" aria-label="Map range"></div>
+  <div id="map-menu"><button type="button" class="open" aria-expanded="false" title="Change the map’s four ranges">Ranges</button>
+    <div id="map-steps" role="group" aria-label="Map ranges">
+      <div><input inputmode="decimal" aria-label="Range 1, in NM" aria-describedby="map-help"><input inputmode="decimal" aria-label="Range 2, in NM" aria-describedby="map-help"><input inputmode="decimal" aria-label="Range 3, in NM" aria-describedby="map-help"><input inputmode="decimal" aria-label="Range 4, in NM" aria-describedby="map-help"><span>NM</span></div>
+      <p id="map-help" role="status"></p>
+    </div>
+  </div>
+</section>
+<main>
   <section class="views" aria-label="Saved views">
     <h2><span id="views-title">Saved views</span> <select id="airport" aria-label="Airport"></select></h2>
     <div id="views"></div>
@@ -43,6 +59,7 @@
     <p id="no-planes"></p>
   </section>
 </main>
+</div>
 <footer class="tall-only">
   <section id="log" aria-label="Log" hidden><div id="lines" tabindex="0"></div><button type="button" class="word" id="copy">Copy</button></section>
   <p id="settings-note" role="status" hidden></p>

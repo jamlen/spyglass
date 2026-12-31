@@ -236,7 +236,7 @@ sim::Report Core::report() const {
     r.time = time_;
     if (r.camera == sim::Camera::Acquired) {
         r.neighbours = neighbours_.seen(intent_ ? intent_->target : std::nullopt);
-        r.nearby = neighbours_.around();
+        r.nearby = neighbours_.around(kMostNearby);
     }
     return r;
 }

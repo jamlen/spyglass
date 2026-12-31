@@ -66,6 +66,8 @@ inline constexpr Clock::duration kTargetStale = std::chrono::seconds(2);
 /// in metres: about 21.6 NM, enough for an arrival on its STAR, since one closing in is followed at
 /// any range (issue #11).
 inline constexpr std::uint32_t kScanRadiusM = 40000;
+/// The most aircraft in any direction in a report: as many as Spyglass's window takes.
+inline constexpr std::size_t kMostNearby = 60;
 
 /// The narrowest wingspan taken as real, in metres: a microlight's is about 8. A model may report 0.
 inline constexpr double kMinSpanM = 5;

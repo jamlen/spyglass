@@ -11,11 +11,12 @@ export function links({ sim, euroScope }: UIState): string {
   return others.length ? `Connected to ${others.join(' and ')}` : 'Not connected yet';
 }
 
-const onGround = new Set<AircraftPhase | null | undefined>(['stand', 'taxi', 'departing']);
+const groundPhases = new Set<AircraftPhase | null | undefined>(['stand', 'taxi', 'departing']);
+export const onGround = (phase: AircraftPhase | null | undefined) => groundPhases.has(phase);
 
 /** An aircraft's height; empty if it isn't known. */
 export function height(altitudeFt: number | null, phase: AircraftPhase | null | undefined): string {
-  if (onGround.has(phase)) return 'ground';
+  if (onGround(phase)) return 'ground';
   return altitudeFt === null ? '' : `${altitudeFt.toLocaleString('en-GB')} ft`;
 }
 

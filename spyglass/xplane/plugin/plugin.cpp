@@ -203,11 +203,15 @@ protocol::View xplaneView() {
     return sim::wireView(p, aim.headingDeg, aim.pitchDeg, now.zoom);
 }
 
+void sendToApp(const std::string& datagram) {
+    if (const auto failed = gSocket.send(datagram, *gApp))
+        log("[XPL-SEND] sendto failed: " + std::to_string(failed->error));
+}
+
 void sendReport() {
     if (!gApp) return;
     gLastReport = xplane::Clock::now();
-    if (const auto failed = gSocket.send(link::encode(gCore->report(xplaneView())), *gApp))
-        log("[XPL-SEND] sendto failed: " + std::to_string(failed->error));
+    sendToApp(link::encode(gCore->report(xplaneView())));
 }
 
 // X-Plane's view width, for auto-zoom; MSFS's if X-Plane's field of view can't be read, logged once.
@@ -333,6 +337,8 @@ float onFlightLoop(float, float, int, void*) {
     }
     drawWhile(gCore->labelsShown());
     if (now - gLastReport >= gCore->reportEvery()) sendReport();
+    if (gApp)
+        if (const auto nearby = gCore->nearbyReport(now)) sendToApp(link::encode(*nearby));
     return -1.0f;  // every frame
 }
 

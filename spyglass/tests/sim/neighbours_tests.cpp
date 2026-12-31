@@ -21,7 +21,7 @@ struct Around {
     sim::Clock::time_point now = kStart;
 
     explicit Around(bool seen = false) {
-        n.want(seen, true);
+        n.want(seen, sim::kNearFlyingM);
         frame();
         n.user(rig::fromEnu(kCamera, {5000, 0, 0}));
     }
@@ -37,7 +37,7 @@ struct Around {
     }
     std::vector<std::string> names() const {
         std::vector<std::string> out;
-        for (const auto& a : n.around()) out.push_back(a.callsign);
+        for (const auto& a : n.around(60)) out.push_back(a.callsign);
         return out;
     }
 };
@@ -74,7 +74,7 @@ TEST_CASE("the user's own aircraft and those far away aren't near") {
 TEST_CASE("a heading that isn't known is left out") {
     Around a;
     a.list(1, "BAW1", north(500), std::numeric_limits<double>::quiet_NaN());
-    CHECK_FALSE(a.n.around().at(0).headingDeg);
+    CHECK_FALSE(a.n.around(60).at(0).headingDeg);
 }
 
 namespace {
@@ -90,7 +90,7 @@ std::optional<sim::Phase> after(std::initializer_list<double> heightsM) {
         a.frame();
         a.n.listed(1, "BAW1", at, {"A320", 34}, 90, height);
     }
-    return a.n.around().at(0).phase;
+    return a.n.around(60).at(0).phase;
 }
 
 }  // namespace
@@ -117,7 +117,7 @@ TEST_CASE("an aircraft on the ground taxies once it moves, until it has stood fo
             a.frame();
             a.n.listed(1, "BAW1", north(northM), {"A320", 34}, 90, 3);
         }
-        return a.n.around().at(0).phase;
+        return a.n.around(60).at(0).phase;
     };
     CHECK(standAt(500, 4s) == sim::Phase::Stand);
     CHECK(standAt(500 + sim::kActiveM + 1, 4s) == sim::Phase::Taxi);
@@ -135,7 +135,7 @@ TEST_CASE("an aircraft faster than 30 kt on the ground is departing, unless it h
         a.frame();
         northM += knots * 1852 / 3600;
         a.n.listed(1, "BAW1", north(northM), {"A320", 34}, 90, heightM);
-        return a.n.around().at(0).phase;
+        return a.n.around(60).at(0).phase;
     };
     at(0, 3);
     at(20, 3);
@@ -154,7 +154,7 @@ TEST_CASE("an aircraft faster than 30 kt on the ground is departing, unless it h
 TEST_CASE("an aircraft whose height isn't known is in no phase") {
     Around a;
     a.list(1, "BAW1", north(500));
-    CHECK_FALSE(a.n.around().at(0).phase);
+    CHECK_FALSE(a.n.around(60).at(0).phase);
 }
 
 TEST_CASE("the followed aircraft's phase is known beyond the distance the others are listed to") {
@@ -171,7 +171,7 @@ TEST_CASE("a fast aircraft whose height isn't known is flying") {
     a.now += 1s;
     a.n.at(a.now);
     a.list(1, "BAW1", north(600));
-    CHECK(a.n.around().at(0).phase == sim::Phase::Flying);
+    CHECK(a.n.around(60).at(0).phase == sim::Phase::Flying);
 }
 
 TEST_CASE("a listing reaches the followed aircraft") {

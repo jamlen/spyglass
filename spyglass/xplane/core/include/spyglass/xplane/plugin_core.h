@@ -128,10 +128,12 @@ inline constexpr sim::NeighbourTuning kNeighbourTuning{
 
 /// The most other aircraft in a report: more than there are labels (`label::kMostTags`), as some have no
 /// room, and few enough for a datagram.
-inline constexpr std::size_t kMostOthers = 38;
+inline constexpr std::size_t kMostOthers = 40;
 
-/// The most aircraft in any direction in a report: with `kMostOthers`, as many as a datagram holds.
-inline constexpr std::size_t kMostNearby = 17;
+/// The most aircraft in any direction in a report of their own: as many as a datagram holds.
+inline constexpr std::size_t kMostNearby = 50;
+/// How often they are reported.
+inline constexpr Clock::duration kNearbyReportEvery = std::chrono::seconds(1);
 
 /// How often to report (ADR 0011 rule 5), and how often while the other aircraft are wanted: their labels
 /// cross the picture, and the app redraws them this often.
@@ -171,7 +173,7 @@ class PluginCore {
 
     /// Whether the app wants the other aircraft near the camera, which is held: `traffic` is then to be
     /// called before each `frame`.
-    bool nearbyWanted() const { return holding_ && intent_ && intent_->nearby.value_or(false); }
+    bool nearbyWanted() const { return holding_ && intent_ && intent_->nearbyNm; }
     bool trafficWanted() const { return othersWanted() || nearbyWanted(); }
 
     /// All of X-Plane's aircraft this frame, but the user's own.
@@ -210,6 +212,9 @@ class PluginCore {
     /// auto-zoom's and the app would take it for the view's own.
     protocol::XplaneState report(const protocol::View& xplaneView);
 
+    /// The aircraft in any direction to send the app now, if it wants them: every `kNearbyReportEvery`.
+    std::optional<protocol::XplaneNearby> nearbyReport(Clock::time_point now);
+
     /// A look or zoom key is down: just pressed, or repeating. Returns whether the plugin took it: it
     /// does while holding the camera (ADR 0012).
     bool keyDown(sim::Key key, Clock::time_point now);
@@ -231,8 +236,6 @@ class PluginCore {
 
     // They are wanted for their labels, and for the Stream Deck.
     bool othersWanted() const { return holding_ && intent_ && intent_->others; }
-    // The aircraft in any direction.
-    std::vector<protocol::NearbyAircraft> nearby() const;
     // The other aircraft in front of the camera, as `intent_` asks for them.
     std::vector<sim::Neighbour> othersSeen() const;
     // Those in the view, for the report.
@@ -255,6 +258,7 @@ class PluginCore {
     std::optional<std::int64_t> lostId_;
     std::optional<Shot> lastShot_;
     std::int64_t seq_ = 0;
+    std::optional<Clock::time_point> nearbySentAt_;
     sim::KeyCounter keys_;
     bool drawsLabels_ = false;
     std::optional<protocol::XplaneLabels> labels_;

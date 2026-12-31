@@ -62,6 +62,12 @@ Parsed<ToXplane> parseToXplane(std::string_view datagram);
 /// An `xplaneState` datagram, as the app receives it.
 Parsed<protocol::XplaneState> parseXplaneState(std::string_view datagram);
 
+/// What the X-Plane plugin sends the app.
+using FromXplane = std::variant<protocol::XplaneState, protocol::XplaneNearby>;
+
+/// A datagram from the X-Plane plugin, by its `type`, as the app receives it.
+Parsed<FromXplane> parseFromXplane(std::string_view datagram);
+
 /// An `esRequest` datagram, as the app receives it from the EuroScope plugin (ADR 0013).
 Parsed<protocol::EsRequest> parseEsRequest(std::string_view datagram);
 
@@ -88,6 +94,8 @@ std::string encode(const protocol::Intent& message);
 
 /// `message` as a datagram.
 std::string encode(const protocol::XplaneState& message);
+/// The same, for `xplaneNearby`.
+std::string encode(const protocol::XplaneNearby& message);
 
 /// `message` as a datagram.
 std::string encode(const protocol::XplaneLabels& message);

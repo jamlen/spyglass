@@ -62,8 +62,10 @@ struct Nearby {
     std::optional<double> headingDeg;
     /// Metres from the camera.
     double rangeM = 0;
-    /// Its height above mean sea level, if known.
-    std::optional<double> altM;
+    /// Its true bearing from the camera.
+    double bearingDeg = 0;
+    /// Its height above mean sea level.
+    double altM = 0;
     /// Nothing if its height above the ground isn't known.
     std::optional<Phase> phase;
 };
@@ -83,8 +85,9 @@ struct Report {
     /// The other aircraft near the camera and in front of it, nearest first; none unless asked for, or
     /// while the camera moves to a new target.
     std::vector<Neighbour> neighbours;
-    /// The aircraft near the camera in any direction (`Neighbours::around`); none unless asked for.
-    std::vector<Nearby> nearby;
+    /// The aircraft near the camera in any direction (`Neighbours::around`); none unless asked for. Nothing
+    /// from X-Plane's plugin, which reports them on their own.
+    std::optional<std::vector<Nearby>> nearby;
     /// Look and zoom key presses counted while the camera was held (ADR 0012).
     protocol::Keys keys{};
     /// The time in the sim, UTC, if it says (MSFS).

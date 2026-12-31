@@ -37,13 +37,6 @@ protocol::DeckStatus statusNow(Controller& c, Clock::time_point now = kT0 + 1s) 
     return c.deckStatus(now).value();
 }
 
-// A report with aircraft near the camera, as X-Plane's plugin sends it.
-protocol::XplaneState withNearby(Controller& c, std::vector<protocol::NearbyAircraft> aircraft) {
-    auto r = report(protocol::CameraHold::HELD, 1, sentSeq(c, kT0 + 2s));
-    r.nearby = std::move(aircraft);
-    return r;
-}
-
 }  // namespace
 
 TEST_CASE("the Stream Deck's commands do what the same typed command does") {
@@ -135,27 +128,28 @@ TEST_CASE("the aircraft near the camera are asked for only while the Stream Deck
     c.received(beats(true), kT0);
     c.tick(kT0);
     CHECK(c.nearbyWanted());
-    CHECK(c.outgoing(kT0)->nearby == true);
+    CHECK(c.outgoing(kT0)->nearbyNm == 10);
     c.received(beats(false), kT0);
     c.tick(kT0);
-    CHECK_FALSE(c.outgoing(kT0)->nearby);
+    CHECK_FALSE(c.outgoing(kT0)->nearbyNm);
 }
 
 TEST_CASE("the aircraft near the camera are passed on in the sim's order") {
     Controller c = holding();
     c.received(beats(), kT0);
     c.tick(kT0);
-    c.received(withNearby(c, {{.aircraftType = "A20N",
-                               .callsign = "EZY82KP",
-                               .headingDeg = 358,
-                               .phase = protocol::AircraftPhase::APPROACH,
-                               .rangeM = 1852},
-                              {.aircraftType = std::nullopt,
-                               .callsign = "GABCD",
-                               .headingDeg = std::nullopt,
-                               .phase = std::nullopt,
-                               .rangeM = 900}}),
-               kT0);
+    c.received(nearbyAre({{.aircraftType = "A20N",
+                           .callsign = "EZY82KP",
+                           .headingDeg = 358,
+                           .phase = protocol::AircraftPhase::APPROACH,
+                           .rangeM = 1852},
+                          {.aircraftType = std::nullopt,
+                           .callsign = "GABCD",
+                           .headingDeg = std::nullopt,
+                           .phase = std::nullopt,
+                           .rangeM = 900},
+                          // On the window's map, but too far for a key.
+                          {.callsign = "FAR1", .rangeM = 11 * 1852}}));
     const auto s = statusNow(c);
     REQUIRE(s.nearby.size() == 2);
     CHECK(s.nearby[0].callsign == "EZY82KP");

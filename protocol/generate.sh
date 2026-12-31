@@ -18,13 +18,13 @@ mkdir -p "$out"
 npx quicktype -s schema -l c++ --namespace spyglass::protocol --code-format with-struct \
   --source-style single-source --type-style pascal-case --member-style camel-case \
   --enumerator-style upper-underscore-case --no-boost --include-location global-include \
-  -o "$out/messages.h" schema/intent.schema.json schema/xplane-state.schema.json schema/xplane-labels.schema.json schema/saved-views.schema.json \
+  -o "$out/messages.h" schema/intent.schema.json schema/xplane-state.schema.json schema/xplane-nearby.schema.json schema/xplane-labels.schema.json schema/saved-views.schema.json \
   schema/es-request.schema.json schema/es-status.schema.json \
   schema/browser-selection.schema.json schema/browser-request.schema.json schema/browser-status.schema.json \
   schema/deck-request.schema.json schema/deck-status.schema.json \
   schema/ui-request.schema.json schema/ui-state.schema.json schema/ui-log.schema.json
 version=$(node -e '
-  const v = ["intent", "xplane-state", "xplane-labels", "es-request", "es-status", "browser-selection", "browser-request", "browser-status", "deck-request", "deck-status", "ui-request", "ui-state", "ui-log"].map((n) => require("./schema/" + n + ".schema.json").properties.v.const);
+  const v = ["intent", "xplane-state", "xplane-nearby", "xplane-labels", "es-request", "es-status", "browser-selection", "browser-request", "browser-status", "deck-request", "deck-status", "ui-request", "ui-state", "ui-log"].map((n) => require("./schema/" + n + ".schema.json").properties.v.const);
   if (v.some((x) => x !== v[0])) { console.error("[PROTO-VERSION] the link schemas have different v consts"); process.exit(1); }
   console.log(v[0]);')
 {

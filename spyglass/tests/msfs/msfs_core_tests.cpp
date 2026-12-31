@@ -977,7 +977,7 @@ TEST_CASE("an aircraft with no update for a while is gone") {
 TEST_CASE("the followed aircraft's phase is reported from beyond 10 NM, as the listing reaches it") {
     Labelling l;
     l.core.received(intent(true, 1, kTowerView, "BAW613"));
-    l.core.neighbours().want(false, true);
+    l.core.neighbours().want(false, sim::kNearFlyingM);
     const auto far = Labelling::at(13 * 1852, 0);
     l.traffic.at(l.now);
     l.traffic.listed(1, "BAW613", far, 36, "A320", 90);
@@ -986,7 +986,7 @@ TEST_CASE("the followed aircraft's phase is reported from beyond 10 NM, as the l
     CHECK(l.core.neighbours().scanRadiusM() > 13 * 1852);
     l.core.neighbours().listed(1, "BAW613", far, msfs::airframeFor(36, "A320"), 90, 2500);
     l.step();
-    CHECK(l.core.report().nearby.empty());
+    CHECK(l.core.report().nearby.value().empty());
     CHECK(l.core.report().target.value().phase == protocol::AircraftPhase::FLYING);
 }
 TEST_CASE("the listing reaches the camera from the user's aircraft") {

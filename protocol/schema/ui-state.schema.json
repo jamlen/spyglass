@@ -381,6 +381,12 @@
             ],
             "maxLength": 4,
             "description": "Where it flies to."
+          },
+          "bearingDeg": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 360,
+            "description": "Its true bearing from the camera."
           }
         },
         "required": [
@@ -391,7 +397,8 @@
           "phase",
           "altitudeFt",
           "origin",
-          "destination"
+          "destination",
+          "bearingDeg"
         ],
         "additionalProperties": false
       }
@@ -439,6 +446,39 @@
     "night": {
       "type": "boolean",
       "description": "Whether it is night in the sim, where the camera is. False if that isn't known."
+    },
+    "map": {
+      "type": "object",
+      "title": "UiMap",
+      "description": "The map (ADR 0021 rule 8).",
+      "properties": {
+        "shown": {
+          "type": "boolean"
+        },
+        "rangesNm": {
+          "type": "array",
+          "minItems": 4,
+          "maxItems": 4,
+          "items": {
+            "type": "number",
+            "minimum": 0.5,
+            "maximum": 40
+          },
+          "description": "The ranges to pick from, the shortest first, no two alike."
+        },
+        "rangeNm": {
+          "type": "number",
+          "minimum": 0.5,
+          "maximum": 40,
+          "description": "The one picked: one of `rangesNm`."
+        }
+      },
+      "required": [
+        "shown",
+        "rangesNm",
+        "rangeNm"
+      ],
+      "additionalProperties": false
     }
   },
   "required": [
@@ -466,7 +506,8 @@
     "at",
     "views",
     "nearby",
-    "answer"
+    "answer",
+    "map"
   ],
   "additionalProperties": false
 }

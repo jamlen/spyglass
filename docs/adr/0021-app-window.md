@@ -81,6 +81,9 @@ What each system offers for showing a web page in a program's own window:
    - It shows the aircraft the sim reports, out to its edge. The labels need
      them only to 10 NM, so the map asks for more. MSFS finds aircraft up to
      40 km (21.6 NM) from the user's own, so the map may be empty beyond that.
+   - They come about once a second. X-Plane's plugin sends them in a message of
+     their own, `xplaneNearby`, as its state has no room for them.
+   - The followed aircraft waits at the map's edge when it is further out.
    - From 8 NM up, parked aircraft lose their callsigns, which would pile up on
      each other.
    - How far away Spyglass follows an aircraft is a setting of its own, the
