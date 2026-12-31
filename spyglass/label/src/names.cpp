@@ -270,6 +270,7 @@ constexpr Name kAirlines[] = {
     {"UKV", "Fly UK"},
     {"VCP", "Alpaca Airways"},
     {"WAT", "Walker Air Transport"},
+    {"XNO", "AirNOTT"},
 };
 
 struct AirportRow {
