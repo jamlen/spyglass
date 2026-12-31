@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; font-src data:">
+<title>Spyglass</title>
+<style>/* style.css */</style>
+</head>
+<body>
+<header>
+  <div class="bar"><span id="links" role="status"></span><button type="button" id="log-toggle" class="tall-only" aria-expanded="false" aria-controls="log">Show log</button><button type="button" id="size" hidden></button></div>
+  <section class="now" aria-label="What the camera sees">
+    <div class="headline" role="status"><h1 id="title"></h1><p id="detail" class="tall-only"></p><p id="brief"></p></div>
+    <div class="actions">
+      <button type="button" class="outlined tall-only" id="centre" title="Put the aircraft back in the centre of the picture" hidden>Centre</button>
+      <button type="button" class="outlined tall-only" id="stop" hidden>Stop following</button>
+      <button type="button" class="solid" id="hold" disabled></button>
+    </div>
+  </section>
+</header>
+<main class="tall-only">
+  <section class="views" aria-label="Saved views">
+    <h2><span id="views-title">Saved views</span> <select id="airport" aria-label="Airport"></select></h2>
+    <div id="views"></div>
+    <form id="save">
+      <input id="icao" class="code" aria-label="Airport's ICAO code" placeholder="ICAO" maxlength="4" autocomplete="off" spellcheck="false" hidden>
+      <input id="view-name" aria-label="Name for this view" placeholder="Name what you see now" maxlength="32" autocomplete="off" spellcheck="false">
+      <button type="submit" class="word" id="save-view">Save view</button>
+    </form>
+    <p class="note" role="status"><span id="views-note"></span> <button type="button" id="undo" hidden>Undo</button></p>
+  </section>
+  <section class="planes" aria-label="Aircraft nearby">
+    <form id="find">
+      <h2>Aircraft nearby</h2>
+      <input id="callsign" aria-label="Follow a callsign" placeholder="Follow a callsign" maxlength="16" autocomplete="off" spellcheck="false">
+    </form>
+    <p class="note" role="status" id="planes-note"></p>
+    <table id="planes" hidden>
+      <thead><tr><th></th><th>Callsign</th><th>Type</th><th class="wide">From</th><th class="wide">To</th><th class="number">Height</th><th class="number">Distance</th></tr></thead>
+      <tbody></tbody>
+    </table>
+    <p id="no-planes"></p>
+  </section>
+</main>
+<footer class="tall-only">
+  <section id="log" aria-label="Log" hidden><div id="lines" tabindex="0"></div><button type="button" class="word" id="copy">Copy</button></section>
+  <p id="settings-note" role="status" hidden></p>
+  <section id="settings" aria-label="Picture settings"></section>
+</footer>
+<script>/* main.ts */</script>
+</body>
+</html>

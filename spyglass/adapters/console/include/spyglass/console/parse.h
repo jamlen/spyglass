@@ -54,6 +54,9 @@ struct DefaultView {
 struct DeleteView {
     ViewRef ref;
 };
+
+/// Bring back the view removed last.
+struct UndeleteView {};
 /// Add the saved views in a file someone shared (ADR 0020).
 struct ImportViews {
     /// The file's path, in UTF-8.
@@ -150,9 +153,10 @@ struct Help {};
 struct Quit {};
 
 /// A command the user typed.
-using Command = std::variant<Acquire, Release, Position, SaveView, LoadView, ListViews, DefaultView,
-                             DeleteView, ImportViews, ExportViews, Track, ClearTarget, SetRange, AutoZoom,
-                             Cinematic, Label, SetLabelLook, SetLabelStyle, Radar, Reset, Status, Help, Quit>;
+using Command =
+    std::variant<Acquire, Release, Position, SaveView, LoadView, ListViews, DefaultView, DeleteView,
+                 UndeleteView, ImportViews, ExportViews, Track, ClearTarget, SetRange, AutoZoom, Cinematic,
+                 Label, SetLabelLook, SetLabelStyle, Radar, Reset, Status, Help, Quit>;
 
 /// A line that isn't a command, with the line to show the user.
 struct Usage {

@@ -245,6 +245,10 @@ namespace protocol {
          * Its ICAO type designator; absent if the sim doesn't give it.
          */
         std::optional<std::string> aircraftType;
+        /**
+         * Its height above mean sea level. Absent or null from a plugin that doesn't say.
+         */
+        std::optional<double> altM;
         std::string callsign;
         /**
          * Its true heading; absent if not known.
@@ -1034,6 +1038,10 @@ namespace protocol {
          * Its ICAO type designator, or null if not known.
          */
         std::optional<std::string> aircraftType;
+        /**
+         * Its height above mean sea level in feet, to 100, or null if not known.
+         */
+        std::optional<int64_t> altitudeFt;
         std::string callsign;
         /**
          * Where it flies to.
@@ -1062,12 +1070,24 @@ namespace protocol {
          * Its ICAO type designator, or null if not known.
          */
         std::optional<std::string> aircraftType;
+        /**
+         * Its height above mean sea level in feet, to 100, or null if not known.
+         */
+        std::optional<int64_t> altitudeFt;
         std::string callsign;
+        /**
+         * Where it flies to.
+         */
+        std::optional<std::string> destination;
         double distanceNm;
         /**
          * Its true heading, or null if not known.
          */
         std::optional<double> headingDeg;
+        /**
+         * Where it flies from, an ICAO code, or null if not known.
+         */
+        std::optional<std::string> origin;
         /**
          * taxi: on the ground, and has moved in the last 5 minutes. stand: on the ground otherwise.
          * departing: on the ground, faster than 30 kt, and hasn't just landed. approach: coming
@@ -1138,6 +1158,11 @@ namespace protocol {
         std::optional<std::string> labelNote;
         LabelStyle labelStyle;
         /**
+         * Why the sim took the camera back, as in `you changed view in MSFS`, until it is taken
+         * again; null otherwise.
+         */
+        std::optional<std::string> lost;
+        /**
          * Whether the look keys moved the aircraft off the centre.
          */
         bool moved;
@@ -1145,6 +1170,10 @@ namespace protocol {
          * The aircraft near the held camera, in any direction, the nearest first.
          */
         std::vector<UiAircraft> nearby;
+        /**
+         * Whether it is night in the sim, where the camera is. False if that isn't known.
+         */
+        bool night;
         /**
          * The fastest it swings there.
          */
@@ -1500,6 +1529,7 @@ namespace protocol {
     inline void from_json(const json & j, NearbyAircraft& x) {
         if (!j.is_object()) throw std::runtime_error("Expected object");
         x.aircraftType = get_stack_optional<std::string>(j, "aircraftType");
+        x.altM = get_stack_optional<double>(j, "altM");
         x.callsign = j.at("callsign").get<std::string>();
         x.headingDeg = get_stack_optional<double>(j, "headingDeg");
         x.phase = get_stack_optional<AircraftPhase>(j, "phase");
@@ -1509,6 +1539,7 @@ namespace protocol {
     inline void to_json(json & j, const NearbyAircraft & x) {
         j = json::object();
         j["aircraftType"] = x.aircraftType;
+        j["altM"] = x.altM;
         j["callsign"] = x.callsign;
         j["headingDeg"] = x.headingDeg;
         j["phase"] = x.phase;
@@ -2206,6 +2237,8 @@ namespace protocol {
         if (!j.is_object()) throw std::runtime_error("Expected object");
         j.at("aircraftType");
         x.aircraftType = get_stack_optional<std::string>(j, "aircraftType");
+        j.at("altitudeFt");
+        x.altitudeFt = get_stack_optional<int64_t>(j, "altitudeFt");
         x.callsign = j.at("callsign").get<std::string>();
         j.at("destination");
         x.destination = get_stack_optional<std::string>(j, "destination");
@@ -2220,6 +2253,7 @@ namespace protocol {
     inline void to_json(json & j, const UiFollowing & x) {
         j = json::object();
         j["aircraftType"] = x.aircraftType;
+        j["altitudeFt"] = x.altitudeFt;
         j["callsign"] = x.callsign;
         j["destination"] = x.destination;
         j["distanceNm"] = x.distanceNm;
@@ -2232,10 +2266,16 @@ namespace protocol {
         if (!j.is_object()) throw std::runtime_error("Expected object");
         j.at("aircraftType");
         x.aircraftType = get_stack_optional<std::string>(j, "aircraftType");
+        j.at("altitudeFt");
+        x.altitudeFt = get_stack_optional<int64_t>(j, "altitudeFt");
         x.callsign = j.at("callsign").get<std::string>();
+        j.at("destination");
+        x.destination = get_stack_optional<std::string>(j, "destination");
         x.distanceNm = j.at("distanceNm").get<double>();
         j.at("headingDeg");
         x.headingDeg = get_stack_optional<double>(j, "headingDeg");
+        j.at("origin");
+        x.origin = get_stack_optional<std::string>(j, "origin");
         j.at("phase");
         x.phase = get_stack_optional<AircraftPhase>(j, "phase");
     }
@@ -2243,9 +2283,12 @@ namespace protocol {
     inline void to_json(json & j, const UiAircraft & x) {
         j = json::object();
         j["aircraftType"] = x.aircraftType;
+        j["altitudeFt"] = x.altitudeFt;
         j["callsign"] = x.callsign;
+        j["destination"] = x.destination;
         j["distanceNm"] = x.distanceNm;
         j["headingDeg"] = x.headingDeg;
+        j["origin"] = x.origin;
         j["phase"] = x.phase;
     }
 
@@ -2290,9 +2333,12 @@ namespace protocol {
         j.at("labelNote");
         x.labelNote = get_stack_optional<std::string>(j, "labelNote");
         x.labelStyle = j.at("labelStyle").get<LabelStyle>();
+        j.at("lost");
+        x.lost = get_stack_optional<std::string>(j, "lost");
         x.moved = j.at("moved").get<bool>();
         if (j.at("nearby").size() > 60) throw std::runtime_error("Too many items");
         x.nearby = j.at("nearby").get<std::vector<UiAircraft>>();
+        x.night = j.at("night").get<bool>();
         x.panDegPerSecond = j.at("panDegPerSecond").get<double>();
         x.rangeNm = j.at("rangeNm").get<double>();
         if (j.find("seq") != j.end() && !j.at("seq").is_number_integer()) throw std::runtime_error("Expected integer");
@@ -2323,8 +2369,10 @@ namespace protocol {
         j["labelLook"] = x.labelLook;
         j["labelNote"] = x.labelNote;
         j["labelStyle"] = x.labelStyle;
+        j["lost"] = x.lost;
         j["moved"] = x.moved;
         j["nearby"] = x.nearby;
+        j["night"] = x.night;
         j["panDegPerSecond"] = x.panDegPerSecond;
         j["rangeNm"] = x.rangeNm;
         j["seq"] = x.seq;

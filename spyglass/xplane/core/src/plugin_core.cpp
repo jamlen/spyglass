@@ -154,6 +154,7 @@ std::vector<protocol::NearbyAircraft> PluginCore::nearby() const {
     for (const sim::Nearby& n : neighbours_.around()) {
         if (out.size() == kMostNearby) break;
         out.push_back({.aircraftType = n.type,
+                       .altM = n.altM ? std::optional(std::round(*n.altM)) : std::nullopt,
                        .callsign = n.callsign,
                        .headingDeg = n.headingDeg ? std::optional(std::round(*n.headingDeg)) : std::nullopt,
                        .phase = sim::wirePhase(n.phase),

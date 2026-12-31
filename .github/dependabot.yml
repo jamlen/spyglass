@@ -18,6 +18,7 @@ updates:
       - /protocol
       - /spyglass/label/tools/logos
       - /streamdeck
+      - /ui
     schedule:
       interval: monthly
     open-pull-requests-limit: 0 # no routine updates; security fixes still come

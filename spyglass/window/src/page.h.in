@@ -1,8 +1,0 @@
-// Made from ui/index.html by CMake. Do not edit.
-#pragma once
-
-namespace spyglass::window {
-
-inline constexpr const char* kPage = R"spyglass(@SPYGLASS_PAGE@)spyglass";
-
-}  // namespace spyglass::window

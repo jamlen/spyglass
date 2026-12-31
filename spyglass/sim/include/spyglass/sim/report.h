@@ -62,6 +62,8 @@ struct Nearby {
     std::optional<double> headingDeg;
     /// Metres from the camera.
     double rangeM = 0;
+    /// Its height above mean sea level, if known.
+    std::optional<double> altM;
     /// Nothing if its height above the ground isn't known.
     std::optional<Phase> phase;
 };

@@ -217,6 +217,9 @@ class Controller {
     /// for the sim's when the sim doesn't say.
     bool labelsNight(label::Utc now) const;
 
+    /// Whether it is night where the sim's camera is, `now` as for `labelsNight`. False if neither is known.
+    bool nightInSim(label::Utc now) const;
+
     /// Whether the sim is to look for the other aircraft near the camera: for `labelsOthers`, while it is
     /// held.
     bool neighboursWanted() const;
@@ -229,15 +232,20 @@ class Controller {
     /// the answer also goes to the window.
     std::vector<std::string> received(const protocol::UiRequest& request, Clock::time_point now);
 
-    /// The state to send the window now: on a change, at most every `kUiStateEvery`, while it shows.
-    std::optional<protocol::UiState> uiState(Clock::time_point now);
+    /// Gives an aircraft's flight plan from VATSIM's data, or null.
+    using PlanOf = std::function<const vatsim::Plan*(const std::string& callsign)>;
+
+    /// The state to send the window now: on a change, at most every `kUiStateEvery`, while it shows. `clock`
+    /// is the real time, as for `labelsNight`; without it the window isn't told of the night.
+    std::optional<protocol::UiState> uiState(Clock::time_point now, const PlanOf& plan = {},
+                                             std::optional<label::Utc> clock = std::nullopt);
 
     /// Whether the sim is to look for the aircraft near the camera in any direction: while the camera is held
     /// and the Stream Deck or the window shows them.
     bool nearbyWanted() const;
 
-    /// Gives an aircraft's flight plan from VATSIM's data, or null.
-    using PlanOf = std::function<const vatsim::Plan*(const std::string& callsign)>;
+    /// Whether the window shows aircraft near the camera, and so their routes from VATSIM's data.
+    bool routesWanted() const;
 
     /// The tags to show on the other aircraft near the camera, nearest first: none in the radar style, or
     /// unless `labelsOthers` and the camera is held.
@@ -297,6 +305,7 @@ class Controller {
     std::vector<std::string> listViews(const std::optional<session::Icao>& typed) const;
     std::vector<std::string> defaultView(const console::ViewRef& ref);
     std::vector<std::string> deleteView(const console::ViewRef& ref);
+    std::vector<std::string> undeleteView();
     struct Found {
         session::Icao icao;
         session::View view;
@@ -426,6 +435,15 @@ class Controller {
     std::vector<sim::Neighbour> neighbours_;
     // The aircraft near the camera in any direction, likewise.
     std::vector<sim::Nearby> nearby_;
+    // The view removed last, for `position undo`, its place in the list, and whether it was marked as the
+    // default.
+    struct Removed {
+        session::Icao icao;
+        session::NamedView view;
+        std::size_t place = 0;
+        bool marked = false;
+    };
+    std::optional<Removed> removed_;
     // The look and zoom keys' framing, kept across targets until `reset`. The nudge is counted in
     // `kNudgeStep`s.
     int nudgeRightSteps_ = 0;

@@ -26,6 +26,7 @@ std::string simName(Sim s) { return s == Sim::XPlane ? "X-Plane" : "MSFS"; }
 std::string linkName(Sim s) { return s == Sim::XPlane ? "X-Plane plugin" : "MSFS"; }
 
 constexpr double kMetresPerNm = 1852.0;
+constexpr double kMetresPerFoot = 0.3048;
 
 template <class... Fs>
 struct Overloaded : Fs... {
@@ -388,6 +389,12 @@ protocol::DeckLabelLook toDeck(console::LabelLook look) {
 }
 
 // To the 0.1 NM a deck's key or the window shows, so that neither is drawn again for less.
+// As the window shows a height: in feet, to 100.
+std::optional<std::int64_t> shownFeet(std::optional<double> metres) {
+    if (!metres || !std::isfinite(*metres)) return std::nullopt;
+    return std::llround(*metres / kMetresPerFoot / 100) * 100;
+}
+
 double shownNm(double metres) { return std::round(metres / kMetresPerNm * 10) / 10; }
 
 // A true heading to 5 degrees, from 0 to 355: a small icon shows no less.
@@ -637,6 +644,7 @@ std::vector<std::string> Controller::command(const console::Command& command, Cl
             [&](const console::ListViews& v) { return listViews(v.icao); },
             [&](const console::DefaultView& v) { return defaultView(v.ref); },
             [&](const console::DeleteView& v) { return deleteView(v.ref); },
+            [&](const console::UndeleteView&) { return undeleteView(); },
             [&](const console::ImportViews&) {
                 return std::vector<std::string>{"[APP-SHARE] position import needs carryOut"};
             },
@@ -826,9 +834,26 @@ std::vector<std::string> Controller::defaultView(const console::ViewRef& ref) {
 std::vector<std::string> Controller::deleteView(const console::ViewRef& ref) {
     const auto icao = airport(ref.icao);
     if (!icao) return {noAirport("position delete", ref.name)};
-    if (!views_.remove(*icao, ref.name)) return {noView(*icao, ref.name)};
+    const session::AirportViews* at = views_.at(*icao);
+    if (!at || !views_.find(*icao, ref.name)) return {noView(*icao, ref.name)};
+    const auto it = std::ranges::find(at->views, ref.name, &session::NamedView::name);
+    removed_ = Removed{*icao, *it, static_cast<std::size_t>(it - at->views.begin()), at->marked == ref.name};
+    views_.remove(*icao, ref.name);
     viewsChanged_ = true;
     return {"removed " + icao->value() + " " + ref.name.value()};
+}
+
+std::vector<std::string> Controller::undeleteView() {
+    if (!removed_) return {"no view has been removed since Spyglass started"};
+    const auto& [icao, was, place, marked] = *removed_;
+    const std::string name = icao.value() + " " + was.name.value();
+    if (views_.find(icao, was.name)) return {"there is another " + name + " now: delete that first"};
+    if (views_.saveAt(place, icao, was.name, was.view) == session::SaveResult::Full)
+        return {"no room to bring back " + name + ": delete another view first"};
+    if (marked) views_.markDefault(icao, was.name);
+    viewsChanged_ = true;
+    removed_.reset();
+    return {"brought back " + name};
 }
 
 std::vector<std::string> Controller::track(const rig::Callsign& callsign, session::Source source,
@@ -1142,6 +1167,10 @@ std::vector<std::string> Controller::labelsMissing() {
 
 bool Controller::labelsNight(label::Utc now) const {
     if (look_ != console::LabelLook::Auto) return look_ == console::LabelLook::Night;
+    return nightInSim(now);
+}
+
+bool Controller::nightInSim(label::Utc now) const {
     return simView_ && label::isNight(simView_->latDeg, simView_->lonDeg, simTime_.value_or(now));
 }
 
@@ -1259,6 +1288,10 @@ bool Controller::nearbyWanted() const {
     return (windowShown_ ||
             std::any_of(decks_.begin(), decks_.end(), [](const Deck& d) { return d.alive && d.nearby; })) &&
            std::holds_alternative<own::Tracking>(ownership_);
+}
+
+bool Controller::routesWanted() const {
+    return windowShown_ && std::holds_alternative<own::Tracking>(ownership_) && !nearby_.empty();
 }
 
 bool Controller::neighboursWanted() const { return labelsOthers() && labelsWanted(); }
@@ -1667,7 +1700,8 @@ std::vector<std::string> Controller::received(const protocol::UiRequest& r, Cloc
     return out;
 }
 
-std::optional<protocol::UiState> Controller::uiState(Clock::time_point now) {
+std::optional<protocol::UiState> Controller::uiState(Clock::time_point now, const PlanOf& plan,
+                                                     std::optional<label::Utc> clock) {
     if (!windowShown_ || (uiSent_ && now - uiCheckedAt_ < kUiStateEvery)) return std::nullopt;
     uiCheckedAt_ = now;
     const auto here = airportAtCamera();
@@ -1686,8 +1720,10 @@ std::optional<protocol::UiState> Controller::uiState(Clock::time_point now) {
         .labelLook = toDeck(look_),
         .labelNote = labelNote_,
         .labelStyle = labelsRadar() ? protocol::LabelStyle::RADAR : protocol::LabelStyle::CARD,
+        .lost = std::nullopt,
         .moved = nudgeRightSteps_ != 0 || nudgeUpSteps_ != 0,
         .nearby = {},
+        .night = clock && nightInSim(*clock),
         .panDegPerSecond = panDegPerSecond_,
         .rangeNm = range_.nm(),
         .seq = uiSent_ ? uiSent_->seq : 0,
@@ -1697,11 +1733,17 @@ std::optional<protocol::UiState> Controller::uiState(Clock::time_point now) {
         .views = {},
         .zoom = shownZoom()};
     if (alive()) next.sim = active_ == Sim::Msfs ? protocol::UiSim::MSFS : protocol::UiSim::XPLANE;
+    if (const auto* lost = std::get_if<own::Lost>(&ownership_)) next.lost = lossText(lost->reason, active_);
+    // As a pilot typed it, a code can be anything, and the schema takes up to four characters.
+    const auto known = [](std::string_view code) {
+        return code.empty() || code.size() > 4 ? std::nullopt : std::optional(std::string(code));
+    };
     if (at)
         next.cameraAt =
             protocol::UiCameraAt{.headingDeg = at->headingDeg, .latDeg = at->latDeg, .lonDeg = at->lonDeg};
     if (const auto f = deckFollowing()) {
         next.following = protocol::UiFollowing{.aircraftType = f->aircraftType,
+                                               .altitudeFt = std::nullopt,
                                                .callsign = f->callsign,
                                                .destination = std::nullopt,
                                                .distanceNm = f->distanceNm,
@@ -1709,9 +1751,7 @@ std::optional<protocol::UiState> Controller::uiState(Clock::time_point now) {
                                                .origin = std::nullopt,
                                                .phase = f->phase};
         if (lastTarget_ && lastTarget_->callsign == f->callsign) {
-            const auto known = [](std::string_view code) {
-                return code.empty() ? std::nullopt : std::optional(std::string(code));
-            };
+            next.following->altitudeFt = shownFeet(lastTarget_->altM);
             const label::Flight flight = flightOf(*lastTarget_);
             next.following->aircraftType = known(flight.aircraftType);
             next.following->origin = known(flight.origin);
@@ -1729,14 +1769,21 @@ std::optional<protocol::UiState> Controller::uiState(Clock::time_point now) {
                               .name = v.name});
     }
     if (nearbyWanted())
-        for (const sim::Nearby& n : nearby_)
-            if (next.nearby.size() < kDeckMaxNearby)
-                next.nearby.push_back(
-                    {.aircraftType = n.type,
-                     .callsign = n.callsign,
-                     .distanceNm = shownNm(n.rangeM),
-                     .headingDeg = n.headingDeg ? std::optional(wholeHeading(*n.headingDeg)) : std::nullopt,
-                     .phase = sim::wirePhase(n.phase)});
+        for (const sim::Nearby& n : nearby_) {
+            if (next.nearby.size() == kDeckMaxNearby) break;
+            // A plan's type wins over the sim's, as for the labels.
+            const vatsim::Plan* filed = plan ? plan(n.callsign) : nullptr;
+            const auto type = filed ? known(filed->aircraftType) : std::nullopt;
+            next.nearby.push_back(
+                {.aircraftType = type ? type : n.type,
+                 .altitudeFt = shownFeet(n.altM),
+                 .callsign = n.callsign,
+                 .destination = filed ? known(filed->destination) : std::nullopt,
+                 .distanceNm = shownNm(n.rangeM),
+                 .headingDeg = n.headingDeg ? std::optional(wholeHeading(*n.headingDeg)) : std::nullopt,
+                 .origin = filed ? known(filed->origin) : std::nullopt,
+                 .phase = sim::wirePhase(n.phase)});
+        }
     if (uiSent_ && link::encode(next) == link::encode(*uiSent_)) return std::nullopt;
     if (uiSent_) ++next.seq;
     uiSent_ = std::move(next);
@@ -2171,6 +2218,7 @@ sim::Report fromXplane(const protocol::XplaneState& state) {
                                 .type = a.aircraftType,
                                 .headingDeg = a.headingDeg,
                                 .rangeM = a.rangeM,
+                                .altM = a.altM,
                                 .phase = fromWire(a.phase)});
     return r;
 }

@@ -459,15 +459,16 @@ int run(const std::shared_ptr<spdlog::logger>& log, Shared* window) {
         const auto planOf = [&](const std::string& callsign) { return plans.find(callsign); };
         const auto tags = controller.tags(planOf);
         const auto radar = controller.radarTags(planOf);
-        if (!tags.empty() || std::ranges::any_of(radar, [](const auto& t) { return !t.followed; }))
+        if (!tags.empty() || std::ranges::any_of(radar, [](const auto& t) { return !t.followed; }) ||
+            controller.routesWanted())
             plans.wantNear(now);
         if (plans.due(now)) download.start();
         // In MSFS's own picture when its label panel is open, so a stream of MSFS has it; otherwise over the
         // sim, in a window of Spyglass's.
         const auto label = controller.label();
         const bool msfs = controller.activeSim() == sim::Sim::Msfs;
-        const bool night = controller.labelsNight(
-            std::chrono::floor<std::chrono::seconds>(std::chrono::system_clock::now()));
+        const auto clock = std::chrono::floor<std::chrono::seconds>(std::chrono::system_clock::now());
+        const bool night = controller.labelsNight(clock);
         msfsLink.wantNeighbours(msfs && controller.neighboursWanted(), msfs && controller.nearbyWanted());
         msfsLink.wantPanel(msfs && controller.labelsWanted(), now);
         const bool inPicture =
@@ -504,7 +505,7 @@ int run(const std::shared_ptr<spdlog::logger>& log, Shared* window) {
         if (const auto status = controller.deckStatus(now))
             for (DeckLink& deck : decks) deck.server.send(link::encode(*status));
         if (window)
-            if (const auto state = controller.uiState(now)) window->ui.send(*state);
+            if (const auto state = controller.uiState(now, planOf, clock)) window->ui.send(*state);
         if (const auto views = controller.viewsToSave(); views && canSave && now >= saveRetryAt) {
             if (const auto error = viewFile.save(*views)) {
                 log->error("[APP-VIEW-SAVE] {}", error->detail);

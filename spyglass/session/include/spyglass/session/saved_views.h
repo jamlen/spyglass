@@ -105,6 +105,9 @@ class SavedViews {
     /// Saves `view` under `name` at `icao`.
     SaveResult save(const Icao& icao, const ViewName& name, const View& view);
 
+    /// `save`, but a new name goes at `place` in the airport's order, or last if there are fewer views.
+    SaveResult saveAt(std::size_t place, const Icao& icao, const ViewName& name, const View& view);
+
     /// Adds someone else's views of an airport, changing none already saved. One whose name another view has
     /// is saved as `<name>-2`, or the next number free. Their default is kept only if the airport is new.
     Merged merge(const AirportViews& theirs);

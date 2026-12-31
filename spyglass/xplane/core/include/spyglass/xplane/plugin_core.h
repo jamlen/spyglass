@@ -128,7 +128,7 @@ inline constexpr sim::NeighbourTuning kNeighbourTuning{
 
 /// The most other aircraft in a report: more than there are labels (`label::kMostTags`), as some have no
 /// room, and few enough for a datagram.
-inline constexpr std::size_t kMostOthers = 40;
+inline constexpr std::size_t kMostOthers = 38;
 
 /// The most aircraft in any direction in a report: with `kMostOthers`, as many as a datagram holds.
 inline constexpr std::size_t kMostNearby = 17;

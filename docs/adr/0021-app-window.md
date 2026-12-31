@@ -48,6 +48,9 @@ What each system offers for showing a web page in a program's own window:
    window. Each host is a small file of ours: open the window, pass messages,
    remember its place and size. The page and the app talk through the web view
    itself, so no port is opened.
+   - Two of the page's words are for the host, not the app: `small` for a strip
+     with only what the camera is on, to sit beside EuroScope, and `large` for
+     the size it had.
 3. **On Linux it opens in the user's browser**, served by Spyglass on loopback.
    The address holds a secret made at each start, and Spyglass checks it and
    the `Host` and `Origin` headers, so other pages can't use it. The terminal
