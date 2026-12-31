@@ -834,9 +834,10 @@ std::vector<std::string> Controller::defaultView(const console::ViewRef& ref) {
 std::vector<std::string> Controller::deleteView(const console::ViewRef& ref) {
     const auto icao = airport(ref.icao);
     if (!icao) return {noAirport("position delete", ref.name)};
-    const auto view = views_.find(*icao, ref.name);
-    if (!view) return {noView(*icao, ref.name)};
-    removed_ = Removed{*icao, {ref.name, *view}, views_.at(*icao)->marked == ref.name};
+    const session::AirportViews* at = views_.at(*icao);
+    if (!at || !views_.find(*icao, ref.name)) return {noView(*icao, ref.name)};
+    const auto it = std::ranges::find(at->views, ref.name, &session::NamedView::name);
+    removed_ = Removed{*icao, *it, static_cast<std::size_t>(it - at->views.begin()), at->marked == ref.name};
     views_.remove(*icao, ref.name);
     viewsChanged_ = true;
     return {"removed " + icao->value() + " " + ref.name.value()};
@@ -844,10 +845,10 @@ std::vector<std::string> Controller::deleteView(const console::ViewRef& ref) {
 
 std::vector<std::string> Controller::undeleteView() {
     if (!removed_) return {"no view has been removed since Spyglass started"};
-    const auto& [icao, was, marked] = *removed_;
+    const auto& [icao, was, place, marked] = *removed_;
     const std::string name = icao.value() + " " + was.name.value();
     if (views_.find(icao, was.name)) return {"there is another " + name + " now: delete that first"};
-    if (views_.save(icao, was.name, was.view) == session::SaveResult::Full)
+    if (views_.saveAt(place, icao, was.name, was.view) == session::SaveResult::Full)
         return {"no room to bring back " + name + ": delete another view first"};
     if (marked) views_.markDefault(icao, was.name);
     viewsChanged_ = true;

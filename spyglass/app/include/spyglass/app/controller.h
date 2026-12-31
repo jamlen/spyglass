@@ -435,10 +435,12 @@ class Controller {
     std::vector<sim::Neighbour> neighbours_;
     // The aircraft near the camera in any direction, likewise.
     std::vector<sim::Nearby> nearby_;
-    // The view removed last, for `position undo`, and whether it was marked as the default.
+    // The view removed last, for `position undo`, its place in the list, and whether it was marked as the
+    // default.
     struct Removed {
         session::Icao icao;
         session::NamedView view;
+        std::size_t place = 0;
         bool marked = false;
     };
     std::optional<Removed> removed_;
