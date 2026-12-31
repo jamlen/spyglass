@@ -58,9 +58,9 @@ ids (ADR 0011). This link does the same.
    and maybe an ICAO, `positionList` with maybe an ICAO, `acquire` with
    maybe a view's name and ICAO (issue #44), or `release`, `none`, `reset`
    or `status`. The schema requires each argument for its
-   own kind and refuses it for any other. The plugin answers `help` and
-   `radar` (rule 10) and `click` (rule 12) itself, `help` with the console's help less `quit`
-   plus `radar` and `click`, and refuses `quit`. A line typed in the plugin's own
+   own kind and refuses it for any other. The plugin answers `help`,
+   `radar` (rule 10) and `click` (rule 12) itself, `help` with the
+   console's help less `quit` plus `radar` and `click`, and refuses `quit`. A line typed in the plugin's own
    message tab needs no `.spyglass`: EuroScope hands it over as a private chat to the tab (spike finding P12). The plugin raises the id for each one: a dot-command,
    or a Ctrl+click on an aircraft, which the core turns into `track` or
    `none` (issue #36). Ids start above the plugin's load time in ms since
