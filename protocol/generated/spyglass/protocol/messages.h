@@ -564,7 +564,7 @@ namespace protocol {
      */
     enum class EsAutoZoom : int { OFF, ON, SPOTTER };
 
-    enum class EsRequestKind : int { ACQUIRE, RELEASE, NONE, TRACK, RANGE, AUTOZOOM, CINEMATIC, VOICE, POSITION, POSITION_SAVE, POSITION_LOAD, POSITION_LIST, POSITION_DEFAULT, POSITION_DELETE, LABEL, RESET, STATUS };
+    enum class EsRequestKind : int { ACQUIRE, RELEASE, NONE, TRACK, RANGE, UI, AUTOZOOM, CINEMATIC, VOICE, POSITION, POSITION_SAVE, POSITION_LOAD, POSITION_LIST, POSITION_DEFAULT, POSITION_DELETE, LABEL, RESET, STATUS };
 
     enum class EsLabel : int { OFF, ON, ACTIVE, ALL, AUTO, DAY, NIGHT, CARD, RADAR };
 
@@ -617,6 +617,10 @@ namespace protocol {
          * range, and only for range.
          */
         std::optional<double> rangeNm;
+        /**
+         * Whether Spyglass's window is to be open: given for ui, and only for ui.
+         */
+        std::optional<bool> ui;
         /**
          * A saved view's name: given for positionSave, positionLoad, positionDefault and
          * positionDelete, may be for acquire, and is null for any other kind.
@@ -1928,6 +1932,7 @@ namespace protocol {
         x.lonDeg = get_stack_optional<double>(j, "lonDeg");
         x.panDegPerSecond = get_stack_optional<double>(j, "panDegPerSecond");
         x.rangeNm = get_stack_optional<double>(j, "rangeNm");
+        x.ui = get_stack_optional<bool>(j, "ui");
         x.view = get_stack_optional<std::string>(j, "view");
         x.voice = get_stack_optional<bool>(j, "voice");
         x.voiceStaySeconds = get_stack_optional<double>(j, "voiceStaySeconds");
@@ -1946,6 +1951,7 @@ namespace protocol {
         j["lonDeg"] = x.lonDeg;
         j["panDegPerSecond"] = x.panDegPerSecond;
         j["rangeNm"] = x.rangeNm;
+        j["ui"] = x.ui;
         j["view"] = x.view;
         j["voice"] = x.voice;
         j["voiceStaySeconds"] = x.voiceStaySeconds;
@@ -2777,6 +2783,7 @@ namespace protocol {
             {"none", EsRequestKind::NONE},
             {"track", EsRequestKind::TRACK},
             {"range", EsRequestKind::RANGE},
+            {"ui", EsRequestKind::UI},
             {"autozoom", EsRequestKind::AUTOZOOM},
             {"cinematic", EsRequestKind::CINEMATIC},
             {"voice", EsRequestKind::VOICE},
@@ -2804,6 +2811,7 @@ namespace protocol {
             case EsRequestKind::NONE: j = "none"; break;
             case EsRequestKind::TRACK: j = "track"; break;
             case EsRequestKind::RANGE: j = "range"; break;
+            case EsRequestKind::UI: j = "ui"; break;
             case EsRequestKind::AUTOZOOM: j = "autozoom"; break;
             case EsRequestKind::CINEMATIC: j = "cinematic"; break;
             case EsRequestKind::VOICE: j = "voice"; break;

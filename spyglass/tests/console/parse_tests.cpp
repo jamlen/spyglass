@@ -129,6 +129,7 @@ TEST_CASE("help lists every command") {
           "parked)\n"
           "labels auto|day|night           dark labels at night in the sim, or always light or dark\n"
           "labels card|radar               label with airline and route, or as a controller's radar label\n"
+          "ui on|off                       open Spyglass's window, now and at each start, or close it\n"
           "reset                           centre the aircraft again after the look keys\n"
           "status                          show the camera, target and X-Plane link\n"
           "position undo                   bring back the view removed last\n"
@@ -278,6 +279,13 @@ TEST_CASE("range with anything else shows its usage") {
     CHECK(usage(parse("range")) == "usage: range <NM>");
     CHECK(usage(parse("range far")) == "usage: range <NM>");
     CHECK(usage(parse("range 10 NM")) == "usage: range <NM>");
+}
+
+TEST_CASE("ui parses as on or off") {
+    CHECK(std::get<Ui>(std::get<Command>(parse("ui on"))).on);
+    CHECK_FALSE(std::get<Ui>(std::get<Command>(parse("UI Off"))).on);
+    CHECK(usage(parse("ui")) == "usage: ui on|off");
+    CHECK(usage(parse("ui on now")) == "usage: ui on|off");
 }
 
 TEST_CASE("autozoom without a mode shows its usage") {

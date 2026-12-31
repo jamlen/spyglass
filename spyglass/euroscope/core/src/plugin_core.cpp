@@ -93,6 +93,7 @@ protocol::EsCommand ask(protocol::EsRequestKind kind) {
             .lonDeg = std::nullopt,
             .panDegPerSecond = std::nullopt,
             .rangeNm = std::nullopt,
+            .ui = std::nullopt,
             .view = std::nullopt,
             .voice = std::nullopt,
             .voiceStaySeconds = std::nullopt};
@@ -138,6 +139,11 @@ protocol::EsCommand requestFor(const console::Command& command) {
     if (std::holds_alternative<console::Reset>(command)) return ask(EsRequestKind::RESET);
     if (std::holds_alternative<console::Status>(command)) return ask(EsRequestKind::STATUS);
     if (const auto* t = std::get_if<console::Track>(&command)) return trackRequest(t->callsign);
+    if (const auto* u = std::get_if<console::Ui>(&command)) {
+        auto r = ask(EsRequestKind::UI);
+        r.ui = u->on;
+        return r;
+    }
     if (const auto* s = std::get_if<console::SetRange>(&command)) {
         auto r = ask(EsRequestKind::RANGE);
         r.rangeNm = s->range.nm();

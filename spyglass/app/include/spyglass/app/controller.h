@@ -243,6 +243,15 @@ class Controller {
     /// held.
     bool neighboursWanted() const;
 
+    /// Whether Spyglass's window is to be open (`ui on`): not once it failed, until asked for again.
+    bool uiWanted() const { return uiOn_ && !uiFailed_; }
+    /// The window couldn't open, or stopped. Returns what to show.
+    std::vector<std::string> uiFailed(const std::string& why);
+    /// What was last asked for, "on" or "off", to keep between runs.
+    std::string uiSetting() const { return uiOn_ ? "on" : "off"; }
+    /// Takes it from the run before. Anything but "on" is off.
+    void restoreUi(const std::string& setting) { uiOn_ = setting == "on"; }
+
     /// Whether Spyglass's window shows, and so wants `uiState`: from its start or a restored window, a whole
     /// one.
     void windowShown(bool shown);
@@ -384,6 +393,7 @@ class Controller {
     void tellEuroScope(const std::vector<std::string>& lines);
     std::vector<std::string> autoZoom(console::AutoZoomMode mode, Clock::time_point now);
     std::vector<std::string> setRange(session::Range range);
+    std::vector<std::string> ui(bool on);
     std::vector<std::string> cinematic(const console::Cinematic& wanted, Clock::time_point now);
     std::vector<std::string> setVoice(const console::Voice& wanted);
     std::string voiceText() const;
@@ -445,6 +455,8 @@ class Controller {
     void await(Awaiting what, Clock::time_point now);
 
     session::Range range_;
+    // Whether the user wants the window, and whether it couldn't open since they last said so.
+    bool uiOn_ = false, uiFailed_ = false;
     session::Session session_;
     session::ownership::State ownership_ = session::ownership::Idle{};
     std::int64_t acquireId_ = 0;

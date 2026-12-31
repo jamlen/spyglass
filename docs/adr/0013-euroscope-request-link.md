@@ -52,7 +52,9 @@ ids (ADR 0011). This link does the same.
    app answers it.** A request is a console command with its arguments:
    `track` with a callsign, `autozoom` with its setting, `cinematic` with
    on or off and maybe a speed, `voice` with on or off and maybe a time
-   (ADR 0023), `range` with a distance, `label` with which aircraft or which look (ADR 0015), `position` with a latitude, a longitude and maybe an
+   (ADR 0023), `range` with a distance, `ui` with on or off (ADR 0021 rule 9),
+   `label` with which aircraft or which look (ADR 0015), `position` with a
+   latitude, a longitude and maybe an
    altitude, `positionSave`,
    `positionLoad`, `positionDefault` or `positionDelete` with a view's name
    and maybe an ICAO, `positionList` with maybe an ICAO, `acquire` with

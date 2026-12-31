@@ -35,6 +35,7 @@
 #include "spyglass/app/loop_gaps.h"
 #include "spyglass/app/share_views.h"
 #include "spyglass/app/ui_link.h"
+#include "spyglass/app/window_switch.h"
 #include "spyglass/console/parse.h"
 #include "spyglass/link/link.h"
 #include "spyglass/msfs/simconnect_link.h"
@@ -273,19 +274,20 @@ double milliseconds(app::Clock::duration time) {
     return std::chrono::duration<double, std::milli>(time).count();
 }
 
-// What the camera's loop shares with Spyglass's window, if there is one.
+// What the camera's loop shares with the main thread, which runs Spyglass's window while there is one.
 struct Shared {
     // Hears of each round of the loop.
     app::LoopGaps gaps;
     app::UiLink ui;
+    app::WindowSwitch window;
 };
 
 // The camera's loop, until the user quits.
-int run(const std::shared_ptr<spdlog::logger>& log, Shared* window) {
+int run(const std::shared_ptr<spdlog::logger>& log, bool turnWindowOn, Shared& shared,
+        window::Window& window) {
     const auto show = [&](const std::vector<std::string>& lines, spdlog::logger& to) {
         print(lines, to);
-        if (window)
-            for (const auto& line : lines) window->ui.say(line, app::UiLink::WallClock::now());
+        for (const auto& line : lines) shared.ui.say(line, app::UiLink::WallClock::now());
     };
     if (!app::watchForStop()) log->error("[APP-STOP-WATCH] closing the window will end Spyglass on the spot");
     Udp xplane(0, *log);
@@ -319,6 +321,10 @@ int run(const std::shared_ptr<spdlog::logger>& log, Shared* window) {
     const store::SettingFile labelFile(dataDir() / "label-style.txt");
     if (const auto kept = labelFile.load()) controller.restoreLabels(*kept);
     std::string savedLabels = controller.labelSettings();
+    const store::SettingFile uiFile(dataDir() / "ui.txt");
+    if (const auto kept = uiFile.load()) controller.restoreUi(*kept);
+    std::string savedUi = controller.uiSetting();
+    if (turnWindowOn) controller.restoreUi("on");
     const store::SettingFile mapFile(dataDir() / "map.txt");
     if (const auto kept = mapFile.load()) controller.restoreMap(*kept);
     std::string savedMap = controller.mapSettings();
@@ -339,7 +345,7 @@ int run(const std::shared_ptr<spdlog::logger>& log, Shared* window) {
         typed.push("quit");  // stdin closed
     }).detach();
 
-    if (window) window->ui.say("Spyglass started", app::UiLink::WallClock::now());
+    shared.ui.say("Spyglass started", app::UiLink::WallClock::now());
     std::cout << "Spyglass for MSFS and X-Plane. Type help for the commands." << std::endl;
     std::cout << "To add views someone shared, drop their zip file here and press Enter." << std::endl;
     if (!browser.failure().empty()) show({browser.failure()}, *log);
@@ -361,7 +367,7 @@ int run(const std::shared_ptr<spdlog::logger>& log, Shared* window) {
     auto measuresAt = app::Clock::now() + kMeasuresEvery;
     for (;;) {
         const auto now = app::Clock::now();
-        if (window) window->gaps.round(now);
+        shared.gaps.round(now);
         minuteGaps.round(now);
         if (now >= measuresAt) {
             measuresAt = now + kMeasuresEvery;
@@ -369,7 +375,7 @@ int run(const std::shared_ptr<spdlog::logger>& log, Shared* window) {
         }
         while (auto line = typed.pop()) {
             log->info("[APP-TYPED] {}", *line);
-            if (window) window->ui.say("> " + *line, app::UiLink::WallClock::now());
+            shared.ui.say("> " + *line, app::UiLink::WallClock::now());
             const auto parsed = console::parse(*line);
             if (const auto* usage = std::get_if<console::Usage>(&parsed)) show({usage->message}, *log);
             if (const auto* command = std::get_if<console::Command>(&parsed))
@@ -378,18 +384,18 @@ int run(const std::shared_ptr<spdlog::logger>& log, Shared* window) {
         if (app::stopRequested() && !controller.quitting())
             show(controller.command(console::Quit{}, now), *log);
         std::vector<std::string> notices;
-        if (window) {
-            controller.windowShown(window->ui.shown());
-            for (const auto& message : window->ui.requests()) {
-                const auto parsed = link::parseUiRequest(message);
-                if (const auto* bad = std::get_if<link::LinkError>(&parsed)) {
-                    log->error("{} dropped a message from the window: {}", link::errorId(bad->error),
-                               bad->detail);
-                    continue;
-                }
-                show(controller.received(std::get<protocol::UiRequest>(parsed), now), *log);
+        controller.windowShown(shared.ui.shown());
+        for (const auto& message : shared.ui.requests()) {
+            const auto parsed = link::parseUiRequest(message);
+            if (const auto* bad = std::get_if<link::LinkError>(&parsed)) {
+                log->error("{} dropped a message from the window: {}", link::errorId(bad->error),
+                           bad->detail);
+                continue;
             }
+            show(controller.received(std::get<protocol::UiRequest>(parsed), now), *log);
         }
+        if (const auto why = shared.window.failure()) show(controller.uiFailed(*why), *log);
+        if (shared.window.want(controller.uiWanted())) window.poke();
         msfsLink.poll(now);
         if (const auto report = msfsLink.report(now)) {
             auto lines = controller.received(sim::Sim::Msfs, *report, now);
@@ -528,8 +534,7 @@ int run(const std::shared_ptr<spdlog::logger>& log, Shared* window) {
         if (const auto status = controller.browserStatus(now)) browser.send(link::encode(*status));
         if (const auto status = controller.deckStatus(now))
             for (DeckLink& deck : decks) deck.server.send(link::encode(*status));
-        if (window)
-            if (const auto state = controller.uiState(now, planOf)) window->ui.send(*state);
+        if (const auto state = controller.uiState(now, planOf)) shared.ui.send(*state);
         if (const auto views = controller.viewsToSave(); views && canSave && now >= saveRetryAt) {
             if (const auto error = viewFile.save(*views)) {
                 log->error("[APP-VIEW-SAVE] {}", error->detail);
@@ -539,6 +544,10 @@ int run(const std::shared_ptr<spdlog::logger>& log, Shared* window) {
             } else {
                 controller.viewsSaved();
             }
+        }
+        if (const auto ui = controller.uiSetting(); ui != savedUi) {
+            savedUi = ui;
+            if (const auto error = uiFile.save(ui)) log->error("[APP-UI-SAVE] {}", error->detail);
         }
         if (const auto labels = controller.labelSettings(); labels != savedLabels) {
             savedLabels = labels;
@@ -561,9 +570,10 @@ int run(const std::shared_ptr<spdlog::logger>& log, Shared* window) {
 }
 
 // `run`, with what ends it early said and logged. Nothing may leave a thread by an exception.
-int runSafely(const std::shared_ptr<spdlog::logger>& log, Shared* window = nullptr) {
+int runSafely(const std::shared_ptr<spdlog::logger>& log, bool turnWindowOn, Shared& shared,
+              window::Window& window) {
     try {
-        return run(log, window);
+        return run(log, turnWindowOn, shared, window);
     } catch (const std::exception& e) {
         std::cerr << e.what() << std::endl;
         log->critical("[APP-FATAL] {}", e.what());
@@ -571,15 +581,16 @@ int runSafely(const std::shared_ptr<spdlog::logger>& log, Shared* window = nullp
     }
 }
 
-// `run` with Spyglass's window (ADR 0021), which has the main thread, as macOS demands. The camera's loop
-// gets its own, so a slow page can't hold a frame up.
-int runWithWindow(const std::shared_ptr<spdlog::logger>& log) {
+// The camera's loop on a thread of its own, so a slow page can't hold a frame up, and Spyglass's window
+// (ADR 0021), whenever it is on, on this one, the main one, as macOS demands.
+int runWithWindow(const std::shared_ptr<spdlog::logger>& log, bool turnWindowOn) {
     window::Window* opened = nullptr;
-    Shared shared{.gaps = {}, .ui = app::UiLink([&opened] { opened->poke(); })};
+    Shared shared{.gaps = {}, .ui = app::UiLink([&opened] { opened->poke(); }), .window = {}};
     std::optional<app::Clock::time_point> measuresAt;
     window::Window window(
         dataDir() / "WebView2",
-        {.closed = app::requestStop,
+        {.wanted = [&] { return shared.window.wanted(); },
+         .closed = app::requestStop,
          .received = [&](std::string message) { shared.ui.received(std::move(message)); },
          .take = [&](bool shown) { return shared.ui.take(shown); },
          .everySecond =
@@ -595,14 +606,18 @@ int runWithWindow(const std::shared_ptr<spdlog::logger>& log) {
     opened = &window;
     int code = 1;
     std::thread loop([&] {
-        code = runSafely(log, &shared);
-        window.close();
+        code = runSafely(log, turnWindowOn, shared, window);
+        shared.window.finish();
+        window.poke();
     });
-    if (const auto failure = window.run()) {
+    while (shared.window.wait()) {
+        const auto failure =
+            window.run(shared.window.atStart() ? window::Opening::AsStarted : window::Opening::InSight);
         shared.ui.take(false);
-        log->error("[APP-WINDOW] {}", failure->detail);
-        std::cout << "No window: " + failure->detail + ". Spyglass carries on here in the terminal."
-                  << std::endl;
+        if (failure) {
+            log->error("[APP-WINDOW] {}", failure->detail);
+            shared.window.failed(failure->detail);
+        }
     }
     loop.join();
     return code;
@@ -639,7 +654,7 @@ int main(int argc, char** argv) {
     try {
         const auto log = openLog();
         log->info("[APP-START] Spyglass started");
-        code = std::holds_alternative<app::RunWindow>(invocation) ? runWithWindow(log) : runSafely(log);
+        code = runWithWindow(log, std::holds_alternative<app::RunWindow>(invocation));
     } catch (const std::exception& e) {
         std::cerr << e.what() << std::endl;
     }

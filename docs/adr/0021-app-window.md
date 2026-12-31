@@ -95,6 +95,9 @@ What each system offers for showing a web page in a program's own window:
    - How far away Spyglass follows an aircraft is a setting of its own, the
      same as the `range` command.
 9. **The terminal stays, as `spyglass --console`**, with every command.
+   - Until the window is the default, `ui on` opens it beside the terminal and
+     `ui off` closes it, from the terminal or EuroScope, while Spyglass runs on.
+     Spyglass remembers which, and starts the same way. It is off to start with.
    - It is for testing, for a fault report, and for a PC where the window can't
      open. If WebView2 is missing, Spyglass says so and opens the terminal.
    - The Windows installer looks for WebView2 and, if it is missing, offers to
@@ -155,7 +158,7 @@ What each system offers for showing a web page in a program's own window:
 Each is a pull request that leaves Spyglass working. The terminal stays the
 default until the last.
 
-1. **Prove the hosts.** `--window` opens an empty page on Windows and the Mac,
+1. **Prove the hosts.** `--window`, later also `ui on`, opens an empty page on Windows and the Mac,
    the loop moves to its own thread, and the cost is measured beside MSFS.
 2. **The messages.** `uiState` and `uiRequest`, answered by the controller and
    tested on the host.
