@@ -24,9 +24,10 @@ Lines reports(Controller& c, Clock::time_point now) {
     auto r = report(protocol::CameraHold::HELD, 1, intent ? intent->seq : 1000);
     if (intent && intent->target)
         r.target = target(intent->target->c_str(), protocol::TargetState::TRACKING, 2300);
-    r.nearby = {aircraft("BAW1", 1000), aircraft("EZY2", 2000), aircraft("DLH3", 15000),
-                aircraft("KLM4", 15000, protocol::AircraftPhase::APPROACH)};
-    return c.received(r, now);
+    auto lines = c.received(r, now);
+    c.received(nearbyAre({aircraft("BAW1", 1000), aircraft("EZY2", 2000), aircraft("DLH3", 15000),
+                          aircraft("KLM4", 15000, protocol::AircraftPhase::APPROACH)}));
+    return lines;
 }
 
 // Time passes with the sim still reporting: what the console shows of the voice.

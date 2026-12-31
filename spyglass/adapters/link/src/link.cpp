@@ -60,6 +60,11 @@ const json_validator& esStatusValidator() {
     return validator;
 }
 
+const json_validator& nearbyValidator() {
+    static const json_validator validator = validatorFor(protocol::schema::xplaneNearby);
+    return validator;
+}
+
 const json_validator& browserSelectionValidator() {
     static const json_validator validator = validatorFor(protocol::schema::browserSelection);
     return validator;
@@ -67,6 +72,11 @@ const json_validator& browserSelectionValidator() {
 
 const json_validator& browserRequestValidator() {
     static const json_validator validator = validatorFor(protocol::schema::browserRequest);
+    return validator;
+}
+
+const json_validator& uiRequestValidator() {
+    static const json_validator validator = validatorFor(protocol::schema::uiRequest);
     return validator;
 }
 
@@ -141,12 +151,22 @@ Parsed<protocol::XplaneState> parseXplaneState(std::string_view datagram) {
     return parse<protocol::XplaneState>(datagram, stateValidator());
 }
 
+Parsed<FromXplane> parseFromXplane(std::string_view datagram) {
+    if (typeOf(datagram) == "xplaneNearby")
+        return widened<FromXplane>(parse<protocol::XplaneNearby>(datagram, nearbyValidator()));
+    return widened<FromXplane>(parseXplaneState(datagram));
+}
+
 Parsed<protocol::EsRequest> parseEsRequest(std::string_view datagram) {
     return parse<protocol::EsRequest>(datagram, esRequestValidator());
 }
 
 Parsed<protocol::EsStatus> parseEsStatus(std::string_view datagram) {
     return parse<protocol::EsStatus>(datagram, esStatusValidator());
+}
+
+Parsed<protocol::UiRequest> parseUiRequest(std::string_view message) {
+    return parse<protocol::UiRequest>(message, uiRequestValidator());
 }
 
 Parsed<protocol::DeckRequest> parseDeckRequest(std::string_view message) {
@@ -167,6 +187,8 @@ std::string encode(const protocol::Intent& message) { return json(message).dump(
 
 std::string encode(const protocol::XplaneState& message) { return json(message).dump(); }
 
+std::string encode(const protocol::XplaneNearby& message) { return json(message).dump(); }
+
 std::string encode(const protocol::XplaneLabels& message) { return json(message).dump(); }
 
 std::string encode(const protocol::EsRequest& message) { return json(message).dump(); }
@@ -176,6 +198,14 @@ std::string encode(const protocol::EsStatus& message) { return json(message).dum
 std::string encode(const protocol::BrowserStatus& message) { return json(message).dump(); }
 
 std::string encode(const protocol::DeckStatus& message) { return json(message).dump(); }
+
+std::string encode(const protocol::UiState& message) {
+    return json(message).dump(-1, ' ', false, json::error_handler_t::replace);
+}
+
+std::string encode(const protocol::UiLog& message) {
+    return json(message).dump(-1, ' ', false, json::error_handler_t::replace);
+}
 
 std::string encode(const protocol::SavedViews& saved) { return json(saved).dump(); }
 

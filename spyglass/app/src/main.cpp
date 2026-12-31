@@ -34,6 +34,7 @@
 #include "spyglass/app/controller.h"
 #include "spyglass/app/loop_gaps.h"
 #include "spyglass/app/share_views.h"
+#include "spyglass/app/ui_link.h"
 #include "spyglass/console/parse.h"
 #include "spyglass/link/link.h"
 #include "spyglass/msfs/simconnect_link.h"
@@ -176,7 +177,7 @@ std::shared_ptr<spdlog::logger> openLog() {
 }
 
 // A line that starts with an error id, such as [APP-RESTORE], is an error and is logged as one.
-void show(const std::vector<std::string>& lines, spdlog::logger& log) {
+void print(const std::vector<std::string>& lines, spdlog::logger& log) {
     for (const auto& line : lines) {
         std::cout << line << std::endl;
         if (line.starts_with('['))
@@ -272,8 +273,20 @@ double milliseconds(app::Clock::duration time) {
     return std::chrono::duration<double, std::milli>(time).count();
 }
 
-// The camera's loop, until the user quits. `gaps` hears of each round.
-int run(const std::shared_ptr<spdlog::logger>& log, app::LoopGaps& gaps) {
+// What the camera's loop shares with Spyglass's window, if there is one.
+struct Shared {
+    // Hears of each round of the loop.
+    app::LoopGaps gaps;
+    app::UiLink ui;
+};
+
+// The camera's loop, until the user quits.
+int run(const std::shared_ptr<spdlog::logger>& log, Shared* window) {
+    const auto show = [&](const std::vector<std::string>& lines, spdlog::logger& to) {
+        print(lines, to);
+        if (window)
+            for (const auto& line : lines) window->ui.say(line, app::UiLink::WallClock::now());
+    };
     if (!app::watchForStop()) log->error("[APP-STOP-WATCH] closing the window will end Spyglass on the spot");
     Udp xplane(0, *log);
     constexpr udp::Peer xplanePlugin{kPluginPort};
@@ -306,6 +319,9 @@ int run(const std::shared_ptr<spdlog::logger>& log, app::LoopGaps& gaps) {
     const store::SettingFile labelFile(dataDir() / "label-style.txt");
     if (const auto kept = labelFile.load()) controller.restoreLabels(*kept);
     std::string savedLabels = controller.labelSettings();
+    const store::SettingFile mapFile(dataDir() / "map.txt");
+    if (const auto kept = mapFile.load()) controller.restoreMap(*kept);
+    std::string savedMap = controller.mapSettings();
     std::optional<std::pair<sim::Sim, bool>> labelInPicture;
     vatsim::Lookup plans;
     vatsim::Download download;
@@ -320,6 +336,7 @@ int run(const std::shared_ptr<spdlog::logger>& log, app::LoopGaps& gaps) {
         typed.push("quit");  // stdin closed
     }).detach();
 
+    if (window) window->ui.say("Spyglass started", app::UiLink::WallClock::now());
     std::cout << "Spyglass for MSFS and X-Plane. Type help for the commands." << std::endl;
     std::cout << "To add views someone shared, drop their zip file here and press Enter." << std::endl;
     if (!browser.failure().empty()) show({browser.failure()}, *log);
@@ -341,7 +358,7 @@ int run(const std::shared_ptr<spdlog::logger>& log, app::LoopGaps& gaps) {
     auto measuresAt = app::Clock::now() + kMeasuresEvery;
     for (;;) {
         const auto now = app::Clock::now();
-        gaps.round(now);
+        if (window) window->gaps.round(now);
         minuteGaps.round(now);
         if (now >= measuresAt) {
             measuresAt = now + kMeasuresEvery;
@@ -349,6 +366,7 @@ int run(const std::shared_ptr<spdlog::logger>& log, app::LoopGaps& gaps) {
         }
         while (auto line = typed.pop()) {
             log->info("[APP-TYPED] {}", *line);
+            if (window) window->ui.say("> " + *line, app::UiLink::WallClock::now());
             const auto parsed = console::parse(*line);
             if (const auto* usage = std::get_if<console::Usage>(&parsed)) show({usage->message}, *log);
             if (const auto* command = std::get_if<console::Command>(&parsed))
@@ -357,16 +375,30 @@ int run(const std::shared_ptr<spdlog::logger>& log, app::LoopGaps& gaps) {
         if (app::stopRequested() && !controller.quitting())
             show(controller.command(console::Quit{}, now), *log);
         std::vector<std::string> notices;
+        if (window) {
+            controller.windowShown(window->ui.shown());
+            for (const auto& message : window->ui.requests()) {
+                const auto parsed = link::parseUiRequest(message);
+                if (const auto* bad = std::get_if<link::LinkError>(&parsed)) {
+                    log->error("{} dropped a message from the window: {}", link::errorId(bad->error),
+                               bad->detail);
+                    continue;
+                }
+                show(controller.received(std::get<protocol::UiRequest>(parsed), now), *log);
+            }
+        }
         msfsLink.poll(now);
         if (const auto report = msfsLink.report(now)) {
             auto lines = controller.received(sim::Sim::Msfs, *report, now);
             notices.insert(notices.end(), lines.begin(), lines.end());
         }
-        xplane.drain<protocol::XplaneState>(link::parseXplaneState, "X-Plane plugin", notices,
-                                            [&](protocol::XplaneState state, udp::Peer) {
-                                                auto lines = controller.received(state, now);
-                                                notices.insert(notices.end(), lines.begin(), lines.end());
-                                            });
+        xplane.drain<link::FromXplane>(
+            link::parseFromXplane, "X-Plane plugin", notices, [&](link::FromXplane message, udp::Peer) {
+                if (const auto* nearby = std::get_if<protocol::XplaneNearby>(&message))
+                    return controller.received(*nearby);
+                auto lines = controller.received(std::get<protocol::XplaneState>(message), now);
+                notices.insert(notices.end(), lines.begin(), lines.end());
+            });
         euroScope.drain<protocol::EsRequest>(link::parseEsRequest, "EuroScope plugin", notices,
                                              [&](protocol::EsRequest request, udp::Peer from) {
                                                  auto lines = controller.received(request, now, from.port);
@@ -433,12 +465,12 @@ int run(const std::shared_ptr<spdlog::logger>& log, app::LoopGaps& gaps) {
         for (const auto plugin : controller.euroScopes())
             if (const auto status = controller.esStatus(now, plugin))
                 euroScope.send(link::encode(*status), udp::Peer{plugin});
-        if (auto body = download.finished()) {
-            if (const auto* failure = std::get_if<vatsim::Failure>(&*body))
+        if (auto got = download.finished()) {
+            if (const auto* failure = std::get_if<vatsim::Failure>(&*got))
                 log->error("[VATSIM-GET] {}", failure->detail);
             else
-                log->info("[VATSIM-GOT] {} bytes", std::get<std::string>(*body).size());
-            plans.downloaded(std::move(*body), now);
+                log->info("[VATSIM-GOT] {} flight plans", std::get<vatsim::Plans>(*got).size());
+            plans.downloaded(std::move(*got), now);
         }
         if (const auto callsign = controller.planWanted()) {
             controller.planAnswered(*callsign, plans.answer(*callsign, now));
@@ -446,16 +478,19 @@ int run(const std::shared_ptr<spdlog::logger>& log, app::LoopGaps& gaps) {
         const auto planOf = [&](const std::string& callsign) { return plans.find(callsign); };
         const auto tags = controller.tags(planOf);
         const auto radar = controller.radarTags(planOf);
-        if (!tags.empty() || std::ranges::any_of(radar, [](const auto& t) { return !t.followed; }))
+        if (!tags.empty() || std::ranges::any_of(radar, [](const auto& t) { return !t.followed; }) ||
+            controller.routesWanted())
             plans.wantNear(now);
         if (plans.due(now)) download.start();
         // In MSFS's own picture when its label panel is open, so a stream of MSFS has it; otherwise over the
         // sim, in a window of Spyglass's.
         const auto label = controller.label();
         const bool msfs = controller.activeSim() == sim::Sim::Msfs;
-        const bool night = controller.labelsNight(
-            std::chrono::floor<std::chrono::seconds>(std::chrono::system_clock::now()));
-        msfsLink.wantNeighbours(msfs && controller.neighboursWanted(), msfs && controller.nearbyWanted());
+        const auto clock = std::chrono::floor<std::chrono::seconds>(std::chrono::system_clock::now());
+        const bool night = controller.labelsNight(clock);
+        const auto nearbyNm = msfs ? controller.nearbyNm() : std::nullopt;
+        msfsLink.wantNeighbours(msfs && controller.neighboursWanted(),
+                                nearbyNm ? std::optional(*nearbyNm * 1852) : std::nullopt);
         msfsLink.wantPanel(msfs && controller.labelsWanted(), now);
         const bool inPicture =
             controller.labelsRadar()
@@ -490,6 +525,8 @@ int run(const std::shared_ptr<spdlog::logger>& log, app::LoopGaps& gaps) {
         if (const auto status = controller.browserStatus(now)) browser.send(link::encode(*status));
         if (const auto status = controller.deckStatus(now))
             for (DeckLink& deck : decks) deck.server.send(link::encode(*status));
+        if (window)
+            if (const auto state = controller.uiState(now, planOf, clock)) window->ui.send(*state);
         if (const auto views = controller.viewsToSave(); views && canSave && now >= saveRetryAt) {
             if (const auto error = viewFile.save(*views)) {
                 log->error("[APP-VIEW-SAVE] {}", error->detail);
@@ -504,6 +541,10 @@ int run(const std::shared_ptr<spdlog::logger>& log, app::LoopGaps& gaps) {
             savedLabels = labels;
             if (const auto error = labelFile.save(labels)) log->error("[APP-LABEL-SAVE] {}", error->detail);
         }
+        if (const auto map = controller.mapSettings(); map != savedMap) {
+            savedMap = map;
+            if (const auto error = mapFile.save(map)) log->error("[APP-MAP-SAVE] {}", error->detail);
+        }
         if (controller.quitting()) break;
         std::this_thread::sleep_for(kLoopEvery);
     }
@@ -513,9 +554,9 @@ int run(const std::shared_ptr<spdlog::logger>& log, app::LoopGaps& gaps) {
 }
 
 // `run`, with what ends it early said and logged. Nothing may leave a thread by an exception.
-int runSafely(const std::shared_ptr<spdlog::logger>& log, app::LoopGaps& gaps) {
+int runSafely(const std::shared_ptr<spdlog::logger>& log, Shared* window = nullptr) {
     try {
-        return run(log, gaps);
+        return run(log, window);
     } catch (const std::exception& e) {
         std::cerr << e.what() << std::endl;
         log->critical("[APP-FATAL] {}", e.what());
@@ -526,30 +567,32 @@ int runSafely(const std::shared_ptr<spdlog::logger>& log, app::LoopGaps& gaps) {
 // `run` with Spyglass's window (ADR 0021), which has the main thread, as macOS demands. The camera's loop
 // gets its own, so a slow page can't hold a frame up.
 int runWithWindow(const std::shared_ptr<spdlog::logger>& log) {
-    app::LoopGaps gaps;
+    window::Window* opened = nullptr;
+    Shared shared{.gaps = {}, .ui = app::UiLink([&opened] { opened->poke(); })};
     std::optional<app::Clock::time_point> measuresAt;
-    double worst = 0;  // also while minimised, when the page hears nothing
     window::Window window(
         dataDir() / "WebView2",
-        {.closed = app::requestStop, .everySecond = [&](const window::Health& health) {
-             const auto now = app::Clock::now();
-             const double gap = milliseconds(gaps.take());
-             if (measuresAt) worst = std::max(worst, gap);  // the first covers the start-up
-             const std::string megabytes =
-                 health.pageBytes ? std::to_string(*health.pageBytes / (1024 * 1024)) : "null";
-             if (!measuresAt || now >= *measuresAt) {
+        {.closed = app::requestStop,
+         .received = [&](std::string message) { shared.ui.received(std::move(message)); },
+         .take = [&](bool shown) { return shared.ui.take(shown); },
+         .everySecond =
+             [&](const window::Health& health) {
+                 const auto now = app::Clock::now();
+                 if (measuresAt && now < *measuresAt) return;
                  measuresAt = now + kMeasuresEvery;
-                 log->info("[APP-WINDOW] {}, page's memory {} MB", health.shown ? "shown" : "minimised",
-                           health.pageBytes ? megabytes : "unknown");
-             }
-             return fmt::format(R"({{"gapMs":{:.1f},"worstMs":{:.1f},"pageMb":{}}})", gap, worst, megabytes);
-         }});
+                 log->info("[APP-WINDOW] {}, page's memory {} MB, longest wait {:.1f} ms",
+                           health.shown ? "shown" : "minimised",
+                           health.pageBytes ? std::to_string(*health.pageBytes / (1024 * 1024)) : "unknown",
+                           milliseconds(shared.gaps.take()));
+             }});
+    opened = &window;
     int code = 1;
     std::thread loop([&] {
-        code = runSafely(log, gaps);
+        code = runSafely(log, &shared);
         window.close();
     });
     if (const auto failure = window.run()) {
+        shared.ui.take(false);
         log->error("[APP-WINDOW] {}", failure->detail);
         std::cout << "No window: " + failure->detail + ". Spyglass carries on here in the terminal."
                   << std::endl;
@@ -589,8 +632,7 @@ int main(int argc, char** argv) {
     try {
         const auto log = openLog();
         log->info("[APP-START] Spyglass started");
-        app::LoopGaps gaps;
-        code = std::holds_alternative<app::RunWindow>(invocation) ? runWithWindow(log) : runSafely(log, gaps);
+        code = std::holds_alternative<app::RunWindow>(invocation) ? runWithWindow(log) : runSafely(log);
     } catch (const std::exception& e) {
         std::cerr << e.what() << std::endl;
     }

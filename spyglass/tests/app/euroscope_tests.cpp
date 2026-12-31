@@ -898,7 +898,7 @@ TEST_CASE("label all tags the other aircraft X-Plane's plugin reports") {
 }
 TEST_CASE("the X-Plane plugin is asked for the aircraft the labels are for") {
     Controller c = following();
-    CHECK_FALSE(c.outgoing(kT0)->others);
+    CHECK_FALSE(c.outgoing(kT0 + 1s)->others);
     const auto asked = [&](console::LabelMode mode) {
         c.command(console::Label{mode}, kT0);
         return c.outgoing(kT0).value().others;

@@ -87,6 +87,10 @@ Enu ahead(Aim aim) {
 
 }  // namespace
 
+double viewWidthDeg(double viewWidthPerRange, double zoom) {
+    return 2 * std::atan(viewWidthPerRange / (2 * zoom)) * 180 / std::numbers::pi;
+}
+
 std::optional<Nudge> placeInView(Enu target, Aim aim, double viewWidthPerRange, double zoom) {
     constexpr double kRadPerDeg = std::numbers::pi / 180;
     const double h = aim.headingDeg * kRadPerDeg, p = aim.pitchDeg * kRadPerDeg;

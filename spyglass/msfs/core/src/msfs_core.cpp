@@ -208,6 +208,7 @@ std::optional<Pose> Core::frame(Clock::time_point now) {
                                    .state = *state,
                                    .upShare = seenAt ? std::optional(seenAt->upShare) : std::nullopt,
                                    .zoom = shot.zoom};
+    gaze_ = sim::Gaze{shot.aim.headingDeg, rig::viewWidthDeg(viewWidthPerRangeAt(shot.zoom), shot.zoom)};
     return Pose{position(*view_), shot.aim, shot.zoom};
 }
 
@@ -226,6 +227,7 @@ sim::Report Core::report() const {
     if (std::holds_alternative<own::Tracking>(state_) || std::holds_alternative<own::Interrupted>(state_)) {
         r.camera = sim::Camera::Acquired;
         if (view_) r.view = view_;
+        r.gaze = gaze_;
     } else if (const auto* lost = std::get_if<own::Lost>(&state_);
                lost && lost->reason == own::LossReason::AcquiredByOther)
         r.camera = sim::Camera::AcquiredByOther;
@@ -236,7 +238,7 @@ sim::Report Core::report() const {
     r.time = time_;
     if (r.camera == sim::Camera::Acquired) {
         r.neighbours = neighbours_.seen(intent_ ? intent_->target : std::nullopt);
-        r.nearby = neighbours_.around();
+        r.nearby = neighbours_.around(kMostNearby);
     }
     return r;
 }
@@ -247,6 +249,7 @@ std::optional<CameraCall> Core::connected() {
     simView_.reset();
     lastRejection_.reset();
     lastTarget_.reset();
+    gaze_.reset();
     traffic_.forget();
     neighbours_.forget();
     time_.reset();

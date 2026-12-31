@@ -105,7 +105,7 @@ TEST_CASE("a request while the app isn't heard says it waits") {
 
 TEST_CASE(".spyglass alone shows the usage") {
     PluginCore core(kLoadMs);
-    CHECK(core.command(".spyglass", kT0) == Lines{euroscope::kUsage});
+    CHECK(core.command(".spyglass", kT0) == Lines{euroscope::usage(console::ClickKey::Ctrl)});
 }
 
 TEST_CASE(".spyglass autozoom asks the app for that setting") {
@@ -703,7 +703,7 @@ PluginCore drawing() {
 
 TEST_CASE(".spyglass radar off hides the camera and the saved views") {
     PluginCore core = drawing();
-    CHECK(core.command(".spyglass radar off", kT0) == Lines{euroscope::kRadarOff});
+    CHECK(core.command(".spyglass radar off", kT0) == Lines{euroscope::radarOff(console::ClickKey::Ctrl)});
     CHECK_FALSE(core.cameraMark(kT0).has_value());
     CHECK(core.viewMarks(kT0).empty());
 }
@@ -718,7 +718,7 @@ TEST_CASE("radar on, in the Spyglass tab, draws them again") {
 
 TEST_CASE("radar off is the plugin's own: the app is asked nothing, and needn't run") {
     PluginCore core(kLoadMs);
-    CHECK(core.command(".spyglass radar off", kT0) == Lines{euroscope::kRadarOff});
+    CHECK(core.command(".spyglass radar off", kT0) == Lines{euroscope::radarOff(console::ClickKey::Ctrl)});
     CHECK_FALSE(core.outgoing(kT0).value().request.has_value());
 }
 
@@ -733,6 +733,40 @@ TEST_CASE("Ctrl+click still follows an aircraft with the radar screen off") {
     core.command(".spyglass radar off", kT0);
     click(core, "BAW31A");
     CHECK(sent(core).callsign == "BAW31A");
+}
+
+TEST_CASE("Ctrl is the click key until another is set") {
+    CHECK(PluginCore(kLoadMs).clickKey() == console::ClickKey::Ctrl);
+}
+
+TEST_CASE(".spyglass click sets the click key, and the app is asked nothing") {
+    PluginCore core(kLoadMs);
+    CHECK(core.command(".spyglass click alt", kT0) ==
+          Lines{"click Alt: Alt+click an aircraft to follow it, and again to stop"});
+    CHECK(core.clickKey() == console::ClickKey::Alt);
+    CHECK_FALSE(core.outgoing(kT0).value().request.has_value());
+}
+
+TEST_CASE("click works in the Spyglass tab") {
+    PluginCore core(kLoadMs);
+    core.typedInTab("click shift", kT0);
+    CHECK(core.clickKey() == console::ClickKey::Shift);
+}
+
+TEST_CASE("an unknown click key changes nothing") {
+    PluginCore core(kLoadMs, true, console::ClickKey::Alt);
+    CHECK(core.command(".spyglass click space", kT0) == Lines{"Spyglass: usage: click ctrl|alt|shift"});
+    CHECK(core.clickKey() == console::ClickKey::Alt);
+}
+
+TEST_CASE("what the plugin says names the click key kept from the last session") {
+    PluginCore core(kLoadMs, true, console::ClickKey::Alt);
+    for (const char* line : {".spyglass", ".spyglass help", ".spyglass radar off"}) {
+        CAPTURE(line);
+        const std::string said = core.command(line, kT0).value().front();
+        CHECK(said.find("Alt+click") != std::string::npos);
+        CHECK(said.find("Ctrl") == std::string::npos);
+    }
 }
 
 // --- The followed aircraft's flight plan, for the label (ADR 0015)

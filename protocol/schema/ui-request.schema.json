@@ -1,0 +1,119 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "ui-request.schema.json",
+  "title": "UiRequest",
+  "description": "Window to app: one choice the user made there (ADR 0021 rule 4).",
+  "type": "object",
+  "properties": {
+    "v": {
+      "type": "integer",
+      "const": 2
+    },
+    "type": {
+      "type": "string",
+      "const": "uiRequest"
+    },
+    "id": {
+      "type": "integer",
+      "minimum": 1,
+      "description": "One more than the last, for its answer to name."
+    },
+    "command": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "minLength": 1,
+      "maxLength": 100,
+      "description": "A console command."
+    },
+    "press": {
+      "description": "Presses of the look and zoom keys, as in the sim (ADR 0012).",
+      "anyOf": [
+        {
+          "type": "object",
+          "title": "UiPress",
+          "properties": {
+            "lookRight": {
+              "type": "integer",
+              "minimum": -50,
+              "maximum": 50,
+              "description": "Presses of look right; negative is left."
+            },
+            "lookUp": {
+              "type": "integer",
+              "minimum": -50,
+              "maximum": 50,
+              "description": "Presses of look up; negative is down."
+            },
+            "zoomIn": {
+              "type": "integer",
+              "minimum": -50,
+              "maximum": 50,
+              "description": "Presses of zoom in; negative is out."
+            }
+          },
+          "required": [
+            "lookRight",
+            "lookUp",
+            "zoomIn"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "map": {
+      "description": "How the map is to be, all of it; null: as it is.",
+      "anyOf": [
+        {
+          "type": "object",
+          "title": "UiNewMap",
+          "description": "The map (ADR 0021 rule 8).",
+          "properties": {
+            "shown": {
+              "type": "boolean"
+            },
+            "rangesNm": {
+              "type": "array",
+              "minItems": 4,
+              "maxItems": 4,
+              "items": {
+                "type": "number",
+                "minimum": 0.5,
+                "maximum": 40
+              },
+              "description": "The ranges to pick from, the shortest first, no two alike."
+            },
+            "rangeNm": {
+              "type": "number",
+              "minimum": 0.5,
+              "maximum": 40,
+              "description": "The one picked: one of `rangesNm`."
+            }
+          },
+          "required": [
+            "shown",
+            "rangesNm",
+            "rangeNm"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "null"
+        }
+      ]
+    }
+  },
+  "required": [
+    "v",
+    "type",
+    "id",
+    "command",
+    "press",
+    "map"
+  ],
+  "additionalProperties": false
+}

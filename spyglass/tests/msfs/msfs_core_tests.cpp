@@ -369,6 +369,19 @@ TEST_CASE("a held camera with auto-zoom zooms with the target's distance") {
               .epsilon(0.001));
 }
 
+TEST_CASE("the report says where the camera looks, and how wide: at its aircraft, not along its view") {
+    Held h;
+    h.core.received(intent(true, 1, kTowerView, "BAW752", 2));
+    h.traffic.listed(7, "BAW752", rig::fromEnu({51.154355, -0.183988, 106.1}, {0, 800, 0}), 0, "",
+                     kNoHeading);
+    const auto pose = h.core.frame(kT0).value();
+    const auto gaze = h.core.report().gaze.value();
+    CHECK(gaze.headingDeg == pose.aim.headingDeg);
+    CHECK(std::remainder(gaze.headingDeg, 360) == doctest::Approx(0).epsilon(0.001));
+    CHECK(gaze.widthDeg > 0);
+    CHECK(gaze.widthDeg < rig::viewWidthDeg(msfs::viewWidthPerRangeAt(1), 1) / 1.5);
+}
+
 TEST_CASE("a held camera gets a pose every frame") {
     Held h;
     h.core.frame(kT0);
@@ -977,7 +990,7 @@ TEST_CASE("an aircraft with no update for a while is gone") {
 TEST_CASE("the followed aircraft's phase is reported from beyond 10 NM, as the listing reaches it") {
     Labelling l;
     l.core.received(intent(true, 1, kTowerView, "BAW613"));
-    l.core.neighbours().want(false, true);
+    l.core.neighbours().want(false, sim::kNearFlyingM);
     const auto far = Labelling::at(13 * 1852, 0);
     l.traffic.at(l.now);
     l.traffic.listed(1, "BAW613", far, 36, "A320", 90);
@@ -986,7 +999,7 @@ TEST_CASE("the followed aircraft's phase is reported from beyond 10 NM, as the l
     CHECK(l.core.neighbours().scanRadiusM() > 13 * 1852);
     l.core.neighbours().listed(1, "BAW613", far, msfs::airframeFor(36, "A320"), 90, 2500);
     l.step();
-    CHECK(l.core.report().nearby.empty());
+    CHECK(l.core.report().nearby.value().empty());
     CHECK(l.core.report().target.value().phase == protocol::AircraftPhase::FLYING);
 }
 TEST_CASE("the listing reaches the camera from the user's aircraft") {

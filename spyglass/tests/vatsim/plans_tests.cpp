@@ -24,7 +24,7 @@ Lookup fetchedFor(const char* callsign) {
     Lookup l;
     l.answer(callsign, t0);
     REQUIRE(l.due(t0));
-    l.downloaded(kFeed, t0 + 1s);
+    l.downloaded(parsePlans(kFeed), t0 + 1s);
     return l;
 }
 
@@ -84,10 +84,10 @@ TEST_CASE("a failure is told, and tried again later") {
     CHECK_FALSE(l.due(t0 + 2s));
     l.answer("UAE73N", t0 + kRetryAfter);
     CHECK(l.due(t0 + kRetryAfter));
-    l.downloaded("not json", t0 + 61s);
+    l.downloaded(parsePlans("not json"), t0 + 61s);
     CHECK(std::holds_alternative<Failure>(l.answer("UAE73N", t0 + 62s)));
     CHECK(l.due(t0 + 2min));
-    l.downloaded(kFeed, t0 + 121s);
+    l.downloaded(parsePlans(kFeed), t0 + 121s);
     CHECK(std::holds_alternative<Plan>(l.answer("UAE73N", t0 + 122s)));
 }
 
@@ -96,7 +96,7 @@ TEST_CASE("the aircraft near the camera are looked up in the data there is") {
     CHECK(l.find("UAE73N") == nullptr);
     l.wantNear(t0);
     REQUIRE(l.due(t0));
-    l.downloaded(kFeed, t0);
+    l.downloaded(parsePlans(kFeed), t0);
     REQUIRE(l.find("UAE73N"));
     CHECK(l.find("UAE73N")->destination == "OTHH");
     CHECK(l.find("PARKED") == nullptr);
@@ -105,7 +105,7 @@ TEST_CASE("the data for the aircraft near the camera is renewed only now and the
     Lookup l;
     l.wantNear(t0);
     REQUIRE(l.due(t0));
-    l.downloaded(kFeed, t0);
+    l.downloaded(parsePlans(kFeed), t0);
     l.wantNear(t0 + kFreshForNear - 1s);
     CHECK_FALSE(l.due(t0 + kFreshForNear - 1s));
     l.wantNear(t0 + kFreshForNear);

@@ -7,6 +7,6 @@ struct Download::Shared {};
 
 Download::Download() = default;
 void Download::start() {}
-std::optional<std::variant<std::string, Failure>> Download::finished() { return std::nullopt; }
+std::optional<std::variant<Plans, Failure>> Download::finished() { return std::nullopt; }
 
 }  // namespace spyglass::vatsim
