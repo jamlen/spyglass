@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { JSDOM } from 'jsdom';
-import type { UIState } from '../../protocol/generated/ui/messages';
+import type { UIMap, UIState } from '../../protocol/generated/ui/messages';
 import html from '../src/index.html';
 import { openPage } from '../src/page';
 import { aircraft, following, state, view } from './state';
@@ -9,14 +9,15 @@ import { aircraft, following, state, view } from './state';
 function open(first: Partial<UIState> = {}) {
   const { document, Event } = new JSDOM(html).window;
   const asked: string[] = [];
-  const page = openPage(document, { ask: (command) => asked.push(command) });
+  const maps: UIMap[] = [];
+  const page = openPage(document, { ask: (command) => asked.push(command), setMap: (map) => maps.push(map) });
   const $ = <T extends HTMLElement>(selector: string) => document.querySelector<T>(selector)!;
   const show = (extra: Partial<UIState>) => page.received(state(extra));
   show(first);
   return {
-    asked, document, show, $,
+    asked, maps, document, show, $,
     log: (fresh: boolean, ...texts: string[]) => page.received({ v: 2, type: 'uiLog', fresh, lines: texts.map((text) => ({ at: 0, text })) }),
-    named: (text: string) => [...document.querySelectorAll('button')].filter((b) => b.textContent === text)[0]!,
+    named: (text: string) => [...document.querySelectorAll<HTMLElement>('button:not(.plane)')].filter((b) => b.textContent === text)[0]!,
     type: (selector: string, text: string) => { $<HTMLInputElement>(selector).value = text; },
     fire: (selector: string, type: string) => $(selector).dispatchEvent(new Event(type, { bubbles: true, cancelable: true })),
     texts: (selector: string) => [...document.querySelectorAll(selector)].map((e) => e.textContent),
@@ -48,16 +49,32 @@ test('the list keeps its rows as it changes, nearest first', () => {
   const row = p.named('B');
   p.show({ nearby: [aircraft('B', { distanceNm: 0.4 }), aircraft('C'), aircraft('A')] });
   assert.equal(p.named('B'), row);
-  assert.deepEqual(p.texts('tbody button'), ['B', 'C', 'A']);
-  assert.deepEqual([...row.closest('tr')!.children].slice(2).map((c) => c.textContent), ['A320', 'EGLL', 'EIDW', '1,400 ft', '0.4 NM']);
+  assert.deepEqual(p.texts('#moving button'), ['B', 'C', 'A']);
+  assert.deepEqual([...row.closest('tr')!.children].slice(2).map((c) => c.textContent), ['A320', 'EGLL', 'EIDW', 'Flying', '0.4 NM']);
+  p.show({ nearby: [aircraft('B', { phase: 'stand' }), aircraft('C', { phase: null }), aircraft('A')] });
+  assert.deepEqual(p.texts('tr[data-key] .phase'), ['', 'Flying', 'On stand']);
   p.show({});
   assert.ok(p.$('#planes').hidden && !p.$('#no-planes').hidden);
+});
+test('the aircraft on stand are folded away, but not the followed one', () => {
+  const nearby = [aircraft('EIN15K'), aircraft('BAW178', { phase: 'stand' }), aircraft('DLH9', { phase: 'stand' }), aircraft('UAE4', { phase: 'stand' })];
+  const p = open({ nearby, following: following() });
+  assert.deepEqual(p.texts('#moving button'), ['EIN15K', 'BAW178']);
+  assert.equal(p.$('#stand-count').textContent, '2 aircraft');
+  assert.ok(p.$('#stand').hidden);
+  p.$('#stand-toggle').click();
+  p.show({ nearby });
+  assert.ok(!p.$('#stand').hidden);
+  assert.deepEqual(p.texts('#stand button'), ['BAW178', 'DLH9', 'UAE4']);
+  p.show({ nearby: [aircraft('EIN15K')] });
+  assert.ok(p.$('#stand-row').hidden);
+  assert.deepEqual(p.asked, []);
 });
 test('the order rests while a row has the focus', () => {
   const p = open({ nearby: [aircraft('A'), aircraft('B')] });
   p.named('A').focus();
   p.show({ nearby: [aircraft('B'), aircraft('A')] });
-  assert.deepEqual(p.texts('tbody button'), ['A', 'B']);
+  assert.deepEqual(p.texts('#moving button'), ['A', 'B']);
 });
 test('centre shows only once the aircraft is moved off it', () => {
   const p = open({ following: following() });
@@ -165,4 +182,45 @@ test('the log shows its lines as text, starts again when told, and is hidden at 
   assert.ok(!p.$('#log').hidden);
   assert.deepEqual(p.texts('#lines span'), ['camera lost: you changed view in MSFS', '<b>one</b>']);
   assert.ok(p.$('#lines').firstElementChild!.classList.contains('alert'));
+});
+const cameraAt = { latDeg: 51.47, lonDeg: -0.46, headingDeg: 90, widthDeg: 60 };
+test('the beam turns with the camera and narrows as it zooms in', () => {
+  const p = open({ cameraAt });
+  assert.equal(p.$('.aim').getAttribute('transform'), 'rotate(90)');
+  assert.match(p.$('.beam').getAttribute('d')!, /^M0 0L-550\.0 -952\.6A/);
+  p.show({ cameraAt: { ...cameraAt, headingDeg: 292, widthDeg: 4 } });
+  assert.equal(p.$('.aim').getAttribute('transform'), 'rotate(292)');
+  assert.match(p.$('.beam').getAttribute('d')!, /^M0 0L-38\.4 -1099\.3A/);
+});
+test('the map shows the aircraft and views on it, and a click asks for them', () => {
+  const nearby = [aircraft('BAW178', { bearingDeg: 0, distanceNm: 9 }), aircraft('EIN15K'), aircraft('FAR1', { distanceNm: 9 }), aircraft('DLH9', { phase: 'stand', distanceNm: 1 })];
+  const views = [view('EGLL', 'tower'), { ...view('EGLL', 'north'), latDeg: 51.49 }, view('EGLL', 'beside'), { ...view('EGKK', 'pier'), latDeg: 51.15 }];
+  const p = open({ cameraAt, nearby, views, following: following() });
+  assert.deepEqual(p.texts('.plane:not(.untagged) span'), ['BAW178', 'EIN15K']); // the followed one at the edge, and no parked one
+  assert.equal(p.document.querySelectorAll('.plane').length, 2);
+  assert.equal(p.$('.plane[aria-current]').style.transform, 'translate(0px, -190px)');
+  p.$('.plane[aria-current]').click();
+  p.$('.plane:nth-child(2)').click();
+  p.$('.spot').click();
+  assert.equal(p.document.querySelectorAll('.spot').length, 1);
+  assert.deepEqual(p.asked, ['none', 'track EIN15K', 'position load EGLL north']);
+  p.show({ cameraAt, nearby, following: following(), map: { shown: true, rangesNm: [1, 3, 5, 10], rangeNm: 10 } });
+  assert.deepEqual(p.texts('.plane:not(.untagged) span'), ['BAW178', 'EIN15K', 'FAR1']);
+});
+test('the map’s range, its ranges and whether it shows are asked for', () => {
+  const p = open();
+  p.named('5 NM').click();
+  p.$('#map-toggle').click();
+  p.type('#map-steps input', '2.5');
+  p.fire('#map-steps input', 'change');
+  p.type('#map-steps input', '3');
+  p.fire('#map-steps input', 'input');
+  p.fire('#map-steps input', 'change'); // two alike
+  assert.match(p.$('#map-help').textContent!, /four different/);
+  assert.deepEqual(p.maps, [
+    { shown: true, rangesNm: [1, 3, 5, 10], rangeNm: 5 }, { shown: false, rangesNm: [1, 3, 5, 10], rangeNm: 3 }, { shown: true, rangesNm: [2.5, 3, 5, 10], rangeNm: 3 },
+  ]);
+  p.show({ map: { shown: false, rangesNm: [2.5, 3, 5, 10], rangeNm: 3 } });
+  assert.ok(p.$('#map').hidden);
+  assert.equal(p.$('#map-toggle').textContent, 'Show map');
 });

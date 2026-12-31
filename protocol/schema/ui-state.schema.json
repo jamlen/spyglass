@@ -69,13 +69,20 @@
           "type": "number",
           "minimum": 0,
           "exclusiveMaximum": 360,
-          "description": "The view's heading when it follows no aircraft; following one, it faces the aircraft."
+          "description": "Where it looks now, to 1 degree, whatever it follows."
+        },
+        "widthDeg": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "maximum": 180,
+          "description": "The angle its picture is wide, to 0.5 degrees: smaller when zoomed in."
         }
       },
       "required": [
         "latDeg",
         "lonDeg",
-        "headingDeg"
+        "headingDeg",
+        "widthDeg"
       ],
       "additionalProperties": false
     },
@@ -309,7 +316,7 @@
     "nearby": {
       "type": "array",
       "maxItems": 60,
-      "description": "The aircraft near the held camera, in any direction, the nearest first.",
+      "description": "The aircraft near the held camera, in any direction, the nearest first, and those on stand after the others.",
       "items": {
         "type": "object",
         "title": "UiAircraft",
@@ -381,6 +388,12 @@
             ],
             "maxLength": 4,
             "description": "Where it flies to."
+          },
+          "bearingDeg": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 360,
+            "description": "Its true bearing from the camera."
           }
         },
         "required": [
@@ -391,7 +404,8 @@
           "phase",
           "altitudeFt",
           "origin",
-          "destination"
+          "destination",
+          "bearingDeg"
         ],
         "additionalProperties": false
       }
@@ -439,6 +453,39 @@
     "night": {
       "type": "boolean",
       "description": "Whether it is night in the sim, where the camera is. False if that isn't known."
+    },
+    "map": {
+      "type": "object",
+      "title": "UiMap",
+      "description": "The map (ADR 0021 rule 8).",
+      "properties": {
+        "shown": {
+          "type": "boolean"
+        },
+        "rangesNm": {
+          "type": "array",
+          "minItems": 4,
+          "maxItems": 4,
+          "items": {
+            "type": "number",
+            "minimum": 0.5,
+            "maximum": 40
+          },
+          "description": "The ranges to pick from, the shortest first, no two alike."
+        },
+        "rangeNm": {
+          "type": "number",
+          "minimum": 0.5,
+          "maximum": 40,
+          "description": "The one picked: one of `rangesNm`."
+        }
+      },
+      "required": [
+        "shown",
+        "rangesNm",
+        "rangeNm"
+      ],
+      "additionalProperties": false
     }
   },
   "required": [
@@ -466,7 +513,8 @@
     "at",
     "views",
     "nearby",
-    "answer"
+    "answer",
+    "map"
   ],
   "additionalProperties": false
 }

@@ -6,12 +6,13 @@
   --amber: #ffaa00;
   --ink: #14213a; --on-ink: #fff; --soft: #4a566d; --line: #d9dde6; --hover: #fff4d9; --paper: #fff; --bar: #fff; --tray: #0b172b;
   --sky: linear-gradient(#fbf0b4, #fdf6cb 45%, #f3dc93);
+  --chart: #12233f;
   --mono: "Overpass Mono", Consolas, Menlo, monospace;
 }
 /* Night in the sim. */
 :root.night {
   color-scheme: dark;
-  --ink: #fff; --on-ink: #0b172b; --soft: #b4c0d3; --line: #2f456b; --hover: #1d3761; --paper: #12233f; --bar: #0b172b; --tray: #060d19;
+  --ink: #fff; --on-ink: #0b172b; --soft: #b4c0d3; --line: #2f456b; --hover: #1d3761; --paper: #12233f; --bar: #0b172b; --tray: #060d19; --chart: #060d19;
   --sky: linear-gradient(#0b172b, #263b5f);
 }
 
@@ -44,11 +45,25 @@ h1 { font-size: 44px; line-height: 1.05; font-weight: 800; letter-spacing: -.01e
 .outlined { padding: 0 18px; box-shadow: inset 0 0 0 2px var(--ink); }
 .word { min-height: 36px; font-weight: 600; white-space: nowrap; }
 
-main { flex: 1; display: flex; flex-wrap: wrap; gap: 18px 56px; align-content: flex-start; padding: 20px 28px; }
+.middle { flex: 1; display: flex; flex-wrap: wrap; }
+main { flex: 2 1 420px; min-width: 0; display: flex; flex-wrap: wrap; gap: 18px 56px; align-content: flex-start; padding: 20px 28px; }
 .views { flex: 5 1 270px; min-width: 0; }
 .planes { flex: 9 1 420px; min-width: 0; }
+/* Beside the map, one above the other, the aircraft first. */
+.mapped .views { order: 2; }
+.mapped .views, .mapped .planes { flex-basis: 100%; }
+@media (min-width: 760px) {
+  /* A long list scrolls by itself, so that the map's middle and the saved views stay in sight. */
+  .mapped { height: 100vh; }
+  .mapped .middle { flex-wrap: nowrap; min-height: 320px; }
+  .mapped #map { min-height: 0; }
+  .mapped main { flex-flow: column; flex-wrap: nowrap; }
+  .mapped .planes { flex: 0 1 auto; min-height: 130px; overflow-y: auto; }
+  .mapped th { position: sticky; top: 0; background: var(--paper); }
+  .mapped .views { flex: none; max-height: 50%; overflow-y: auto; }
+}
 #airport { padding: 0; border: 0; background: none; font-weight: 800; }
-#views { margin-top: 6px; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(240px, 100%), 1fr)); gap: 0 32px; }
+#views { margin-top: 6px; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(300px, 100%), 1fr)); gap: 0 32px; }
 .view { display: flex; align-items: center; gap: 12px; border-top: 1px solid var(--line); }
 .view:hover, tbody tr:hover { background: var(--hover); }
 .view .go { flex: 1; min-width: 0; min-height: 38px; text-align: left; font-family: var(--mono); font-weight: 600; overflow-wrap: anywhere; }
@@ -77,10 +92,68 @@ td { height: 33px; padding: 0 14px 0 0; border-top: 1px solid var(--line); white
 td button { min-height: 32px; font-weight: 700; }
 tbody tr { cursor: pointer; }
 .number { text-align: right; }
+#stand-toggle { display: flex; align-items: center; gap: 12px; font-weight: 400; }
+#stand-toggle::after { content: ""; width: 6px; height: 6px; border: solid; border-width: 0 2px 2px 0; transform: translateY(-2px) rotate(45deg); }
+#stand-toggle[aria-expanded="true"]::after { transform: translateY(2px) rotate(225deg); }
+/* In the Stream Deck's colours (streamdeck/src/art.ts), by day and by night. */
+.phase { display: inline-block; width: 80px; border-radius: 4px; color: #12233f; font-size: 14px; line-height: 22px; font-weight: 600; text-align: center; }
+.phase.stand { background: #b9c3d4; }
+.phase.taxi { background: #5fd38a; }
+.phase.departing { background: #b9a0ff; }
+.phase.approach { background: #ff86c4; }
+.phase.flying { background: #7cc8ff; }
 td:last-child, th:last-child { padding-right: 0; }
 #no-planes { padding-top: 10px; border-top: 1px solid var(--line); color: var(--soft); }
 
-footer { position: sticky; bottom: 0; z-index: 1; background: var(--paper); }
+/* The map. Its middle is the camera. */
+#map { position: relative; flex: 1 1 340px; min-height: 440px; overflow: hidden; color: #fff; background: var(--chart); --quiet: #b4c0d3; }
+#map-drawing { position: absolute; left: 50%; top: 50%; margin: -1100px; pointer-events: none; }
+#map-drawing text { fill: var(--quiet); font-size: 13px; text-anchor: middle; }
+.rings circle { fill: none; stroke: #3a5480; }
+.camera { opacity: .45; }
+.camera circle { fill: var(--chart); stroke: var(--quiet); stroke-width: 5; }
+.held .camera { opacity: 1; }
+.held .camera circle { stroke: var(--amber); }
+.beam { fill: var(--amber); opacity: .13; }
+.tick { stroke: var(--amber); stroke-width: 3; }
+.line { fill: none; stroke: var(--amber); stroke-width: 2; stroke-dasharray: 2 6; stroke-linecap: round; }
+#map-marks { position: absolute; left: 50%; top: 50%; }
+.spot { position: absolute; width: 26px; height: 26px; margin: -13px; color: var(--quiet); }
+.spot::after { content: ""; display: block; width: 7px; height: 7px; margin: auto; border: 1.5px solid; }
+.plane { position: absolute; display: flex; align-items: center; justify-content: center; width: 24px; height: 24px; margin: -12px; font-size: 14px; line-height: 14px; font-weight: 600; }
+.plane svg { flex: none; width: 20px; height: 20px; }
+.plane span { position: absolute; left: 50%; top: 23px; transform: translateX(-50%); white-space: nowrap; }
+.plane.above span { top: -13px; }
+.plane.right span { left: 25px; top: 6px; transform: none; }
+.plane.left span { left: auto; right: 25px; top: 6px; transform: none; }
+.plane.taxiing { z-index: 1; }
+.plane.taxiing svg { width: 16px; height: 16px; }
+.plane.dot { width: 14px; height: 14px; margin: -7px; }
+.plane.dot svg { display: none; }
+.plane.dot::before { content: ""; width: 5px; height: 5px; border-radius: 50%; background: currentColor; }
+.plane.dot span { top: 18px; }
+.plane.dot.above span { top: -18px; }
+.plane.dot.right span { left: 20px; top: 1px; }
+.plane.dot.left span { right: 20px; top: 1px; }
+.plane:not(.dot, .taxiing) { z-index: 2; }
+.plane[aria-current] { z-index: 3; color: var(--amber); font-weight: 600; }
+.plane[aria-current]::before { display: none; }
+.plane[aria-current] svg { display: block; width: 26px; height: 26px; }
+.plane.untagged span { display: none; }
+.plane:hover, .plane:focus-visible { z-index: 4; color: var(--amber); }
+.plane:hover span, .plane:focus-visible span { display: block; padding: 1px 3px; margin: -1px -3px; border-radius: 3px; background: var(--chart); }
+#map-ranges, #map-menu .open { background: var(--chart); }
+#map-ranges { position: absolute; left: 28px; top: 12px; z-index: 3; display: flex; gap: 12px; }
+#map-menu { position: absolute; right: 28px; top: 12px; z-index: 3; }
+#map-menu .open { display: flex; align-items: center; gap: 7px; min-height: 34px; }
+#map-menu .open::after { content: ""; width: 6px; height: 6px; border: solid; border-width: 0 2px 2px 0; transform: translateY(-2px) rotate(45deg); }
+#map-steps { display: none; position: absolute; right: 0; top: calc(100% + 6px); width: 300px; max-width: calc(100vw - 56px); padding: 10px 14px 12px; border: 1px solid var(--line); border-radius: 8px; color: var(--ink); background: var(--paper); box-shadow: 0 6px 20px rgba(11, 23, 43, .28); }
+#map-menu.opened #map-steps { display: block; }
+#map-steps div { display: flex; align-items: center; gap: 12px; }
+#map-steps input { flex: 1; width: 100%; height: 32px; text-align: center; }
+#map-help { margin-top: 6px; font-size: 14px; line-height: 1.25; color: var(--soft); }
+
+footer { position: sticky; bottom: 0; z-index: 4; background: var(--paper); }
 #log { position: relative; color: #dbe2ee; background: var(--tray); border-top: 1px solid #2f456b; font: 14px/22px var(--mono); }
 /* Reversed, so it stays at its newest line. */
 #lines { height: 156px; padding: 10px 28px; overflow-y: auto; display: flex; flex-direction: column-reverse; }
@@ -114,9 +187,9 @@ footer { position: sticky; bottom: 0; z-index: 1; background: var(--paper); }
   .choices { display: none; }
   .setting.opened .choices { position: absolute; left: 0; bottom: calc(100% + 6px); display: block; width: 320px; max-width: calc(100vw - 56px); padding: 4px 14px; border: 1px solid var(--line); border-radius: 8px; background: var(--paper); box-shadow: 0 6px 20px rgba(11, 23, 43, .28); }
   .setting:nth-child(n+4).opened .choices { left: auto; right: 0; }
-  .choice { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 54px; padding: 0; border: 0; text-align: left; }
+  .setting .choice { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 54px; padding: 0; border: 0; text-align: left; }
   .choices > * + * { border-top: 1px solid var(--line); }
-  .choice:hover { background: var(--hover); }
+  .setting .choice:hover { background: var(--hover); }
   .choice .ring, .choice small { display: block; }
   .choice small { font-size: 14px; line-height: 1.25; font-weight: 400; color: var(--soft); }
   .amount { display: flex; align-items: center; justify-content: space-between; min-height: 48px; white-space: normal; flex-wrap: wrap; }

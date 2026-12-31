@@ -110,7 +110,7 @@ bool sameContent(const protocol::Intent& a, const protocol::Intent& b) {
     return a.hold == b.hold && a.acquireId == b.acquireId && a.autoZoom == b.autoZoom &&
            a.cutToTarget == b.cutToTarget && a.nudge.rightShare == b.nudge.rightShare &&
            a.nudge.upShare == b.nudge.upShare && a.target == b.target && a.others == b.others &&
-           a.nearby == b.nearby && a.panDegPerSecond == b.panDegPerSecond && sameView(a.view, b.view);
+           a.nearbyNm == b.nearbyNm && a.panDegPerSecond == b.panDegPerSecond && sameView(a.view, b.view);
 }
 
 bool sameFlight(const protocol::LabelFlight& a, const protocol::LabelFlight& b) {
@@ -624,7 +624,7 @@ Controller::Controller(session::Range range, std::int64_t lastAcquireId, Sim idl
                .autoZoom = std::nullopt,
                .cutToTarget = false,
                .hold = false,
-               .nearby = std::nullopt,
+               .nearbyNm = std::nullopt,
                .nudge = {},
                .others = std::nullopt,
                .panDegPerSecond = rig::kPanDegPerSecond,
@@ -942,6 +942,19 @@ std::vector<std::string> Controller::received(const protocol::XplaneState& state
     return received(Sim::XPlane, fromXplane(state), now);
 }
 
+void Controller::received(const protocol::XplaneNearby& nearby) {
+    if (active_ != Sim::XPlane || !held(ownership_)) return;
+    nearby_.clear();
+    for (const protocol::NearbyAircraft& a : nearby.aircraft)
+        nearby_.push_back({.callsign = a.callsign,
+                           .type = a.aircraftType,
+                           .headingDeg = a.headingDeg,
+                           .rangeM = a.rangeM,
+                           .bearingDeg = a.bearingDeg,
+                           .altM = a.altM,
+                           .phase = fromWire(a.phase)});
+}
+
 std::vector<std::string> Controller::received(Sim from, const sim::Report& report, Clock::time_point now) {
     auto out = heardFrom(from, report, now);
     tellEuroScope(out);
@@ -1051,6 +1064,7 @@ std::vector<std::string> Controller::heardFrom(Sim from, const sim::Report& repo
     }
     if (from != active_) return out;
     if (report.view) simView_ = report.view;
+    gaze_ = report.gaze;
     // Reports about an earlier acquire are stale (ADR 0011 rule 3).
     if (report.acquireId == acquireId_) {
         if (report.lastRejection && (!seenRejection_ || *report.lastRejection > *seenRejection_)) {
@@ -1066,7 +1080,8 @@ std::vector<std::string> Controller::heardFrom(Sim from, const sim::Report& repo
         press(presses, shown, out);
     }
     neighbours_ = report.neighbours;
-    nearby_ = report.nearby;
+    if (report.nearby) nearby_ = *report.nearby;
+    if (!held(ownership_)) nearby_.clear();
     if (report.target && report.target->altM)
         trends_.heard(report.target->callsign, *report.target->altM, now);
     for (const sim::Neighbour& n : neighbours_)
@@ -1151,6 +1166,37 @@ void Controller::restoreLabels(const std::string& settings) {
                                 console::LabelMode::All})
             if (modeName(mode) == word) label_ = mode;
     }
+}
+
+void Controller::setMap(const protocol::UiMap& map, std::vector<std::string>& out) {
+    const auto& ranges = map.rangesNm;
+    const auto usable = [](double nm) { return nm >= kShortestMapNm && nm <= kLongestMapNm; };
+    // Each longer than the one before, which leaves out two alike.
+    const bool ordered = std::ranges::adjacent_find(ranges, std::ranges::greater_equal{}) == ranges.end();
+    if (ranges.size() != kMapRanges || !std::ranges::all_of(ranges, usable) || !ordered ||
+        std::ranges::find(ranges, map.rangeNm) == ranges.end()) {
+        out.push_back("the map's ranges must be four different distances from 0.5 to 40 NM");
+        return;
+    }
+    map_ = map;
+}
+
+std::string Controller::mapSettings() const {
+    std::string text;
+    for (const double nm : map_.rangesNm) text += typed(nm) + " ";
+    return text + typed(map_.rangeNm) + (map_.shown ? " shown" : " hidden");
+}
+
+void Controller::restoreMap(const std::string& settings) {
+    std::istringstream words(settings);
+    protocol::UiMap map = map_;
+    map.rangesNm.assign(kMapRanges, 0);
+    for (double& nm : map.rangesNm) words >> nm;
+    std::string shown;
+    if (!(words >> map.rangeNm >> shown)) return;
+    map.shown = shown != "hidden";
+    std::vector<std::string> refused;
+    setMap(map, refused);
 }
 
 std::vector<std::string> Controller::labelsMissing() {
@@ -1288,6 +1334,12 @@ bool Controller::nearbyWanted() const {
     return (windowShown_ ||
             std::any_of(decks_.begin(), decks_.end(), [](const Deck& d) { return d.alive && d.nearby; })) &&
            std::holds_alternative<own::Tracking>(ownership_);
+}
+
+std::optional<double> Controller::nearbyNm() const {
+    if (!nearbyWanted()) return std::nullopt;
+    const bool mapped = windowShown_ && map_.shown;
+    return std::max(kNearbyNm, mapped ? map_.rangeNm * kMapReach : 0);
 }
 
 bool Controller::routesWanted() const {
@@ -1471,7 +1523,7 @@ std::vector<std::string> Controller::tick(Clock::time_point now) {
         if (deck.alive && now - deck.heardAt > kDeckSilence) deckClosed(which);
     }
     // The camera may have been taken or lost since the last intent.
-    if (nearbyWanted() != intent_.nearby.value_or(false)) refresh();
+    if (nearbyNm() != intent_.nearbyNm) refresh();
     return out;
 }
 
@@ -1661,7 +1713,7 @@ std::optional<protocol::DeckStatus> Controller::deckStatus(Clock::time_point now
         next.views.push_back({.headingDeg = v.headingDeg, .icao = v.icao, .name = v.name});
     if (nearbyWanted())
         for (const sim::Nearby& n : nearby_)
-            if (next.nearby.size() < kDeckMaxNearby)
+            if (next.nearby.size() < kDeckMaxNearby && n.rangeM <= kNearbyNm * kMetresPerNm)
                 next.nearby.push_back(
                     {.aircraftType = n.type,
                      .callsign = n.callsign,
@@ -1677,7 +1729,10 @@ std::optional<protocol::DeckStatus> Controller::deckStatus(Clock::time_point now
 }
 
 void Controller::windowShown(bool shown) {
-    if (shown && !windowShown_) uiSent_.reset();
+    if (shown && !windowShown_) {
+        uiSent_.reset();
+        uiNearbyAt_.reset();
+    }
     windowShown_ = shown;
 }
 
@@ -1695,6 +1750,7 @@ std::vector<std::string> Controller::received(const protocol::UiRequest& r, Cloc
         }
     }
     if (r.press) turn(r.press->lookRight, r.press->lookUp, r.press->zoomIn, out);
+    if (r.map) setMap({.rangeNm = r.map->rangeNm, .rangesNm = r.map->rangesNm, .shown = r.map->shown}, out);
     uiAnswer_ = protocol::UiAnswer{.id = r.id, .lines = out};
     if (r.command) out.insert(out.begin(), "Window: " + *r.command);
     return out;
@@ -1721,6 +1777,7 @@ std::optional<protocol::UiState> Controller::uiState(Clock::time_point now, cons
         .labelNote = labelNote_,
         .labelStyle = labelsRadar() ? protocol::LabelStyle::RADAR : protocol::LabelStyle::CARD,
         .lost = std::nullopt,
+        .map = map_,
         .moved = nudgeRightSteps_ != 0 || nudgeUpSteps_ != 0,
         .nearby = {},
         .night = clock && nightInSim(*clock),
@@ -1738,9 +1795,16 @@ std::optional<protocol::UiState> Controller::uiState(Clock::time_point now, cons
     const auto known = [](std::string_view code) {
         return code.empty() || code.size() > 4 ? std::nullopt : std::optional(std::string(code));
     };
-    if (at)
-        next.cameraAt =
-            protocol::UiCameraAt{.headingDeg = at->headingDeg, .latDeg = at->latDeg, .lonDeg = at->lonDeg};
+    if (at) {
+        // Rounded: while it follows an aircraft they change with every frame.
+        const sim::Gaze gaze = gaze_.value_or(
+            sim::Gaze{at->headingDeg, rig::viewWidthDeg(rig::kViewWidthPerRange, shownZoom().value_or(1))});
+        next.cameraAt = protocol::UiCameraAt{
+            .headingDeg = std::fmod(std::fmod(std::round(gaze.headingDeg), 360) + 360, 360),
+            .latDeg = at->latDeg,
+            .lonDeg = at->lonDeg,
+            .widthDeg = std::max(0.5, std::round(gaze.widthDeg * 2) / 2)};
+    }
     if (const auto f = deckFollowing()) {
         next.following = protocol::UiFollowing{.aircraftType = f->aircraftType,
                                                .altitudeFt = std::nullopt,
@@ -1768,22 +1832,29 @@ std::optional<protocol::UiState> Controller::uiState(Clock::time_point now, cons
                               .lonDeg = v.lonDeg,
                               .name = v.name});
     }
-    if (nearbyWanted())
-        for (const sim::Nearby& n : nearby_) {
-            if (next.nearby.size() == kDeckMaxNearby) break;
-            // A plan's type wins over the sim's, as for the labels.
-            const vatsim::Plan* filed = plan ? plan(n.callsign) : nullptr;
-            const auto type = filed ? known(filed->aircraftType) : std::nullopt;
-            next.nearby.push_back(
-                {.aircraftType = type ? type : n.type,
-                 .altitudeFt = shownFeet(n.altM),
-                 .callsign = n.callsign,
-                 .destination = filed ? known(filed->destination) : std::nullopt,
-                 .distanceNm = shownNm(n.rangeM),
-                 .headingDeg = n.headingDeg ? std::optional(wholeHeading(*n.headingDeg)) : std::nullopt,
-                 .origin = filed ? known(filed->origin) : std::nullopt,
-                 .phase = sim::wirePhase(n.phase)});
-        }
+    // They move all the time, and need not make a new state each time.
+    if (!nearbyWanted())
+        uiNearby_.clear();
+    else if (!uiNearbyAt_ || uiNearby_.empty() || now - *uiNearbyAt_ >= kUiNearbyEvery) {
+        uiNearby_ = nearby_;
+        uiNearbyAt_ = now;
+    }
+    for (const sim::Nearby& n : uiNearby_) {
+        if (next.nearby.size() == kDeckMaxNearby) break;
+        // A plan's type wins over the sim's, as for the labels.
+        const vatsim::Plan* filed = plan ? plan(n.callsign) : nullptr;
+        const auto type = filed ? known(filed->aircraftType) : std::nullopt;
+        next.nearby.push_back(
+            {.aircraftType = type ? type : n.type,
+             .altitudeFt = shownFeet(n.altM),
+             .bearingDeg = std::round(n.bearingDeg * 10) / 10,
+             .callsign = n.callsign,
+             .destination = filed ? known(filed->destination) : std::nullopt,
+             .distanceNm = std::round(n.rangeM / kMetresPerNm * 100) / 100,
+             .headingDeg = n.headingDeg ? std::optional(wholeHeading(*n.headingDeg)) : std::nullopt,
+             .origin = filed ? known(filed->origin) : std::nullopt,
+             .phase = sim::wirePhase(n.phase)});
+    }
     if (uiSent_ && link::encode(next) == link::encode(*uiSent_)) return std::nullopt;
     if (uiSent_) ++next.seq;
     uiSent_ = std::move(next);
@@ -2089,6 +2160,7 @@ void Controller::gone(std::vector<std::string>& out) {
                   (wasHolding ? " stopped answering: camera lost" : " stopped answering"));
     // MSFS, if it is the one that went quiet, is no longer alive, so says nothing here.
     simView_.reset();
+    gaze_.reset();
     active_ = idleSim_;
     if (heard(Sim::Msfs).alive) out.emplace_back("using MSFS");
 }
@@ -2202,6 +2274,7 @@ sim::Report fromXplane(const protocol::XplaneState& state) {
             break;
     }
     r.view = state.view;
+    if (state.gaze) r.gaze = sim::Gaze{state.gaze->headingDeg, state.gaze->widthDeg};
     r.target = state.target;
     r.keys = state.keys;
     if (state.others)
@@ -2212,14 +2285,6 @@ sim::Report fromXplane(const protocol::XplaneState& state) {
                                     .rangeM = a.rangeM,
                                     .seenAt = {a.rightShare, a.upShare},
                                     .zoom = state.others->zoom});
-    if (state.nearby)
-        for (const protocol::NearbyAircraft& a : *state.nearby)
-            r.nearby.push_back({.callsign = a.callsign,
-                                .type = a.aircraftType,
-                                .headingDeg = a.headingDeg,
-                                .rangeM = a.rangeM,
-                                .altM = a.altM,
-                                .phase = fromWire(a.phase)});
     return r;
 }
 
@@ -2241,7 +2306,7 @@ void Controller::refresh() {
     const auto followed = session_.followed();
     next.target = followed ? std::optional(followed->value()) : std::nullopt;
     next.others = othersWanted(label_);
-    next.nearby = nearbyWanted() ? std::optional(true) : std::nullopt;
+    next.nearbyNm = nearbyNm();
     if (sameContent(next, intent_)) return;
     next.seq = intent_.seq + 1;
     intent_ = std::move(next);

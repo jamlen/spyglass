@@ -70,6 +70,14 @@ inline constexpr Clock::duration kDeckStatusResend = std::chrono::seconds(1);
 inline constexpr Clock::duration kDeckStatusEvery = std::chrono::milliseconds(100);
 /// The shortest gap between the states sent to Spyglass's window (ADR 0021 rule 4).
 inline constexpr Clock::duration kUiStateEvery = std::chrono::milliseconds(100);
+/// How often the window is told where the aircraft nearby are.
+inline constexpr Clock::duration kUiNearbyEvery = std::chrono::seconds(1);
+/// How far from the camera aircraft are listed, in nautical miles, unless the window's map shows more.
+inline constexpr double kNearbyNm = 10;
+/// The map's edge, in times its range (ADR 0021 rule 8); and how many ranges it has, and from where to where.
+inline constexpr double kMapReach = 1.5;
+inline constexpr std::size_t kMapRanges = 4;
+inline constexpr double kShortestMapNm = 0.5, kLongestMapNm = 40;
 /// The most aircraft a deck or the window is told of: the schema's limit.
 inline constexpr std::size_t kDeckMaxNearby = 60;
 
@@ -123,6 +131,9 @@ class Controller {
 
     /// Takes in the X-Plane plugin's report, and returns the notices it causes.
     std::vector<std::string> received(const protocol::XplaneState& state, Clock::time_point now);
+
+    /// X-Plane's plugin said which aircraft are near the camera.
+    void received(const protocol::XplaneNearby& nearby);
 
     /// Takes in a report from `from`, and returns the notices it causes. MSFS is used until the X-Plane
     /// plugin answers; then X-Plane is, until the plugin goes quiet. Reports from the other sim only keep
@@ -244,6 +255,15 @@ class Controller {
     /// and the Stream Deck or the window shows them.
     bool nearbyWanted() const;
 
+    /// How far from the camera to look for them, in nautical miles; nothing while they aren't wanted.
+    std::optional<double> nearbyNm() const;
+
+    /// The window's map, as in "1 3 5 10 3 shown", to keep between runs: its ranges, the one picked, and
+    /// whether it shows.
+    std::string mapSettings() const;
+    /// Takes them from the run before. What isn't as `mapSettings` writes it is left out.
+    void restoreMap(const std::string& settings);
+
     /// Whether the window shows aircraft near the camera, and so their routes from VATSIM's data.
     bool routesWanted() const;
 
@@ -306,6 +326,7 @@ class Controller {
     std::vector<std::string> defaultView(const console::ViewRef& ref);
     std::vector<std::string> deleteView(const console::ViewRef& ref);
     std::vector<std::string> undeleteView();
+    void setMap(const protocol::UiMap& map, std::vector<std::string>& out);
     struct Found {
         session::Icao icao;
         session::View view;
@@ -411,6 +432,7 @@ class Controller {
     sim::Sim active_ = idleSim_;
     std::array<Heard, 2> heard_{};
     std::optional<protocol::View> simView_;
+    std::optional<sim::Gaze> gaze_;
     std::optional<Clock::time_point> seenRejection_;
     std::optional<protocol::TargetReport> lastTarget_;
     // The named views (issue #44), whether they changed since last written, and the airport last named.
@@ -435,6 +457,10 @@ class Controller {
     std::vector<sim::Neighbour> neighbours_;
     // The aircraft near the camera in any direction, likewise.
     std::vector<sim::Nearby> nearby_;
+    // Those the window was told of last, and when.
+    std::vector<sim::Nearby> uiNearby_;
+    std::optional<Clock::time_point> uiNearbyAt_;
+    protocol::UiMap map_{.rangeNm = 3, .rangesNm = {1, 3, 5, 10}, .shown = true};
     // The view removed last, for `position undo`, its place in the list, and whether it was marked as the
     // default.
     struct Removed {

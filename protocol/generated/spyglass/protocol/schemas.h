@@ -1516,12 +1516,13 @@ inline constexpr const char* intent = R"schema({
       "title": "Others",
       "description": "Which other aircraft near the camera to report, for their labels: those not parked, or all; absent: none (ADR 0015)."
     },
-    "nearby": {
+    "nearbyNm": {
       "type": [
-        "boolean",
+        "number",
         "null"
       ],
-      "description": "Whether to report the aircraft near the camera in any direction, for the Stream Deck (ADR 0022); absent: no."
+      "exclusiveMinimum": 0,
+      "description": "How far from the camera, in nautical miles, to look for aircraft in any direction for `xplaneNearby`; absent: don't."
     }
   },
   "required": [
@@ -1776,6 +1777,47 @@ inline constexpr const char* uiRequest = R"schema({
           "type": "null"
         }
       ]
+    },
+    "map": {
+      "description": "How the map is to be, all of it; null: as it is.",
+      "anyOf": [
+        {
+          "type": "object",
+          "title": "UiNewMap",
+          "description": "The map (ADR 0021 rule 8).",
+          "properties": {
+            "shown": {
+              "type": "boolean"
+            },
+            "rangesNm": {
+              "type": "array",
+              "minItems": 4,
+              "maxItems": 4,
+              "items": {
+                "type": "number",
+                "minimum": 0.5,
+                "maximum": 40
+              },
+              "description": "The ranges to pick from, the shortest first, no two alike."
+            },
+            "rangeNm": {
+              "type": "number",
+              "minimum": 0.5,
+              "maximum": 40,
+              "description": "The one picked: one of `rangesNm`."
+            }
+          },
+          "required": [
+            "shown",
+            "rangesNm",
+            "rangeNm"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "null"
+        }
+      ]
     }
   },
   "required": [
@@ -1783,7 +1825,8 @@ inline constexpr const char* uiRequest = R"schema({
     "type",
     "id",
     "command",
-    "press"
+    "press",
+    "map"
   ],
   "additionalProperties": false
 }
@@ -1861,13 +1904,20 @@ inline constexpr const char* uiState = R"schema({
           "type": "number",
           "minimum": 0,
           "exclusiveMaximum": 360,
-          "description": "The view's heading when it follows no aircraft; following one, it faces the aircraft."
+          "description": "Where it looks now, to 1 degree, whatever it follows."
+        },
+        "widthDeg": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "maximum": 180,
+          "description": "The angle its picture is wide, to 0.5 degrees: smaller when zoomed in."
         }
       },
       "required": [
         "latDeg",
         "lonDeg",
-        "headingDeg"
+        "headingDeg",
+        "widthDeg"
       ],
       "additionalProperties": false
     },
@@ -2101,7 +2151,7 @@ inline constexpr const char* uiState = R"schema({
     "nearby": {
       "type": "array",
       "maxItems": 60,
-      "description": "The aircraft near the held camera, in any direction, the nearest first.",
+      "description": "The aircraft near the held camera, in any direction, the nearest first, and those on stand after the others.",
       "items": {
         "type": "object",
         "title": "UiAircraft",
@@ -2173,6 +2223,12 @@ inline constexpr const char* uiState = R"schema({
             ],
             "maxLength": 4,
             "description": "Where it flies to."
+          },
+          "bearingDeg": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 360,
+            "description": "Its true bearing from the camera."
           }
         },
         "required": [
@@ -2183,7 +2239,8 @@ inline constexpr const char* uiState = R"schema({
           "phase",
           "altitudeFt",
           "origin",
-          "destination"
+          "destination",
+          "bearingDeg"
         ],
         "additionalProperties": false
       }
@@ -2231,6 +2288,39 @@ inline constexpr const char* uiState = R"schema({
     "night": {
       "type": "boolean",
       "description": "Whether it is night in the sim, where the camera is. False if that isn't known."
+    },
+    "map": {
+      "type": "object",
+      "title": "UiMap",
+      "description": "The map (ADR 0021 rule 8).",
+      "properties": {
+        "shown": {
+          "type": "boolean"
+        },
+        "rangesNm": {
+          "type": "array",
+          "minItems": 4,
+          "maxItems": 4,
+          "items": {
+            "type": "number",
+            "minimum": 0.5,
+            "maximum": 40
+          },
+          "description": "The ranges to pick from, the shortest first, no two alike."
+        },
+        "rangeNm": {
+          "type": "number",
+          "minimum": 0.5,
+          "maximum": 40,
+          "description": "The one picked: one of `rangesNm`."
+        }
+      },
+      "required": [
+        "shown",
+        "rangesNm",
+        "rangeNm"
+      ],
+      "additionalProperties": false
     }
   },
   "required": [
@@ -2258,7 +2348,8 @@ inline constexpr const char* uiState = R"schema({
     "at",
     "views",
     "nearby",
-    "answer"
+    "answer",
+    "map"
   ],
   "additionalProperties": false
 }
@@ -2335,6 +2426,103 @@ inline constexpr const char* xplaneLabels = R"schema({
     "seq",
     "night",
     "flights"
+  ]
+}
+)schema";
+
+/// `xplane-nearby.schema.json`, for validating messages against it.
+inline constexpr const char* xplaneNearby = R"schema({
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "xplane-nearby.schema.json",
+  "title": "XplaneNearby",
+  "description": "X-Plane plugin to app: the aircraft near the camera in any direction, about once a second while the intent asks for them and the camera is held (ADR 0021 rule 8, ADR 0022). On its own, as `xplaneState` has no room for this many.",
+  "type": "object",
+  "properties": {
+    "v": {
+      "type": "integer",
+      "const": 2
+    },
+    "type": {
+      "type": "string",
+      "const": "xplaneNearby"
+    },
+    "aircraft": {
+      "type": "array",
+      "maxItems": 60,
+      "description": "The nearest first, and those on stand after the others. Where there are too many, the last are left out.",
+      "items": {
+        "type": "object",
+        "title": "NearbyAircraft",
+        "properties": {
+          "callsign": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 16
+          },
+          "aircraftType": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "minLength": 2,
+            "maxLength": 4,
+            "description": "Its ICAO type designator; absent if the sim doesn't give it."
+          },
+          "headingDeg": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "description": "Its true heading; absent if not known."
+          },
+          "rangeM": {
+            "type": "number",
+            "minimum": 0,
+            "description": "From the camera."
+          },
+          "altM": {
+            "type": "number",
+            "description": "Its height above mean sea level."
+          },
+          "phase": {
+            "description": "taxi: on the ground, and has moved in the last 5 minutes. stand: on the ground otherwise. departing: on the ground, faster than 30 kt, and hasn't just landed. approach: coming down below 4,000 ft above the ground, or levelled off since, and until it slows down once landed. flying: any other in the air. Absent or null if its height isn't known.",
+            "anyOf": [
+              {
+                "title": "AircraftPhase",
+                "type": "string",
+                "enum": [
+                  "stand",
+                  "taxi",
+                  "departing",
+                  "approach",
+                  "flying"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "bearingDeg": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 360,
+            "description": "Its true bearing from the camera."
+          }
+        },
+        "required": [
+          "callsign",
+          "rangeM",
+          "bearingDeg",
+          "altM"
+        ]
+      }
+    }
+  },
+  "required": [
+    "v",
+    "type",
+    "aircraft"
   ]
 }
 )schema";
@@ -2622,75 +2810,31 @@ inline constexpr const char* xplaneState = R"schema({
         }
       ]
     },
-    "nearby": {
+    "gaze": {
       "type": [
-        "array",
+        "object",
         "null"
       ],
-      "maxItems": 20,
-      "description": "The aircraft near the camera in any direction, when the intent asks for them and the camera is held, the nearest first, and those on stand after the others (ADR 0022).",
-      "items": {
-        "type": "object",
-        "title": "NearbyAircraft",
-        "properties": {
-          "callsign": {
-            "type": "string",
-            "minLength": 1,
-            "maxLength": 16
-          },
-          "aircraftType": {
-            "type": [
-              "string",
-              "null"
-            ],
-            "minLength": 2,
-            "maxLength": 4,
-            "description": "Its ICAO type designator; absent if the sim doesn't give it."
-          },
-          "headingDeg": {
-            "type": [
-              "number",
-              "null"
-            ],
-            "description": "Its true heading; absent if not known."
-          },
-          "rangeM": {
-            "type": "number",
-            "minimum": 0,
-            "description": "From the camera."
-          },
-          "altM": {
-            "type": [
-              "number",
-              "null"
-            ],
-            "description": "Its height above mean sea level. Absent or null from a plugin that doesn't say."
-          },
-          "phase": {
-            "description": "taxi: on the ground, and has moved in the last 5 minutes. stand: on the ground otherwise. departing: on the ground, faster than 30 kt, and hasn't just landed. approach: coming down below 4,000 ft above the ground, or levelled off since, and until it slows down once landed. flying: any other in the air. Absent or null if its height isn't known.",
-            "anyOf": [
-              {
-                "title": "AircraftPhase",
-                "type": "string",
-                "enum": [
-                  "stand",
-                  "taxi",
-                  "departing",
-                  "approach",
-                  "flying"
-                ]
-              },
-              {
-                "type": "null"
-              }
-            ]
-          }
+      "title": "XplaneGaze",
+      "description": "Where the held camera looks in this frame, with what it follows, the nudge and any swing in it; absent while it isn't held, and from an older plugin.",
+      "properties": {
+        "headingDeg": {
+          "type": "number",
+          "minimum": 0,
+          "exclusiveMaximum": 360,
+          "description": "True."
         },
-        "required": [
-          "callsign",
-          "rangeM"
-        ]
-      }
+        "widthDeg": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "maximum": 180,
+          "description": "The angle the picture is wide."
+        }
+      },
+      "required": [
+        "headingDeg",
+        "widthDeg"
+      ]
     }
   },
   "required": [

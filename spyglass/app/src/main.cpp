@@ -316,6 +316,9 @@ int run(const std::shared_ptr<spdlog::logger>& log, Shared* window) {
     const store::SettingFile labelFile(dataDir() / "label-style.txt");
     if (const auto kept = labelFile.load()) controller.restoreLabels(*kept);
     std::string savedLabels = controller.labelSettings();
+    const store::SettingFile mapFile(dataDir() / "map.txt");
+    if (const auto kept = mapFile.load()) controller.restoreMap(*kept);
+    std::string savedMap = controller.mapSettings();
     std::optional<std::pair<sim::Sim, bool>> labelInPicture;
     vatsim::Lookup plans;
     vatsim::Download download;
@@ -386,11 +389,13 @@ int run(const std::shared_ptr<spdlog::logger>& log, Shared* window) {
             auto lines = controller.received(sim::Sim::Msfs, *report, now);
             notices.insert(notices.end(), lines.begin(), lines.end());
         }
-        xplane.drain<protocol::XplaneState>(link::parseXplaneState, "X-Plane plugin", notices,
-                                            [&](protocol::XplaneState state, udp::Peer) {
-                                                auto lines = controller.received(state, now);
-                                                notices.insert(notices.end(), lines.begin(), lines.end());
-                                            });
+        xplane.drain<link::FromXplane>(
+            link::parseFromXplane, "X-Plane plugin", notices, [&](link::FromXplane message, udp::Peer) {
+                if (const auto* nearby = std::get_if<protocol::XplaneNearby>(&message))
+                    return controller.received(*nearby);
+                auto lines = controller.received(std::get<protocol::XplaneState>(message), now);
+                notices.insert(notices.end(), lines.begin(), lines.end());
+            });
         euroScope.drain<protocol::EsRequest>(link::parseEsRequest, "EuroScope plugin", notices,
                                              [&](protocol::EsRequest request, udp::Peer from) {
                                                  auto lines = controller.received(request, now, from.port);
@@ -469,7 +474,9 @@ int run(const std::shared_ptr<spdlog::logger>& log, Shared* window) {
         const bool msfs = controller.activeSim() == sim::Sim::Msfs;
         const auto clock = std::chrono::floor<std::chrono::seconds>(std::chrono::system_clock::now());
         const bool night = controller.labelsNight(clock);
-        msfsLink.wantNeighbours(msfs && controller.neighboursWanted(), msfs && controller.nearbyWanted());
+        const auto nearbyNm = msfs ? controller.nearbyNm() : std::nullopt;
+        msfsLink.wantNeighbours(msfs && controller.neighboursWanted(),
+                                nearbyNm ? std::optional(*nearbyNm * 1852) : std::nullopt);
         msfsLink.wantPanel(msfs && controller.labelsWanted(), now);
         const bool inPicture =
             controller.labelsRadar()
@@ -519,6 +526,10 @@ int run(const std::shared_ptr<spdlog::logger>& log, Shared* window) {
         if (const auto labels = controller.labelSettings(); labels != savedLabels) {
             savedLabels = labels;
             if (const auto error = labelFile.save(labels)) log->error("[APP-LABEL-SAVE] {}", error->detail);
+        }
+        if (const auto map = controller.mapSettings(); map != savedMap) {
+            savedMap = map;
+            if (const auto error = mapFile.save(map)) log->error("[APP-MAP-SAVE] {}", error->detail);
         }
         if (controller.quitting()) break;
         std::this_thread::sleep_for(kLoopEvery);
