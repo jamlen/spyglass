@@ -4,9 +4,10 @@ import type { UIAircraft, UILog, UILogLine, UIMap, UIState, UIView } from '../..
 import { tools } from './dom';
 import { openMap } from './map';
 import { current, settings, type Setting } from './settings';
+import { openTheme, type ThemeHost } from './theme';
 import { distance, headline, isAlert, links, note, noPlanes, phases, viewName } from './words';
 
-export interface Host {
+export interface Host extends ThemeHost {
   /** Asks Spyglass for a command, and gives the request's id. */
   ask(command: string): number;
   /** Asks Spyglass for the map to be like this. */
@@ -180,6 +181,7 @@ export function openPage(doc: Document, host: Host) {
   };
   const steps = at('map-menu');
   steps.querySelector('.open')!.addEventListener('click', (event) => openMenu(steps, event.currentTarget as HTMLElement));
+  const showTheme = openTheme(doc, host, openMenu, closeMenus);
   const updates = settings.map((setting) => showSetting(setting));
 
   function showSetting(setting: Setting) {
@@ -295,7 +297,7 @@ export function openPage(doc: Document, host: Host) {
 
   function showState(s: UIState) {
     state = s;
-    doc.documentElement.classList.toggle('night', s.night);
+    showTheme(s.theme);
     showCamera(s);
     showViews(s);
     showPlanes(s);
