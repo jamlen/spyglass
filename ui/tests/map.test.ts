@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { fromCamera, nearest, readRanges } from '../src/map';
+import { fromCamera, nearest, readRanges, withTags } from '../src/map';
 
 test('four ranges are taken in any order, and nothing else is', () => {
   assert.deepEqual(readRanges(['10', '0.5', ' 3 ', '2,5']), [0.5, 2.5, 3, 10]);
@@ -15,4 +15,9 @@ test('a view is where it is from the camera', () => {
   const near = (point: { x: number; y: number }, x: number, y: number) => assert.ok(Math.hypot(point.x - x, point.y - y) < 0.01, JSON.stringify(point));
   near(fromCamera({ latDeg: 60, lonDeg: 10 }, { latDeg: 60.05, lonDeg: 10.1 }), 3, 3);
   near(fromCamera({ latDeg: 0, lonDeg: 179.99 }, { latDeg: 0, lonDeg: -179.99 }), 1.2, 0);
+});
+test('a callsign that would cover another is left out', () => {
+  const mark = (callsign: string, x: number, y: number) => ({ callsign, spot: { x, y } });
+  const marks = [mark('BAW178', 0, 0), mark('EIN15K', 30, 5), mark('UAE4', 30, 40), mark('DLH9', 90, 5)];
+  assert.deepEqual([...withTags(marks)].map((m) => m.callsign), ['BAW178', 'UAE4', 'DLH9']);
 });

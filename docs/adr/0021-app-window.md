@@ -86,6 +86,8 @@ What each system offers for showing a web page in a program's own window:
    - The followed aircraft waits at the map's edge when it is further out.
    - From 8 NM up, parked aircraft lose their callsigns, which would pile up on
      each other.
+   - A callsign that would cover another is left out until the mouse is on its
+     aircraft. The followed one comes first, then those in the air.
    - How far away Spyglass follows an aircraft is a setting of its own, the
      same as the `range` command.
 9. **The terminal stays, as `spyglass --console`**, with every command.

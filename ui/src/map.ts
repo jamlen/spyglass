@@ -39,6 +39,18 @@ export function readRanges(typed: string[]): UIMap['rangesNm'] | undefined {
 export const nearest = (ranges: number[], rangeNm: number) =>
   ranges.reduce((best, nm) => (Math.abs(nm - rangeNm) < Math.abs(best - rangeNm) ? nm : best));
 
+/** Which of the marks can have their callsign under them without covering another's: the first ones win. */
+export function withTags<T extends { spot: Point; callsign: string }>(marks: T[]): Set<T> {
+  const shown = new Set<T>();
+  const wide = (mark: T) => mark.callsign.length * 9; // about, in pixels
+  for (const mark of marks) {
+    const covers = [...shown].some((other) =>
+      Math.abs(other.spot.y - mark.spot.y) < 14 && Math.abs(other.spot.x - mark.spot.x) < (wide(other) + wide(mark)) / 2 + 2);
+    if (!covers) shown.add(mark);
+  }
+  return shown;
+}
+
 export interface MapHost {
   /** Asks Spyglass for a command. */
   ask(command: string): void;
@@ -129,7 +141,7 @@ export function openMap(doc: Document, host: MapHost) {
     }, (mark, { spot }) => place(mark, spot));
 
     let line = '';
-    const planes: { plane: UIAircraft; spot: Point; followed: boolean }[] = [];
+    const planes: { plane: UIAircraft; callsign: string; spot: Point; followed: boolean }[] = [];
     for (const plane of s.nearby) {
       const spot = byBearing(plane.bearingDeg, plane.distanceNm * scale);
       const followed = plane.callsign === s.following?.callsign;
@@ -137,7 +149,7 @@ export function openMap(doc: Document, host: MapHost) {
       const over = Math.max(1, Math.abs(spot.x) / (half.x - 24), Math.abs(spot.y) / (half.y - 30));
       if (!followed && (!onMap(spot) || plane.distanceNm > rangeNm * kReach)) continue;
       const shownAt = { x: spot.x / over, y: spot.y / over };
-      planes.push({ plane, followed, spot: followed ? shownAt : spot });
+      planes.push({ plane, followed, callsign: plane.callsign, spot: followed ? shownAt : spot });
       const away = Math.hypot(shownAt.x, shownAt.y);
       if (followed && away > 50) {
         const from = byBearing(plane.bearingDeg, 18);
@@ -146,14 +158,21 @@ export function openMap(doc: Document, host: MapHost) {
       }
     }
     drawing.querySelector('.line')!.setAttribute('d', line);
-    fill(at('map-planes'), planes, ({ plane }) => plane.callsign, createPlane, (mark, { plane, spot, followed }) => {
+    // The followed one's first, then those in the air, the nearest first.
+    const rank = ({ plane, followed }: (typeof planes)[number]) => (followed ? 0 : onGround(plane.phase) ? 2 : 1);
+    const tagged = withTags(planes
+      .filter(({ plane, followed }) => followed || !onGround(plane.phase) || rangeNm < kFarNm)
+      .sort((a, b) => rank(a) - rank(b)));
+    fill(at('map-planes'), planes, ({ plane }) => plane.callsign, createPlane, (mark, item) => {
+      const { plane, spot, followed } = item;
       const parked = onGround(plane.phase);
       mark.toggleAttribute('aria-current', followed);
       mark.classList.toggle('grounded', parked);
       place(mark, spot);
       mark.querySelector('path')!.setAttribute('transform', `rotate(${plane.headingDeg ?? 0})`);
       const [, tag] = mark.children;
-      say(tag!, followed || !parked || rangeNm < kFarNm ? plane.callsign : '');
+      say(tag!, plane.callsign);
+      mark.classList.toggle('untagged', !tagged.has(item));
       const about = [plane.aircraftType, height(plane.altitudeFt, plane.phase)].filter(Boolean).join(', ');
       const tip = `${followed ? 'Stop following' : 'Follow'} ${plane.callsign}${about && ` (${about})`}`;
       if (mark.title !== tip) mark.ariaLabel = mark.title = tip;

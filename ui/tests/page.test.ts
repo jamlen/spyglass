@@ -172,7 +172,7 @@ test('the map shows the aircraft and views on it, and a click asks for them', ()
   const nearby = [aircraft('BAW178', { bearingDeg: 0, distanceNm: 9 }), aircraft('EIN15K'), aircraft('FAR1', { distanceNm: 9 }), aircraft('DLH9', { phase: 'stand', distanceNm: 1 })];
   const views = [view('EGLL', 'tower'), { ...view('EGLL', 'north'), latDeg: 51.49 }, view('EGLL', 'beside'), { ...view('EGKK', 'pier'), latDeg: 51.15 }];
   const p = open({ cameraAt, nearby, views, following: following() });
-  assert.deepEqual(p.texts('.plane span'), ['BAW178', 'EIN15K', 'DLH9']); // the followed one at the edge
+  assert.deepEqual(p.texts('.plane:not(.untagged) span'), ['BAW178', 'EIN15K', 'DLH9']); // the followed one at the edge
   assert.equal(p.$('.plane[aria-current]').style.transform, 'translate(0px, -190px)');
   p.$('.plane[aria-current]').click();
   p.$('.plane:nth-child(2)').click();
@@ -180,7 +180,7 @@ test('the map shows the aircraft and views on it, and a click asks for them', ()
   assert.equal(p.document.querySelectorAll('.spot').length, 1);
   assert.deepEqual(p.asked, ['none', 'track EIN15K', 'position load EGLL north']);
   p.show({ cameraAt, nearby, following: following(), map: { shown: true, rangesNm: [1, 3, 5, 10], rangeNm: 10 } });
-  assert.deepEqual(p.texts('.plane span'), ['BAW178', 'EIN15K', 'FAR1', '']);
+  assert.deepEqual(p.texts('.plane:not(.untagged) span'), ['BAW178', 'EIN15K', 'FAR1']);
 });
 test('the map’s range, its ranges and whether it shows are asked for', () => {
   const p = open();
