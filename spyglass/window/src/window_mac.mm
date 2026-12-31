@@ -133,8 +133,20 @@
         [self resize:said == spyglass::window::kSmall];
         return;
     }
+    if (said.starts_with(spyglass::window::kColours)) {
+        [self colourFrame:said.substr(spyglass::window::kColours.size())];
+        return;
+    }
     _events->received(said);
     [self pass];
+}
+
+// The page sees the window's own colours as the system's, so those are only set to what the user chose.
+- (void)colourFrame:(const std::string&)colours {
+    NSAppearanceName name = nil;
+    if (colours.starts_with("light")) name = NSAppearanceNameAqua;
+    if (colours.starts_with("dark")) name = NSAppearanceNameDarkAqua;
+    _window.appearance = name ? [NSAppearance appearanceNamed:name] : nil;
 }
 
 // The window keeps its top left corner.

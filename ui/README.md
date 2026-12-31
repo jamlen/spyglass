@@ -6,9 +6,10 @@ file ([ADR 0021](../docs/adr/0021-app-window.md)). The fonts are the website's.
 
 | File | What it does |
 |---|---|
-| `src/index.html`, `src/style.css` | What is on the page, by day, by night and in a small window |
+| `src/index.html`, `src/style.css` | What is on the page, light, dark and in a small window |
 | `src/page.ts` | Shows what Spyglass sends, and asks for what you pick |
 | `src/map.ts` | The map around the camera, and its ranges |
+| `src/theme.ts` | Light, dark, or as the computer is set |
 | `src/dom.ts` | Makes and changes what is on the page |
 | `src/words.ts` | What the page says |
 | `src/settings.ts` | The settings, and the command that sets each |

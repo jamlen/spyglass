@@ -328,6 +328,9 @@ int run(const std::shared_ptr<spdlog::logger>& log, bool turnWindowOn, Shared& s
     const store::SettingFile mapFile(dataDir() / "map.txt");
     if (const auto kept = mapFile.load()) controller.restoreMap(*kept);
     std::string savedMap = controller.mapSettings();
+    const store::SettingFile themeFile(dataDir() / "theme.txt");
+    if (const auto kept = themeFile.load()) controller.restoreTheme(*kept);
+    std::string savedTheme = controller.themeSetting();
     std::optional<std::pair<sim::Sim, bool>> labelInPicture;
     vatsim::Lookup plans;
     vatsim::Download download;
@@ -531,7 +534,7 @@ int run(const std::shared_ptr<spdlog::logger>& log, bool turnWindowOn, Shared& s
         if (const auto status = controller.browserStatus(now)) browser.send(link::encode(*status));
         if (const auto status = controller.deckStatus(now))
             for (DeckLink& deck : decks) deck.server.send(link::encode(*status));
-        if (const auto state = controller.uiState(now, planOf, clock)) shared.ui.send(*state);
+        if (const auto state = controller.uiState(now, planOf)) shared.ui.send(*state);
         if (const auto views = controller.viewsToSave(); views && canSave && now >= saveRetryAt) {
             if (const auto error = viewFile.save(*views)) {
                 log->error("[APP-VIEW-SAVE] {}", error->detail);
@@ -553,6 +556,10 @@ int run(const std::shared_ptr<spdlog::logger>& log, bool turnWindowOn, Shared& s
         if (const auto map = controller.mapSettings(); map != savedMap) {
             savedMap = map;
             if (const auto error = mapFile.save(map)) log->error("[APP-MAP-SAVE] {}", error->detail);
+        }
+        if (const auto theme = controller.themeSetting(); theme != savedTheme) {
+            savedTheme = theme;
+            if (const auto error = themeFile.save(theme)) log->error("[APP-THEME-SAVE] {}", error->detail);
         }
         if (controller.quitting()) break;
         std::this_thread::sleep_for(kLoopEvery);

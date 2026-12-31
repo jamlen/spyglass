@@ -114,6 +114,10 @@ What each system offers for showing a web page in a program's own window:
     the network would be off until switched on, and each device paired with a
     code, since whoever reaches the page can move the camera. Nothing in the
     first version listens beyond the PC.
+11. **The window is light or dark as the user chooses**, with an icon at its top:
+    Light, Dark or System, which is how the computer is set and the default.
+    Spyglass remembers it, and the window's frame matches. It is apart from
+    `labels day` and `labels night`, which are about the picture in the sim.
 
 ## Alternatives rejected
 
@@ -159,7 +163,7 @@ default until the last.
 2. **The messages.** `uiState` and `uiRequest`, answered by the controller and
    tested on the host.
 3. **The page, without the map:** the camera, the aircraft nearby, the saved
-   views, the settings and the log, by day and by night.
+   views, the settings and the log, light and dark.
 4. **The map**, with Hide map and Show map, and its four ranges.
 5. **Linux in the browser**, and importing and exporting views (ADR 0020).
 6. **The window becomes the default**, with the installers, the help and the
