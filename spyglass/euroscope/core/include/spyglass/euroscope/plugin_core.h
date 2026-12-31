@@ -1,6 +1,7 @@
 #pragma once
 
 #include <chrono>
+#include <cstddef>
 #include <cstdint>
 #include <optional>
 #include <string>
@@ -13,6 +14,10 @@
 /// host. The adapter feeds it typed commands, clicks, the selected aircraft, the app's statuses and
 /// time, sends what `outgoing` returns, and shows the lines it gives.
 namespace spyglass::euroscope {
+
+/// The most aircraft and the longest callsign `transmitting` passes on, as the schema allows.
+inline constexpr std::size_t kMostTransmitting = 16;
+inline constexpr std::size_t kLongestCallsign = 16;
 
 /// The clock the core is driven by.
 using Clock = std::chrono::steady_clock;
@@ -163,6 +168,14 @@ class PluginCore {
     /// app for the label (ADR 0015), at once when it changes; anything that isn't a code is left out.
     void flightPlan(const std::optional<FlightPlan>& plan);
 
+    /// Whether the RDF plugin is loaded in this EuroScope: the voice client then tells it who transmits,
+    /// which the adapter overhears (ADR 0023 rule 9).
+    void rdfLoaded(bool loaded);
+
+    /// The voice client told RDF who transmits now: callsigns with colons between, or nothing. The aircraft
+    /// among them go to the app at once.
+    void transmitting(std::string_view callsigns);
+
     /// Time passed: returns that Spyglass stopped answering, once, when it goes quiet.
     std::vector<std::string> tick(Clock::time_point now);
 
@@ -208,6 +221,8 @@ class PluginCore {
     std::optional<protocol::EsCamera> camera_;
     std::vector<protocol::EsSavedView> views_;
     std::optional<protocol::EsFlight> flight_;
+    // Nothing while RDF isn't loaded.
+    std::optional<std::vector<std::string>> transmitting_;
 };
 
 }  // namespace spyglass::euroscope

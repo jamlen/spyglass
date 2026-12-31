@@ -8,6 +8,7 @@
 #include <stdexcept>
 #include <tuple>
 #include <type_traits>
+#include <utility>
 
 #include "spyglass/label/names.h"
 #include "spyglass/link/link.h"
@@ -918,6 +919,7 @@ std::vector<std::string> Controller::setVoice(const console::Voice& wanted) {
     if (voice_ != on) {
         voices_.forget();
         trackAudio_.reset();
+        voiceFrom_ = VoiceFrom::Unknown;
     }
     voice_ = on;
     chosenOverVoice_ = false;
@@ -934,7 +936,10 @@ std::vector<std::string> Controller::setVoice(const console::Voice& wanted) {
 std::string Controller::voiceText() const {
     if (!voice_) return "off";
     std::string text = "on, " + stayText(voices_.staySeconds());
-    if (trackAudio_) text += *trackAudio_ ? ", TrackAudio connected" : ", TrackAudio not connected";
+    if (trackAudio_)
+        text += voiceFrom() == VoiceFrom::TrackAudio ? ", TrackAudio connected"
+                : voiceFrom() == VoiceFrom::Rdf      ? ", through RDF in EuroScope"
+                                                     : ", TrackAudio not connected";
     if (const auto chosen = voiceWaitsFor()) text += "; waits until you stop following " + chosen->value();
     return text;
 }
@@ -945,14 +950,53 @@ std::optional<rig::Callsign> Controller::voiceWaitsFor() const {
 
 std::vector<std::string> Controller::trackAudio(std::optional<bool> connected) {
     if (!voice_ || !connected || connected == trackAudio_) return {};
-    const bool before = trackAudio_.value_or(false);
     trackAudio_ = connected;
     voices_.forget();
-    std::vector<std::string> out{*connected ? "voice: TrackAudio connected"
-                                 : before   ? "voice: TrackAudio closed: the camera stays where it is"
-                                            : "voice: TrackAudio isn't running on this PC: start it"};
+    auto out = voiceFromChanged();
     tellEuroScope(out);
     return out;
+}
+
+Controller::VoiceFrom Controller::voiceFrom() const {
+    if (!trackAudio_) return VoiceFrom::Unknown;
+    if (*trackAudio_) return VoiceFrom::TrackAudio;
+    const bool rdf = std::ranges::any_of(
+        euroScopes_, [](const auto& es) { return es.second.alive && es.second.transmitting; });
+    return rdf ? VoiceFrom::Rdf : VoiceFrom::Nowhere;
+}
+
+std::vector<std::string> Controller::voiceFromChanged() {
+    if (!voice_ || voiceFrom() == voiceFrom_) return {};
+    const auto before = std::exchange(voiceFrom_, voiceFrom());
+    switch (voiceFrom_) {
+        case VoiceFrom::Unknown:
+            return {};
+        case VoiceFrom::TrackAudio:
+            return {"voice: TrackAudio connected"};
+        case VoiceFrom::Rdf:
+            return {"voice: TrackAudio isn't connected: listening through RDF in EuroScope"};
+        case VoiceFrom::Nowhere:
+            if (before == VoiceFrom::TrackAudio)
+                return {"voice: TrackAudio closed: the camera stays where it is"};
+            if (before == VoiceFrom::Rdf) return {"voice: RDF has gone: the camera stays where it is"};
+            return {"voice: TrackAudio isn't running on this PC: start it"};
+    }
+    throw std::logic_error("[APP-VOICE-FROM] unknown source of voice");
+}
+
+void Controller::transmitting(EuroScope& es, const std::optional<std::vector<std::string>>& next,
+                              Clock::time_point now) {
+    const auto before = std::exchange(es.transmitting, next).value_or(std::vector<std::string>{});
+    const auto after = next.value_or(std::vector<std::string>{});
+    const auto tell = [&](const std::vector<std::string>& in, const std::vector<std::string>& notIn,
+                          bool began) {
+        for (const auto& name : in)
+            if (const auto callsign = rig::Callsign::parse(name);
+                callsign && std::ranges::find(notIn, name) == notIn.end())
+                received(session::Transmission{.callsign = *callsign, .began = began}, now);
+    };
+    tell(before, after, false);
+    tell(after, before, true);
 }
 
 void Controller::received(const session::Transmission& t, Clock::time_point now) {
@@ -1027,6 +1071,10 @@ std::vector<std::string> Controller::received(const protocol::EsRequest& request
     es.alive = true;
     es.heardAt = now;
     es.flight = request.flight;
+    transmitting(es, request.transmitting, now);
+    const auto heard = voiceFromChanged();
+    tellEuroScope(heard);
+    out.insert(out.end(), heard.begin(), heard.end());
     if (!request.request || request.requestId == es.answeredId) return out;
     es.answeredId = request.requestId;
     const auto& r = *request.request;
@@ -1521,10 +1569,14 @@ std::vector<std::string> Controller::tick(Clock::time_point now) {
         if (!es.alive || now - es.heardAt <= kEuroScopeSilence) continue;
         es.alive = false;
         es.flight.reset();
+        transmitting(es, std::nullopt, now);
         // EuroScope is one source however many run, so its target stays while another is heard.
         out.push_back(euroScopes().empty()
                           ? euroScopeGone()
                           : "a EuroScope plugin stopped answering: another is still connected");
+        const auto heard = voiceFromChanged();
+        tellEuroScope(heard);
+        out.insert(out.end(), heard.begin(), heard.end());
     }
     if (browserAlive_ && now - browserHeardAt_ > kBrowserSilence) {
         const auto closed = browserClosed();

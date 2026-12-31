@@ -1,4 +1,4 @@
-# 0023: Follow whichever aircraft is transmitting, from TrackAudio's WebSocket
+# 0023: Follow whichever aircraft is transmitting, from TrackAudio or RDF
 
 - Status: Proposed
 - Date: 2026-12-31
@@ -49,20 +49,35 @@ the user receives. VectorAudio, which it replaced, sends the same.
 8. **TrackAudio going away leaves the target,** unlike other sources (ADR 0009): it
    would otherwise swing the camera away from what the user is watching.
 
+9. **Without TrackAudio, the EuroScope plugin overhears what RDF is told**
+   (jamlen, 31-Dec). The older Audio for VATSIM client sends the callsigns now
+   transmitting, as `WM_COPYDATA`, to a hidden window that the RDF plugin makes in
+   EuroScope. Our plugin sees that message through a `WH_CALLWNDPROC` hook on
+   EuroScope's thread, changes nothing, and RDF gets it as before.
+   - The list goes to the app in `esRequest`'s `transmitting` (ADR 0013), at once when
+     it changes. Without RDF it is absent.
+   - The app uses it while TrackAudio isn't connected and says so. RDF itself reads
+     TrackAudio's WebSocket when that is the client, and its window then gets nothing,
+     so no transmission comes twice.
+   - The frequency isn't told, and only one of several EuroScopes is told anything.
+
 ## Alternatives rejected
 
 - **A separate script that sends `track` as if it were the EuroScope plugin.** It
   works without a change to Spyglass, but it can't know which aircraft are near the
   camera, or that the user chose one, and it is one more thing to start.
-- **The Audio for VATSIM standalone client.** It sends its callsigns to a window with
-  a fixed name, which the RDF plugin for EuroScope makes. A second one would take
-  them from it.
+- **Making the window RDF makes,** so that RDF isn't needed. The client sends to one
+  window only: ours would take the callsigns from an RDF loaded later.
+- **Replacing the window's procedure** instead of a hook. RDF and we would have to
+  unload in the right order, or EuroScope would crash.
+- **Reading RDF itself.** Its tag item isn't readable by other plugins.
 - **vPilot and xPilot.** We found no way to read who is transmitting from either.
 - **Connecting from the EuroScope plugin.** The app also works without EuroScope, and
   two EuroScopes would report everything twice.
 
 ## Consequences
 
-- Someone who only flies, without TrackAudio, can't use it.
+- Someone who only flies, without TrackAudio, can't use it. The Audio for VATSIM client
+  needs EuroScope with both plugins loaded.
 - A pilot who uses text never moves the camera.
 - The X-Plane plugin must be recent enough to list the aircraft near the camera.

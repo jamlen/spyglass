@@ -15,8 +15,10 @@
 #include <cstdio>
 #include <cstdlib>
 #include <exception>
+#include <iterator>
 #include <optional>
 #include <string>
+#include <string_view>
 #include <vector>
 
 #include "EuroScopePlugIn.h"
@@ -33,6 +35,12 @@ constexpr unsigned short kAppPort = 52703;
 constexpr const char* kName = "Spyglass";
 // How often the socket is read and the snapshot sent, on EuroScope's thread.
 constexpr UINT kPumpEveryMs = 100;
+// The hidden window the RDF plugin makes, which the Audio for VATSIM client finds by its class to tell it who
+// transmits, and the mark on those messages (ADR 0023 rule 9).
+constexpr const wchar_t* kRdfWindowClass = L"RDFHiddenWindowClass";
+constexpr ULONG_PTR kRdfMessage = 666;
+// How often it looks whether RDF is loaded.
+constexpr std::chrono::seconds kLookForRdfEvery{1};
 
 // The path of the plugin's own file `name`, in %LOCALAPPDATA%\Spyglass.
 std::string dataPath(const char* name) {
@@ -73,6 +81,7 @@ std::int64_t epochMs() {
 class SpyglassPlugIn;
 SpyglassPlugIn* gPlugIn = nullptr;  // for the hook and timer, which get no context pointer
 LRESULT CALLBACK mouseHook(int code, WPARAM message, LPARAM info);
+LRESULT CALLBACK sentMessageHook(int code, WPARAM fromThisThread, LPARAM info);
 void CALLBACK pumpTimer(HWND, UINT, UINT_PTR, DWORD);
 
 // Runs `body`, logging what it throws under `id`: nothing may escape into EuroScope.
@@ -128,6 +137,9 @@ class SpyglassPlugIn : public ES::CPlugIn {
             log("[ESP-NO-HOOK] SetWindowsHookEx failed, error " + std::to_string(GetLastError()));
             say("Ctrl+click can't be seen: .spyglass commands still work");
         }
+        sentHook_ = SetWindowsHookExW(WH_CALLWNDPROC, sentMessageHook, nullptr, GetCurrentThreadId());
+        if (sentHook_ == nullptr)
+            log("[ESP-NO-RDF-HOOK] SetWindowsHookEx failed, error " + std::to_string(GetLastError()));
         timer_ = SetTimer(nullptr, 0, kPumpEveryMs, pumpTimer);
         if (timer_ == 0) log("[ESP-NO-TIMER] SetTimer failed, error " + std::to_string(GetLastError()));
     }
@@ -136,6 +148,8 @@ class SpyglassPlugIn : public ES::CPlugIn {
         if (timer_ != 0) KillTimer(nullptr, timer_);
         if (hook_ != nullptr && !UnhookWindowsHookEx(hook_))
             log("[ESP-UNHOOK] UnhookWindowsHookEx failed, error " + std::to_string(GetLastError()));
+        if (sentHook_ != nullptr && !UnhookWindowsHookEx(sentHook_))
+            log("[ESP-RDF-UNHOOK] UnhookWindowsHookEx failed, error " + std::to_string(GetLastError()));
         if (socket_ != INVALID_SOCKET) closesocket(socket_);
         if (wsa_) WSACleanup();
         gPlugIn = nullptr;
@@ -196,6 +210,13 @@ class SpyglassPlugIn : public ES::CPlugIn {
         core_.leftReleased();
     }
 
+    // The voice client told RDF that `callsigns` transmit now. The next pump sends it.
+    void transmitting(std::string_view callsigns) {
+        if (!heardClient_) log("[ESP-RDF] the voice client tells RDF who transmits");
+        heardClient_ = true;
+        core_.transmitting(callsigns);
+    }
+
     // The pump timer fired: logs how long EuroScope held its thread if the gap was a stall, then pumps.
     void timerTicked() {
         if (const auto gap = stalls_.tick(euroscope::Clock::now())) {
@@ -237,10 +258,25 @@ class SpyglassPlugIn : public ES::CPlugIn {
         // An app of another version is running, though its statuses can't be read.
         if (core_.startApp(now) && !versionShown_) startApp();
         core_.flightPlan(followedPlan());
+        lookForRdf(now);
         if (const auto request = core_.outgoing(now)) send(*request);
     }
 
   private:
+    // Without the hook nothing would be heard, so RDF then counts as not loaded.
+    void lookForRdf(euroscope::Clock::time_point now) {
+        if (sentHook_ == nullptr || (lookedForRdfAt_ && now - *lookedForRdfAt_ < kLookForRdfEvery)) return;
+        lookedForRdfAt_ = now;
+        // Another EuroScope's RDF has a window of the same class.
+        HWND window = nullptr;
+        do window = FindWindowExW(nullptr, window, kRdfWindowClass, nullptr);
+        while (window != nullptr && GetWindowThreadProcessId(window, nullptr) != GetCurrentThreadId());
+        const bool loaded = window != nullptr;
+        if (loaded != rdfLoaded_) log(loaded ? "[ESP-RDF] RDF is loaded" : "[ESP-RDF] RDF has gone");
+        rdfLoaded_ = loaded;
+        core_.rdfLoaded(loaded);
+    }
+
     // Writes the `radar` setting for the next session, if a command changed it.
     void keepRadarSetting() {
         if (core_.drawsOnRadar() == savedDrawsOnRadar_) return;
@@ -366,6 +402,10 @@ class SpyglassPlugIn : public ES::CPlugIn {
     SOCKET socket_ = INVALID_SOCKET;
     sockaddr_in app_{};
     HHOOK hook_ = nullptr;
+    HHOOK sentHook_ = nullptr;
+    bool rdfLoaded_ = false;
+    bool heardClient_ = false;
+    std::optional<euroscope::Clock::time_point> lookedForRdfAt_;
     UINT_PTR timer_ = 0;
 };
 
@@ -507,6 +547,24 @@ LRESULT CALLBACK mouseHook(int code, WPARAM message, LPARAM info) {
         });
     }
     return CallNextHookEx(nullptr, code, message, info);
+}
+
+// Sees every message sent to a window of EuroScope's thread before the window does, and changes none.
+LRESULT CALLBACK sentMessageHook(int code, WPARAM fromThisThread, LPARAM info) {
+    const auto* sent = reinterpret_cast<const CWPSTRUCT*>(info);
+    if (code == HC_ACTION && gPlugIn != nullptr && sent->message == WM_COPYDATA && sent->lParam != 0) {
+        guarded("[ESP-RDF-HOOK]", [&] {
+            wchar_t name[64] = L"";
+            GetClassNameW(sent->hwnd, name, static_cast<int>(std::size(name)));
+            const auto* data = reinterpret_cast<const COPYDATASTRUCT*>(sent->lParam);
+            if (std::wstring_view(name) != kRdfWindowClass || data->dwData != kRdfMessage) return;
+            const auto* text = static_cast<const char*>(data->lpData);
+            // Up to the text's terminating zero, or all of it if it has none.
+            const std::string_view all(text, text != nullptr ? data->cbData : 0);
+            gPlugIn->transmitting(all.substr(0, all.find('\0')));
+        });
+    }
+    return CallNextHookEx(nullptr, code, fromThisThread, info);
 }
 
 void CALLBACK pumpTimer(HWND, UINT, UINT_PTR, DWORD) {

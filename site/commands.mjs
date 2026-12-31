@@ -119,7 +119,7 @@ export const groups = [
       {
         id: "voice",
         form: "voice on|off",
-        what: "Moves the camera to whichever aircraft is transmitting, on the frequencies you receive in TrackAudio. TrackAudio must be running on the same PC. It is off when Spyglass starts.",
+        what: "Moves the camera to whichever aircraft is transmitting, on the frequencies you receive in TrackAudio. TrackAudio must be running on the same PC. With the older Audio for VATSIM client instead, load the RDF plugin in EuroScope, next to Spyglass's. It is off when Spyglass starts.",
         examples: [
           ["voice on", "Go to each aircraft near the camera as its pilot talks"],
           ["voice off", "Stay on the aircraft followed now"],

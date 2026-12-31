@@ -369,6 +369,18 @@ TEST_CASE("an EuroScope voice request carries its setting, and no other kind doe
     }
 }
 
+TEST_CASE("an EuroScope request may carry who transmits") {
+    const auto with = [](const char* transmitting) {
+        return link::parseEsRequest(
+            std::string(R"({"v":2,"type":"esRequest","seq":0,"requestId":1,"transmitting":)") + transmitting +
+            "}");
+    };
+    CHECK(std::get<protocol::EsRequest>(with(R"(["BAW1"])")).transmitting ==
+          std::vector<std::string>{"BAW1"});
+    CHECK_FALSE(std::get<protocol::EsRequest>(with("null")).transmitting);
+    CHECK(errorOf(with(R"(["EGLL_TWR"])")) == ParseError::Schema);
+}
+
 TEST_CASE("an EuroScope range request carries a distance within the limits, and no other kind does") {
     const auto parsed = link::parseEsRequest(esRequest(R"({"kind":"range","rangeNm":10})"));
     CHECK(std::get<protocol::EsRequest>(parsed).request->rangeNm == 10);
