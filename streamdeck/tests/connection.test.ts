@@ -88,10 +88,12 @@ test("a status that can't be read is logged, and the keys go dim", () => {
 });
 
 test("the software's arguments are read by name", () => {
-  assert.deepEqual(launchArguments(['node', 'plugin.js', '-port', '28196', '-pluginUUID', 'X', '-registerEvent', 'registerPlugin', '-info', '{}']), {
+  assert.deepEqual(launchArguments(['node', 'plugin.js', '-port', '28196', '-pluginUUID', 'X', '-registerEvent', 'registerPlugin', '-info', '{"devices":[{"id":"D","type":2}]}']), {
     port: '28196',
     uuid: 'X',
     register: 'registerPlugin',
+    devices: [{ id: 'D', type: 2 }],
   });
+  assert.deepEqual(launchArguments(['-port', '1', '-pluginUUID', 'X', '-registerEvent', 'r', '-info', 'none']).devices, []);
   assert.throws(() => launchArguments([]), /DECK-ARGUMENTS/);
 });

@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { strFromU8, unzipSync } from 'fflate';
-import { actionIds, actionOf, actions, dialOf, dials, keyOf, keys, PLUGIN } from '../src/actions';
-import { layouts } from '../src/layouts';
+import { actionIds, actionOf, actions, dialOf, dials, keyOf, keys, PLUGIN, TILE, type KeyId } from '../src/actions';
+import { layouts, tileLayouts } from '../src/layouts';
 import { deckFiles, dockFiles, pageFolder } from '../src/package';
 
 const ICON = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10"><rect width="10" height="10"/></svg>';
@@ -11,11 +11,11 @@ const read = (file: string | Uint8Array | undefined) => JSON.parse(file as strin
 test('every image and profile a manifest names is there', () => {
   const deck = deckFiles('1.2.3', ICON);
   const manifest = read(deck['manifest.json']);
-  assert.equal(manifest.Actions.length, actionIds.length);
-  for (const action of manifest.Actions) {
-    assert.ok(`${action.Icon}.svg` in deck, action.Icon);
+  const listed = manifest.Actions.filter((a: { VisibleInActionsList?: boolean }) => a.VisibleInActionsList !== false);
+  assert.equal(listed.length, actionIds.length);
+  for (const action of manifest.Actions) assert.ok(`${action.States[0].Image}.svg` in deck && `${action.Icon}.svg` in deck, action.Name);
+  for (const action of listed) {
     assert.ok(action.PropertyInspectorPath in deck);
-    assert.ok(`${action.States[0].Image}.svg` in deck, action.States[0].Image);
   }
   for (const profile of manifest.Profiles) assert.ok(`${profile.Name}.streamDeckProfile` in deck, profile.Name);
 
@@ -35,7 +35,7 @@ test("each profile is for its device, with the plugin's own actions", () => {
     const wanted = [...layout.keys.flat(), ...(layout.dials ?? [])];
     placed.forEach((action: { UUID: string; Settings: { does: string } }, i: number) => {
       assert.equal(action.Settings.does, wanted[i]);
-      assert.equal(action.UUID, `${PLUGIN}.${actionOf(wanted[i]!)}`);
+      assert.equal(action.UUID, `${PLUGIN}.${actionOf(wanted[i]! as KeyId)}`);
     });
   }
 });
@@ -66,4 +66,14 @@ test('the layouts fill each device', () => {
   assert.deepEqual(size('Spyglass Plus XL'), [9, 4, 6]);
   assert.deepEqual(size('Spyglass Plus'), [4, 2, 4]);
   for (const { keys: rows } of layouts) assert.equal(new Set(rows.map((row) => row.length)).size, 1);
+});
+
+test('the profiles of tiles have a tile on every key, and are for the devices with room for a page', () => {
+  assert.deepEqual(tileLayouts.map((l) => l.type), layouts.filter((l) => l.type !== 5).map((l) => l.type));
+  for (const tiled of tileLayouts) {
+    assert.ok(tiled.keys.flat().every((key) => key === TILE));
+    assert.deepEqual(tiled.keys.map((row) => row.length), layouts.find((l) => l.type === tiled.type)!.keys.map((row) => row.length));
+    const files = Object.values(unzipSync(deckFiles('1.2.3', ICON)[`profiles/${tiled.file}.streamDeckProfile`] as Uint8Array)).map((f) => strFromU8(f));
+    assert.equal(files.join('').split(`"${PLUGIN}.${TILE}"`).length - 1, tiled.keys.flat().length);
+  }
 });

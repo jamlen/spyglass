@@ -1,5 +1,8 @@
 // The profile for each Stream Deck: which of Spyglass's keys and dials go where.
-import type { DialId, KeyId } from './actions';
+import { TILE, type DialId, type KeyId } from './actions';
+
+/** The fewest keys that can show a page: Back, one more, an item and More. */
+export const LEAST_KEYS = 4;
 
 export interface Layout {
   /** The profile's file name. */
@@ -8,7 +11,7 @@ export interface Layout {
   type: number;
   model: string;
   /** Row by row. */
-  keys: readonly (readonly KeyId[])[];
+  keys: readonly (readonly (KeyId | typeof TILE)[])[];
   dials?: readonly DialId[];
 }
 
@@ -56,3 +59,11 @@ export const layouts: readonly Layout[] = [
     dials: ['dial-aircraft', 'dial-zoom', 'dial-look', 'dial-tilt', 'dial-view', 'dial-labels'],
   },
 ];
+
+/**
+ * For each device, a profile of only tiles. A page of views or aircraft opens on it when the user's own page has too
+ * few of Spyglass's keys, as a plugin can't draw on any others. Three pedals are too few for a page.
+ */
+export const tileLayouts: readonly Layout[] = layouts
+  .filter((l) => l.keys.flat().length >= LEAST_KEYS)
+  .map((l) => ({ ...l, file: l.file.replace('Spyglass', 'Spyglass Tiles'), keys: l.keys.map((row) => row.map(() => TILE)) }));

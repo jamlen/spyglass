@@ -1,5 +1,4 @@
 import type { DeckStatus } from '../../protocol/generated/streamdeck/messages';
-import type { KeyId } from '../src/actions';
 import type { Key } from '../src/deck';
 import type { Layout } from '../src/layouts';
 
@@ -31,4 +30,4 @@ export function status(change: Partial<DeckStatus> = {}): DeckStatus {
 }
 
 export const keysOf = (rows: Layout['keys']): Key[] =>
-  rows.flatMap((row, r) => row.map((key: KeyId, column) => ({ id: `${column},${r}`, key, row: r, column })));
+  rows.flatMap((row, r) => row.map((key, column) => ({ id: `${column},${r}`, key, row: r, column })));

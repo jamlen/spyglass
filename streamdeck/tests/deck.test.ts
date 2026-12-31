@@ -269,42 +269,68 @@ test("a view's name is written as a person would", () => {
   assert.deepEqual(['tower', 't5-roof', '27l-final', 'view-12', 'north_side_stands'].map(spoken), ['Tower', 'T5 roof', '27L final', 'View 12', 'North side stands']);
 });
 
-const matching = (filter: string, row: number, count: number) =>
-  Array.from({ length: count }, (_, column) => ({ id: `${column},${row}`, key: 'matching' as const, filter, row, column }));
+const folder = (filter: string, column = 0) => ({ id: `${column},9`, key: 'matching' as const, filter, row: 9, column });
+const tiles = Array.from({ length: 32 }, (_, i) => ({ id: `t${i}`, key: 'tile' as const, row: Math.floor(i / 8), column: i % 8 }));
+const tracks = (faces: ReadonlyMap<string, Face>) => [...faces.values()].map((f) => (f.act as { command?: string } | null)?.command).filter((c) => c?.startsWith('track'));
 
-test('a key by callsign shows only those that match, the ones on stand last', () => {
+const vcps = () => {
   const s = status();
   s.nearby = ['VCP1', 'BAW2', 'VCP3', 'EZY4VCP', 'VCP5'].map((callsign, i) => ({ ...s.nearby[1]!, callsign, distanceNm: 1 + i, phase: i === 0 ? 'stand' : 'taxi' }));
+  return s;
+};
+
+test('a key by callsign is a folder, even with one that matches, and opens a page of them all', () => {
   const deck = new Deck();
-  const all = [...matching('vcp', 0, 4), ...matching('ezy, BAW2', 1, 4)];
-  const commands = () => {
-    const faces = deck.draw(all, s);
-    return all.map((k) => (faces.get(k.id)!.act as { command?: string } | null)?.command ?? null);
-  };
-  assert.deepEqual(commands(), ['track VCP3', 'track VCP5', 'track VCP1', null, 'track BAW2', 'track EZY4VCP', null, null]);
-  assert.deepEqual(deck.once('matching', s, 'VCP'), { ask: { command: 'track VCP3' } });
-  assert.ok(deck.showsNearby(matching('VCP', 0, 1), []));
+  const keys = [...FIFTEEN, folder('vcp'), folder('ezy, BAW2', 1), folder('EZY', 2)];
+  const faces = deck.draw(keys, vcps());
+  assert.deepEqual(faces.get('2,9')!.act, { page: 'matching', filter: 'EZY' });
+  assert.deepEqual(deck.press('0,9', false, keys.length), {});
+  // Those on stand last.
+  assert.deepEqual(tracks(deck.draw(keys, vcps())), ['track VCP3', 'track VCP5', 'track VCP1']);
+  assert.ok(deck.showsNearby([], []));
+  assert.ok(new Deck().showsNearby([folder('VCP')], []));
 });
 
-test('with more that match than keys, the last key opens the page of them', () => {
-  const s = status();
-  s.nearby = ['VCP1', 'VCP2', 'VCP3', 'BAW4'].map((callsign, i) => ({ ...s.nearby[1]!, callsign, distanceNm: 1 + i }));
+test('a folder alone on its page opens on the profile of tiles, and leaves it after the choice', () => {
   const deck = new Deck();
-  const all = [...matching('VCP', 0, 2), ...matching('KLM', 1, 6)];
-  assert.deepEqual(deck.draw(all, s).get('1,0')!.act, { page: 'matching', filter: 'VCP' });
-  assert.deepEqual(deck.press('1,0', false, all.length), {});
-  const shown = [...deck.draw(all, s).values()].map((f) => (f.act as { command?: string } | null)?.command).filter((c) => c?.startsWith('track'));
-  assert.deepEqual(shown, ['track VCP1', 'track VCP2', 'track VCP3']);
-  // One key has no room to say there are more.
-  assert.deepEqual(new Deck().draw(matching('VCP', 0, 1), s).get('0,0')!.act, { command: 'track VCP1' });
+  deck.draw([folder('VCP')], vcps());
+  assert.deepEqual(deck.press('0,9', false, 1), { refused: true });
+  const { tiles: opening } = deck.press('0,9', false, 1, true);
+  assert.deepEqual(opening, { page: 'matching', filter: 'VCP' });
+  deck.home();
+  deck.open(opening!);
+  assert.deepEqual(tracks(deck.draw(tiles, vcps())), ['track VCP3', 'track VCP5', 'track VCP1']);
+  assert.deepEqual(deck.press('t2', false, 32), { ask: { command: 'track VCP3' }, leave: true });
+
+  deck.open(opening!);
+  deck.draw(tiles, vcps());
+  assert.deepEqual(deck.press('t0', false, 32), { leave: true });
+  // With no page open there is only the way out.
+  const faces = [...deck.draw(tiles, vcps()).values()];
+  assert.deepEqual(faces.map((f) => f.act).filter(Boolean), [{ page: 'main' }]);
 });
 
-test('a key by callsign with none to show, or none typed, is dim and says so', () => {
+test('Back from the folder on stand stays on the profile of tiles', () => {
+  const deck = new Deck();
+  deck.open({ page: 'nearby' });
+  const s = vcps();
+  deck.draw(tiles, s);
+  assert.deepEqual(deck.press('t2', false, 32), {});
+  assert.deepEqual(tracks(deck.draw(tiles, s)), ['track VCP1']);
+  assert.deepEqual(deck.press('t0', false, 32), {});
+  assert.deepEqual(tracks(deck.draw(tiles, s)), ['track BAW2', 'track VCP3', 'track EZY4VCP', 'track VCP5']);
+});
+
+test('a folder with none to show, or no callsign typed, is dim', () => {
   for (const filter of ['QFA', '', ' , ']) {
     const deck = new Deck();
-    const faces = deck.draw(matching(filter, 0, 2), status());
-    assert.ok(faces.get('0,0')!.dim && faces.get('0,0')!.art);
-    assert.deepEqual(deck.press('0,0', false, 2), { refused: true });
-    assert.equal(faces.get('1,0')!.art, '');
+    const face = deck.draw([folder(filter)], status()).get('0,9')!;
+    assert.ok(face.dim && face.art);
+    assert.deepEqual(deck.press('0,9', false, 32, true), { refused: true });
   }
+});
+
+test('in a multi-action, a key by callsign follows the first that matches', () => {
+  assert.deepEqual(new Deck().once('matching', vcps(), 'VCP'), { ask: { command: 'track VCP3' } });
+  assert.deepEqual(new Deck().once('matching', vcps(), 'QFA'), { refused: true });
 });

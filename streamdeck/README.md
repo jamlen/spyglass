@@ -48,7 +48,7 @@ There are five actions, and each can do several things:
 | **Zoom** | In, out, auto-zoom | Zoom |
 | **Labels** | Which aircraft, style, colour | Which aircraft |
 | **Saved views** | One view, all views, next view, save view | Pick a view |
-| **Aircraft** | One nearby, one nearby by callsign, following, all nearby, next nearby, stop following | Pick an aircraft |
+| **Aircraft** | One nearby, following, all nearby, all nearby by callsign, next nearby, stop following | Pick an aircraft |
 
 - **Take or give back** takes the sim's camera, or gives it back.
 - **Following** shows the aircraft, where it is in its flight and how far away it is,
@@ -72,11 +72,16 @@ There are five actions, and each can do several things:
   nearby and the dial pass over them.
 - **One nearby** goes by distance from the camera, the nearest first. The order
   changes as they move, but not while **All nearby** is open.
-- **One nearby, by callsign** shows only aircraft whose callsign starts with what
-  you type in its settings, such as `VCP` for one airline or `BAW12` for a flight.
-  Type several with commas between, such as `VCP, BAW`. Those on stand are shown
-  too, after the ones on the move. Keys with the same callsigns share the
-  aircraft out, and if there are more, the last opens the rest.
+- **All nearby, by callsign** is a folder of only the aircraft whose callsign
+  starts with what you type in its settings, such as `VCP` for one airline or
+  `BAW12` for a flight. Type several with commas between, such as `VCP, BAW`.
+  Those on stand are in it too, after the ones on the move. In a multi-action it
+  follows the nearest.
+- **Folders** open over Spyglass's own keys. If those are less than half the
+  deck, they open on a profile named Spyglass tiles instead, and return to yours
+  once you choose. Stream Deck asks to install it the first time. SOOMFON's and
+  Mirabox's software can't do that, so a page there needs at least four of
+  Spyglass's keys.
 - **One view** and **One nearby** can be added several times: each shows the
   next one, and the last opens the rest.
 
