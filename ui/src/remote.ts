@@ -7,6 +7,8 @@ import { openTabs } from './tabs';
 const kNarrow = '(max-width: 699px), (max-height: 499px)';
 /** Spyglass says something at least every five seconds. */
 const kSilentMs = 12_000;
+/** On waking there is no need to wait that long: it is likely gone. */
+const kAsleepMs = 6_000;
 const kAgainMs = 1_500;
 
 export function openRemote(win: Window & typeof globalThis) {
@@ -116,22 +118,25 @@ export function openRemote(win: Window & typeof globalThis) {
       socket = undefined;
       joined = false;
       if (answered && !form.hidden) return;
-      if (code) return askForCode('Can’t reach Spyglass on your PC. Check that it is running and both are on the same network, then try again.');
+      // Once paired, it comes back with its key.
+      if (code && !answered) return askForCode('Can’t reach Spyglass on your PC. Check that it is running and both are on the same network, then try again.');
       at('gone').hidden = false;
       again = win.setTimeout(connect, kAgainMs);
     });
   }
 
-  const check = () => {
-    if (!socket || Date.now() - heardAt < kSilentMs) return;
+  const check = (longestMs: number) => {
+    const quiet = socket;
+    if (!quiet || Date.now() - heardAt < longestMs) return;
     // One that is gone may take a minute to say that it has closed.
-    socket.dispatchEvent(new win.Event('close'));
+    quiet.dispatchEvent(new win.Event('close'));
+    quiet.close();
   };
-  win.setInterval(check, 2_000);
+  win.setInterval(() => check(kSilentMs), 2_000);
   // Asleep, the browser stops all of this.
   doc.addEventListener('visibilitychange', () => {
     if (doc.hidden) return;
-    check();
+    check(kAsleepMs);
     if (!socket && form.hidden) connect();
   });
   form.addEventListener('submit', (event) => {
