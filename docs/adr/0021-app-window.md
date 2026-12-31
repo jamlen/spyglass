@@ -107,7 +107,7 @@ What each system offers for showing a web page in a program's own window:
    - `spyglass.exe` becomes a windowed program, which opens a console only for
      `--console`. EuroScope's way of starting it still works.
 10. **Tablets and phones come after, as a second screen for the Spyglass on the
-    PC**, and get an ADR of their own. They would open the same page in their
+    PC**, and have an ADR of their own, ADR 0024. They would open the same page in their
     browser, over the home network. A phone gets a layout of its own: the
     aircraft followed on top, with tabs below for the map, the aircraft, the
     views and the settings. Importing and exporting stay on the PC. Listening on

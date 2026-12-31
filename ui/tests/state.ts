@@ -12,7 +12,7 @@ export const following = (extra: Partial<UIFollowing> = {}): UIFollowing => ({
 });
 
 export const state = (extra: Partial<UIState> = {}): UIState => ({
-  v: 2, type: 'uiState', seq: 0, sim: 'msfs', euroScope: false, camera: 'held', cameraAt: null, lost: null, theme: 'light', following: null,
+  v: 2, type: 'uiState', seq: 0, sim: 'msfs', euroScope: false, camera: 'held', cameraAt: null, lost: null, phone: null, theme: 'light', following: null,
   autoZoom: 'on', zoom: 1, label: 'on', labelLook: 'auto', labelStyle: 'card', labelNote: null, cinematic: true, panDegPerSecond: 30, rangeNm: 5,
   moved: false, airport: 'EGLL', at: { icao: 'EGLL', name: 'tower' }, nearby: [], answer: null, map: { shown: true, rangesNm: [1, 3, 5, 10], rangeNm: 3 },
   views: [view('EGLL', 'tower', true), view('EGLL', 't5-apron'), view('EGKK', 'pier')], ...extra,
