@@ -194,6 +194,12 @@ export const groups = [
         note: "Only in EuroScope.",
       },
       {
+        id: "click",
+        form: "click ctrl|alt|shift",
+        what: "Sets the key to hold when you click an aircraft or a saved view on EuroScope's radar screen. It is Ctrl until you change it. If Ctrl is your push-to-talk key, use <code>click alt</code>. Your choice is remembered.",
+        note: "Only in EuroScope.",
+      },
+      {
         id: "quit",
         form: "quit",
         what: "Gives the camera back and closes Spyglass.",

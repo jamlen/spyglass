@@ -114,8 +114,8 @@ protocol::EsCommand trackRequest(const rig::Callsign& callsign) {
     return r;
 }
 
-// The request a console command makes from EuroScope (ADR 0013 rule 2): every command but help and
-// radar, which the plugin answers itself, and quit, position import and position export, which EuroScope
+// The request a console command makes from EuroScope (ADR 0013 rule 2): every command but help, radar
+// and click, which the plugin answers itself, and quit, position import and position export, which EuroScope
 // doesn't take.
 protocol::EsCommand requestFor(const console::Command& command) {
     using protocol::EsRequestKind;
@@ -183,8 +183,8 @@ bool same(const std::optional<protocol::EsFlight>& a, const std::optional<protoc
            a->aircraftType == b->aircraftType && a->wake == b->wake;
 }
 
-std::vector<std::string> helpLines() {
-    std::vector<std::string> lines{kHelpIntro};
+std::vector<std::string> helpLines(console::ClickKey key) {
+    std::vector<std::string> lines{helpIntro(key)};
     std::istringstream help(console::helpText(console::Front::EuroScope));
     for (std::string line; std::getline(help, line);) lines.push_back(line);
     return lines;
@@ -192,8 +192,28 @@ std::vector<std::string> helpLines() {
 
 }  // namespace
 
-PluginCore::PluginCore(std::int64_t loadMs, bool drawsOnRadar)
-    : requestId_(loadMs), drawsOnRadar_(drawsOnRadar) {}
+std::string usage(console::ClickKey key) {
+    return "Spyglass: .spyglass help lists the commands; or " + console::nameOf(key) +
+           "+click an aircraft to follow it, and again to stop";
+}
+
+std::string radarOff(console::ClickKey key) {
+    return "radar off: the camera and saved views aren't drawn on the radar screen; " + console::nameOf(key) +
+           "+click an aircraft still follows it";
+}
+
+std::string clickKeySet(console::ClickKey key) {
+    const std::string name = console::nameOf(key);
+    return "click " + name + ": " + name + "+click an aircraft to follow it, and again to stop";
+}
+
+std::string helpIntro(console::ClickKey key) {
+    return "Spyglass: type .spyglass and one of these (in the Spyglass tab, the command alone), or " +
+           console::nameOf(key) + "+click an aircraft to follow it";
+}
+
+PluginCore::PluginCore(std::int64_t loadMs, bool drawsOnRadar, console::ClickKey clickKey)
+    : requestId_(loadMs), drawsOnRadar_(drawsOnRadar), clickKey_(clickKey) {}
 
 std::optional<std::vector<std::string>> PluginCore::command(std::string_view line, Clock::time_point now) {
     if (!startsWithCommand(line)) return std::nullopt;
@@ -208,23 +228,27 @@ std::vector<std::string> PluginCore::run(std::string_view line, Clock::time_poin
     const auto parsed = console::parse(line);
     if (const auto* usage = std::get_if<console::Usage>(&parsed)) return {"Spyglass: " + usage->message};
     const auto* command = std::get_if<console::Command>(&parsed);
-    if (!command) return {kUsage};
-    if (std::holds_alternative<console::Help>(*command)) return helpLines();
+    if (!command) return {usage(clickKey_)};
+    if (std::holds_alternative<console::Help>(*command)) return helpLines(clickKey_);
     if (std::holds_alternative<console::Quit>(*command)) return {kQuitInConsole};
     if (std::holds_alternative<console::ImportViews>(*command) ||
         std::holds_alternative<console::ExportViews>(*command))
         return {kShareInConsole};
     if (const auto* radar = std::get_if<console::Radar>(command)) {
         drawsOnRadar_ = radar->on;
-        return {radar->on ? kRadarOn : kRadarOff};
+        return {radar->on ? kRadarOn : radarOff(clickKey_)};
+    }
+    if (const auto* click = std::get_if<console::SetClickKey>(command)) {
+        clickKey_ = click->key;
+        return {clickKeySet(clickKey_)};
     }
     request(requestFor(*command));
     if (!appHeard(now)) return {"Spyglass isn't running: the request waits until it is"};
     return {};
 }
 
-void PluginCore::leftPressed(bool ctrl) {
-    if (ctrl)
+void PluginCore::leftPressed(bool keyHeld) {
+    if (keyHeld)
         click_ = Click{.released = false,
                        .selectedBefore = selected_,
                        .loadView = std::nullopt,

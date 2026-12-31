@@ -137,13 +137,14 @@ TEST_CASE("help lists every command") {
           "To import a zip file of views, you can also drop it on this window and press Enter.");
 }
 
-TEST_CASE("EuroScope's help is the console's with radar in place of what needs its window") {
+TEST_CASE("EuroScope's help is the console's with radar and click in place of what needs its window") {
     std::string console = helpText();
     const auto first = console.find("position import");
     console.erase(first, console.find("Without an ICAO") - first);
     console.erase(console.find("\nTo import"));
     const std::string radar =
-        "radar on|off                    draw the camera and saved views on the radar screen, or hide them\n";
+        "radar on|off                    draw the camera and saved views on the radar screen, or hide them\n"
+        "click ctrl|alt|shift            the key to hold when you click an aircraft to follow it\n";
     console.insert(console.find("Without an ICAO"), radar);
     CHECK(helpText(Front::EuroScope) == console);
 }
@@ -157,6 +158,19 @@ TEST_CASE("radar without on or off shows its usage") {
     for (const char* bad : {"radar", "radar maybe", "radar off now"}) {
         CAPTURE(bad);
         CHECK(usage(parse(bad)) == "usage: radar on|off");
+    }
+}
+
+TEST_CASE("click parses its key in any case") {
+    CHECK(std::get<SetClickKey>(std::get<Command>(parse("click CTRL"))).key == ClickKey::Ctrl);
+    CHECK(std::get<SetClickKey>(std::get<Command>(parse("click alt"))).key == ClickKey::Alt);
+    CHECK(std::get<SetClickKey>(std::get<Command>(parse("click Shift"))).key == ClickKey::Shift);
+}
+
+TEST_CASE("click without a key it knows shows its usage") {
+    for (const char* bad : {"click", "click space", "click alt now"}) {
+        CAPTURE(bad);
+        CHECK(usage(parse(bad)) == "usage: click ctrl|alt|shift");
     }
 }
 
