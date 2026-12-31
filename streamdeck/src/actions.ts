@@ -21,7 +21,7 @@ export const keys = {
   'next-view': ['Next view', 'Move the camera to the next saved view'],
   save: ['Save view', "Save the camera's view under the next free name"],
   aircraft: ['One nearby', 'An aircraft near the camera and not on stand. Add several, and each shows the next nearest'],
-  matching: ['One nearby, by callsign', 'The nearest aircraft whose callsign starts with what you type. Add several, and each shows the next nearest'],
+  matching: ['All nearby, by callsign', 'A folder of the aircraft near the camera whose callsign starts with what you type, such as VCP'],
   following: ['Following', 'The aircraft the camera follows. Press for those nearby, hold to stop following'],
   nearby: ['All nearby', 'Show every aircraft near the camera on the keys'],
   'next-aircraft': ['Next nearby', 'Follow the next aircraft near the camera that is not on stand'],
@@ -29,6 +29,9 @@ export const keys = {
 } as const satisfies Record<string, readonly [name: string, about: string]>;
 
 export type KeyId = keyof typeof keys;
+
+/** A key of the profiles that pages open on: blank until one does. Not in the software's list. */
+export const TILE = 'tile';
 
 /** Everything a dial can be. */
 export const dials = {

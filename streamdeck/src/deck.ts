@@ -1,9 +1,10 @@
 // What one Stream Deck shows and does, apart from Stream Deck itself: its keys' faces, what a press asks of
 // Spyglass, and the pages of saved views and aircraft, which take over all of Spyglass's keys (ADR 0022 rule 5).
 import type { DeckAircraft, DeckStatus, DeckView } from '../../protocol/generated/streamdeck/messages';
-import { startsOf, type DialId, type KeyId } from './actions';
+import { startsOf, TILE, type DialId, type KeyId } from './actions';
 import * as art from './art';
 import type { Ask } from './connection';
+import { LEAST_KEYS } from './layouts';
 import { byDistance, keep } from './slots';
 
 const { AMBER, APPROACH, DEPARTING, GREEN, MIST, SKY, STAND, TAXI, WHITE } = art;
@@ -11,7 +12,7 @@ const { AMBER, APPROACH, DEPARTING, GREEN, MIST, SKY, STAND, TAXI, WHITE } = art
 /** One of Spyglass's keys on the deck. `id` names it to Stream Deck. */
 export interface Key {
   id: string;
-  key: KeyId;
+  key: KeyId | typeof TILE;
   /** The callsigns a `matching` key shows, as typed. */
   filter?: string;
   row: number;
@@ -32,17 +33,23 @@ export interface Face {
 }
 
 /** `airport` is whose views the page shows; without it, a folder for each airport. `filter` is whose callsigns. */
-type Act = Ask | { page: Page; airport?: string; filter?: string } | { more: true } | null;
+type Act = Ask | Opening | { more: true } | null;
+export interface Opening {
+  page: Page;
+  airport?: string;
+  filter?: string;
+}
 
 /** What came of a press. */
 export interface Outcome {
   ask?: Ask;
   /** Nothing could be done: flash the key. */
   refused?: boolean;
+  /** Go to the profile of tiles, and `open` this there. */
+  tiles?: Opening;
+  /** Go back from the profile of tiles to the user's own. */
+  leave?: boolean;
 }
-
-/** The fewest keys that can show a page: Back, one more, an item and More. */
-const LEAST_KEYS = 4;
 
 const cycle = <T>(values: readonly T[], now: T): T => values[(values.indexOf(now) + 1) % values.length]!;
 const step = (n: number, by: number, count: number): number => (((n + by) % count) + count) % count;
@@ -111,6 +118,8 @@ export class Deck {
   private pickedAircraft: string | null = null;
   private pickedView: { icao: string; name: string } | null = null;
   private faces = new Map<string, Face>();
+  // Whether the keys are those of the profile of tiles.
+  private tiled = false;
 
   /** Back to the user's own keys. */
   home(): void {
@@ -122,6 +131,16 @@ export class Deck {
     this.listed = [];
   }
 
+  /** Shows a page, or the user's own keys. */
+  open({ page, airport, filter }: Opening): void {
+    const from = this.page;
+    this.home();
+    this.page = page;
+    if (page === 'stand') this.above = from;
+    this.airport = airport;
+    this.filter = filter;
+  }
+
   /** Whether the keys or dials show aircraft near the camera. */
   showsNearby(keys: readonly Key[], dials: readonly DialId[]): boolean {
     return ['nearby', 'stand', 'matching'].includes(this.page) || dials.includes('dial-aircraft') || keys.some((k) => ['aircraft', 'matching', 'next-aircraft', 'following'].includes(k.key));
@@ -130,6 +149,7 @@ export class Deck {
   /** Each key's face now, by its `id`. A press does what the face last drawn says, even if things have changed. */
   draw(keys: readonly Key[], status: DeckStatus | null): ReadonlyMap<string, Face> {
     if (!status || keys.length < LEAST_KEYS) this.home();
+    this.tiled = keys.some((k) => k.key === TILE);
     const order = [...keys].sort((a, b) => a.row - b.row || a.column - b.column);
     const faces = this.page === 'main' ? this.mainFaces(order, status) : this.pageFaces(order.length, status!);
     this.faces = new Map(order.map((k, i) => [k.id, faces[i]!]));
@@ -141,33 +161,32 @@ export class Deck {
     return this.faces.get(id);
   }
 
-  /** A key was pressed, or `held`. `keys` is how many there are, as a page needs a few. */
-  press(id: string, held: boolean, keys: number): Outcome {
+  /** A key was pressed, or `held`. `keys` is how many there are, as a page needs a few. `elsewhere`: pages open on the profile of tiles. */
+  press(id: string, held: boolean, keys: number, elsewhere = false): Outcome {
     const face = this.faces.get(id);
     const act = held ? face?.held : face?.act;
     if (!face || !act) return face?.art ? { refused: true } : {};
     if (face.dim) return { refused: true };
     if ('page' in act) {
+      if (elsewhere && !this.tiled) return { tiles: act };
       if (keys < LEAST_KEYS) return { refused: true };
-      const from = this.page;
-      this.home();
-      this.page = act.page;
-      if (act.page === 'stand') this.above = from;
-      this.airport = act.airport;
-      this.filter = act.filter;
-      return {};
+      this.open(act);
+      return this.tiled && act.page === 'main' ? { leave: true } : {};
     }
     if ('more' in act) {
       ++this.part;
       return {};
     }
     if (this.page !== 'main') this.home();
-    return { ask: act };
+    return this.tiled ? { ask: act, leave: true } : { ask: act };
   }
 
   /** What `key` does in one of Stream Deck's multi-actions, where it has no face. */
   once(key: KeyId, status: DeckStatus | null, filter?: string): Outcome {
-    const face = this.keyFace(key, status, filter);
+    // A folder can't open there, so it is the first aircraft in it.
+    const first = key === 'matching' && status ? matches(status, filter)[0] : undefined;
+    if (first) return { ask: { command: `track ${first.callsign}` } };
+    const face = this.keyFace(key, status);
     return face.dim || !face.act || 'page' in face.act || 'more' in face.act ? { refused: true } : { ask: face.act };
   }
 
@@ -177,21 +196,15 @@ export class Deck {
   }
 
   private mainFaces(order: readonly Key[], status: DeckStatus | null): Face[] {
+    // The profile of tiles with no page open, as when the user chose it: only the way out.
+    if (this.tiled) return order.map((_, i) => (i === 0 ? backFace('main') : empty()));
     const count = (key: KeyId) => order.filter((k) => k.key === key).length;
     const views = this.viewFaces(status, count('view'));
     const near = this.nearFaces(status, count('aircraft'));
-    // Keys for the same callsigns share them out.
-    const group = (k: Key) => startsOf(k.filter).join(' ');
-    const matching = new Map<string, Face[]>();
-    for (const k of order.filter((each) => each.key === 'matching')) {
-      const same = order.filter((each) => each.key === 'matching' && group(each) === group(k));
-      if (!matching.has(group(k))) matching.set(group(k), matchingFaces(status, k.filter, same.length));
-    }
     return order.map((k) => {
-      if (k.key === 'matching') return matching.get(group(k))!.shift()!;
       if (k.key === 'view') return views.shift()!;
       if (k.key === 'aircraft') return near.shift()!;
-      return this.keyFace(k.key, status);
+      return this.keyFace(k.key as KeyId, status, k.filter);
     });
   }
 
@@ -224,7 +237,6 @@ export class Deck {
     // With one airport there is nothing to choose between.
     const shown = this.airport !== undefined && names.includes(this.airport) ? this.airport : names.length === 1 ? names[0] : undefined;
     const up: Page = this.page === 'stand' ? this.above : this.page === 'views' && shown !== undefined && names.length > 1 ? 'views' : 'main';
-    const back: Face = { art: art.line('M62 24L36 46L62 68') + art.text('Back', 90), dim: false, act: { page: up } };
     let second: Face;
     let items: Face[];
     if (this.page === 'views') {
@@ -253,7 +265,7 @@ export class Deck {
       items = items.slice(this.part * space, (this.part + 1) * space);
     }
     while (items.length < space) items.push(empty());
-    return [back, second, ...items, ...more];
+    return [backFace(up), second, ...items, ...more];
   }
 
   private keyFace(key: KeyId, s: DeckStatus | null, filter?: string): Face {
@@ -356,10 +368,8 @@ export class Deck {
         return s && onTheMove(s)[0]
           ? aircraftFace(s.nearby, onTheMove(s)[0]!.callsign, s)
           : { art: art.aircraft(50, 28, 0.15, 45) + art.text('Nearby', 66) + art.text('aircraft', 86), dim: true, act: null };
-      case 'matching': {
-        const first = s ? matches(s, filter)[0] : undefined;
-        return first ? aircraftFace(s!.nearby, first.callsign, s) : noMatchFace(s, filter);
-      }
+      case 'matching':
+        return matchingFace(s, filter);
     }
   }
 
@@ -476,22 +486,16 @@ function filterName(filter: string | undefined): string {
   return first.slice(0, 7) + (others.length > 0 ? ` +${others.length}` : '');
 }
 
-function noMatchFace(s: DeckStatus | null, filter: string | undefined): Face {
+/** The folder of the aircraft `filter` is for. */
+function matchingFace(s: DeckStatus | null, filter: string | undefined): Face {
   const name = filterName(filter);
-  const words = name ? [name, s?.camera === 'held' ? 'None nearby' : 'Nearby'] : ['Callsign', 'Type it in settings'];
-  return { art: art.aircraft(50, 28, 0.15, 45) + art.text(words[0]!, 68) + art.text(words[1]!, 88, { size: name ? 13 : 11, colour: MIST, weight: 'plain' }), dim: true, act: null };
+  if (!name) return { ...folder('Callsign', 'Type it in settings', WHITE, null), dim: true };
+  const count = s ? matches(s, filter).length : 0;
+  const about = count > 0 ? `${count} aircraft` : s?.camera === 'held' ? 'None nearby' : 'Nearby';
+  return { ...folder(`All ${name}`, about, WHITE, { page: 'matching', filter }), dim: count === 0 };
 }
 
-// The aircraft `filter` is for on `room` keys; if there are more, the last key opens the page of them.
-function matchingFaces(s: DeckStatus | null, filter: string | undefined, room: number): Face[] {
-  const those = s ? matches(s, filter) : [];
-  const more = those.length > room && room > 1;
-  const faces = those.slice(0, more ? room - 1 : room).map((a) => aircraftFace(those, a.callsign, s));
-  if (faces.length === 0) faces.push(noMatchFace(s, filter));
-  if (more) faces.push(countFace(`All ${filterName(filter)}`, `${those.length} aircraft`, 'matching', filter));
-  while (faces.length < room) faces.push(empty());
-  return faces;
-}
+const backFace = (page: Page): Face => ({ art: art.line('M62 24L36 46L62 68') + art.text('Back', 90), dim: false, act: { page } });
 
 const empty = (): Face => ({ art: '', dim: false, act: null });
 
@@ -501,10 +505,10 @@ const noteFace = (first: string, second: string): Face => ({
   act: null,
 });
 
-const countFace = (name: string, count: string, page: Page, filter?: string): Face => ({
+const countFace = (name: string, count: string, page: Page): Face => ({
   art: art.text(name, 46) + art.text(count, 70, { size: 13, colour: MIST, weight: 'plain' }),
   dim: false,
-  act: { page, ...(filter === undefined ? {} : { filter }) },
+  act: { page },
 });
 
 /** An airport's folder of views; the camera's is green. */
@@ -520,7 +524,7 @@ const standFace = (count: number): Face => folder('On stand', `${count} aircraft
 const folder = (name: string, about: string, colour: string, act: Act, words = colour): Face => ({
   art:
     art.line('M28 18H44L50 25H72V46H28Z', colour) +
-    art.text(name, 72, { size: 20, colour: words }) +
+    art.text(name, 72, { size: Math.min(20, Math.floor(150 / name.length)), colour: words }) +
     art.text(about, 90, { size: 13, colour: MIST, weight: 'plain' }),
   dim: false,
   act,

@@ -38,9 +38,13 @@ model of Stream Deck.
    stays. Spyglass runs the command as if typed, but refuses `quit`. It answers
    with `deckStatus` on a change, at most ten times a second, and each second.
    The keys show only that status, never what was pressed.
-5. **Views and Nearby are drawn over Spyglass's own keys**, not in another
-   profile. So they work on every model and in the user's own profiles, and use
-   as many keys as there are. With fewer than four keys there are none.
+5. **Views and Nearby are drawn over Spyglass's own keys**, so they work in
+   the user's own profiles. Where those are less than half the deck, such as one
+   folder on a page of its own (jamlen, 31-Dec), they open on a second profile,
+   all tiles, as a plugin can draw only on its own keys and switch only to its
+   own profiles. A choice or Back returns to the user's. Stream Deck asks to
+   install it when first needed. Mirabox's software has no such profiles, and a
+   pedal too few keys: there, a page needs four of Spyglass's keys.
 6. **Keys offer another airport's views only inside its folder** (jamlen,
    30-Dec: a view elsewhere takes the camera away by mistake). The current
    airport is the one whose saved views the camera is near, not the one last
@@ -51,8 +55,8 @@ model of Stream Deck.
    the ones on the move (jamlen, 31-Dec), and are the first left out where there
    isn't room for all. The user's own keys follow that order as it changes. The
    page of them all keeps the order it opened in, so that a key can't move under
-   a finger. A key can show only callsigns with a given start, such as `VCP`
-   (jamlen, 31-Dec). Its aircraft on stand aren't in a folder, as they are few.
+   a finger. A folder can hold only callsigns with a given start, such as `VCP`
+   (jamlen, 31-Dec). Those on stand are in it with the others, as they are few.
    The plugin picks them out of the same 60, so the sims are asked nothing new.
    Each says if it is on stand, taxiing, departing, on approach or flying otherwise, in a
    colour of its own (jamlen, 30-Dec). One on the ground is taxiing if it has

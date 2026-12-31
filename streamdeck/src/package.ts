@@ -3,10 +3,10 @@
 import { createHash } from 'node:crypto';
 import { Resvg } from '@resvg/resvg-js';
 import { strToU8, zipSync, type Zippable } from 'fflate';
-import { actionIds, actionOf, actions, PLUGIN, type ActionId, type DialId, type KeyId } from './actions';
+import { actionIds, actionOf, actions, PLUGIN, TILE, type ActionId, type DialId, type KeyId } from './actions';
 import { aircraft, dot, keySvg, line, listSvg, ring, WHITE } from './art';
 import { Deck } from './deck';
-import { layouts, type Layout } from './layouts';
+import { layouts, tileLayouts, type Layout } from './layouts';
 import { settingsPage } from './settings';
 
 const json = (value: unknown): string => JSON.stringify(value, null, 2) + '\n';
@@ -71,20 +71,36 @@ export function manifest(version: string): string {
     Icon: 'imgs/plugin',
     Software: { MinimumVersion: '7.1' },
     Nodejs: { Version: '24' },
-    Actions: actionIds.map((id) => ({
-      UUID: `${PLUGIN}.${id}`,
-      Name: actions[id].name,
-      Tooltip: actions[id].tooltip,
-      Icon: `imgs/actions/${id}`,
-      PropertyInspectorPath: 'settings.html',
-      Controllers: ['Keypad', 'Encoder'],
-      Encoder: { layout: 'layouts/dial.json', TriggerDescription: { Rotate: actions[id].turn, Push: actions[id].push, Touch: actions[id].push } },
-      States: [{ Image: `imgs/keys/${id}` }],
-      // The plugin draws the words itself.
-      UserTitleEnabled: false,
-      DisableAutomaticStates: true,
-    })),
-    Profiles: layouts.map((l) => ({ Name: `profiles/${l.file}`, DeviceType: l.type, Readonly: false, DontAutoSwitchWhenInstalled: false })),
+    Actions: [
+      ...actionIds.map((id) => ({
+        UUID: `${PLUGIN}.${id}`,
+        Name: actions[id].name,
+        Tooltip: actions[id].tooltip,
+        Icon: `imgs/actions/${id}`,
+        PropertyInspectorPath: 'settings.html',
+        Controllers: ['Keypad', 'Encoder'],
+        Encoder: { layout: 'layouts/dial.json', TriggerDescription: { Rotate: actions[id].turn, Push: actions[id].push, Touch: actions[id].push } },
+        States: [{ Image: `imgs/keys/${id}` }],
+        // The plugin draws the words itself.
+        UserTitleEnabled: false,
+        DisableAutomaticStates: true,
+      })),
+      {
+        UUID: `${PLUGIN}.${TILE}`,
+        Name: 'Tile',
+        Icon: 'imgs/actions/aircraft',
+        VisibleInActionsList: false,
+        Controllers: ['Keypad'],
+        States: [{ Image: `imgs/keys/${TILE}` }],
+        UserTitleEnabled: false,
+        DisableAutomaticStates: true,
+      },
+    ],
+    Profiles: [
+      ...layouts.map((l) => ({ Name: `profiles/${l.file}`, DeviceType: l.type, Readonly: false, DontAutoSwitchWhenInstalled: false })),
+      // Installed the first time it is needed, which the software asks the user about.
+      ...tileLayouts.map((l) => ({ Name: `profiles/${l.file}`, DeviceType: l.type, Readonly: true, DontAutoSwitchWhenInstalled: true, AutoInstall: false })),
+    ],
   });
 }
 
@@ -107,15 +123,16 @@ export function pageFolder(id: string): string {
  */
 export function profile(layout: Layout, version: string): Uint8Array {
   const plugin = { Name: 'Spyglass', UUID: PLUGIN, Version: `${version}.0` };
-  const action = (id: KeyId | DialId, place: string) => ({
+  const name = (id: KeyId | DialId | typeof TILE) => (id === TILE ? TILE : actionOf(id));
+  const action = (id: KeyId | DialId | typeof TILE, place: string) => ({
     ActionID: uuid(`${layout.file}/${place}`),
     LinkedTitle: true,
-    Name: actions[actionOf(id)].name,
+    Name: id === TILE ? 'Tile' : actions[actionOf(id)].name,
     Plugin: plugin,
-    Settings: { does: id },
+    Settings: id === TILE ? {} : { does: id },
     State: 0,
     States: [{}],
-    UUID: `${PLUGIN}.${actionOf(id)}`,
+    UUID: `${PLUGIN}.${name(id)}`,
   });
   // "column,row"
   const onKeys = Object.fromEntries(layout.keys.flatMap((row, r) => row.map((key, c) => [`${c},${r}`, action(key, `key ${c},${r}`)])));
@@ -127,7 +144,7 @@ export function profile(layout: Layout, version: string): Uint8Array {
   const root = `${uuid(layout.file).toUpperCase()}.sdProfile`;
   const files: Zippable = {
     [`${root}/manifest.json`]: strToU8(
-      json({ Device: { Model: layout.model, UUID: '' }, Name: 'Spyglass', Pages: { Current: main, Default: pinned, Pages: [main] }, Version: '2.0' }),
+      json({ Device: { Model: layout.model, UUID: '' }, Name: layout.keys.flat().includes(TILE) ? 'Spyglass tiles' : 'Spyglass', Pages: { Current: main, Default: pinned, Pages: [main] }, Version: '2.0' }),
     ),
     [`${root}/Profiles/${pageFolder(main)}/manifest.json`]: strToU8(json({ Controllers: controllers, Icon: '', Name: '' })),
     [`${root}/Profiles/${pageFolder(pinned)}/manifest.json`]: strToU8(json({ Controllers: [{ Actions: null, Type: 'Keypad' }], Icon: '', Name: '' })),
@@ -152,7 +169,8 @@ export function deckFiles(version: string, icon: string): Files {
     out[`imgs/keys/${id}.svg`] = keySvg(faceOf(id));
     out[`imgs/actions/${id}.svg`] = listSvg(ICONS[id]);
   }
-  for (const layout of layouts) out[`profiles/${layout.file}.streamDeckProfile`] = profile(layout, version);
+  out[`imgs/keys/${TILE}.svg`] = keySvg('');
+  for (const layout of [...layouts, ...tileLayouts]) out[`profiles/${layout.file}.streamDeckProfile`] = profile(layout, version);
   return out;
 }
 
