@@ -63,11 +63,12 @@ TEST_CASE("voice is off until turned on, and then listens to TrackAudio") {
     begins(c, "BAW1", kT0);
     reports(c, kT0);
     CHECK(c.tick(kT0).empty());
-    CHECK(c.command(console::Voice{true}, kT0) ==
-          Lines{"voice on: the camera goes to aircraft near it as they transmit"});
+    CHECK(
+        c.command(console::Voice{true}, kT0) ==
+        Lines{"voice on: the camera goes to aircraft near it as they transmit, for at least 4 seconds each"});
     CHECK(c.voiceWanted());
     CHECK(c.nearbyWanted());
-    CHECK(c.command(console::Voice{true}, kT0) == Lines{"voice already on"});
+    CHECK(c.command(console::Voice{true}, kT0) == Lines{"voice already on, for at least 4 seconds each"});
 }
 
 TEST_CASE("the camera goes to the aircraft that transmits, which only the console says") {
@@ -145,7 +146,8 @@ TEST_CASE("TrackAudio's coming and going is said once, and in the status") {
     CHECK(c.trackAudio(false).empty());
     CHECK(c.trackAudio(true) == Lines{"voice: TrackAudio connected"});
     const auto status = c.command(console::Status{}, kT0);
-    CHECK(std::ranges::find(status, "voice: on, TrackAudio connected") != status.end());
+    CHECK(std::ranges::find(status, "voice: on, for at least 4 seconds each, TrackAudio connected") !=
+          status.end());
     CHECK(c.trackAudio(false) == Lines{"voice: TrackAudio closed: the camera stays where it is"});
 }
 
@@ -157,13 +159,45 @@ TEST_CASE("voice from EuroScope is carried out") {
         .seq = 0,
         .type = {},
         .v = 2};
-    CHECK(c.received(request, kT0) ==
-          Lines{"EuroScope plugin connected", "EuroScope: voice on",
-                "voice on: the camera goes to aircraft near it as they transmit"});
+    CHECK(
+        c.received(request, kT0) ==
+        Lines{"EuroScope plugin connected", "EuroScope: voice on",
+              "voice on: the camera goes to aircraft near it as they transmit, for at least 4 seconds each"});
 }
 
 TEST_CASE("the voice's list of aircraft isn't sent to a Stream Deck that didn't ask") {
     Controller c = listening();
     c.received(protocol::DeckRequest{.nearby = false, .seq = 0, .type = {}, .v = 2}, kT0);
     CHECK(c.deckStatus(kT0 + 1s).value().nearby.empty());
+}
+
+TEST_CASE("voice with a time turns it on, and is kept while it is off and for the next run") {
+    Controller c = connected();
+    CHECK(c.command(console::Voice{true, 10}, kT0) ==
+          Lines{"voice on: once held, the camera goes to aircraft near it as they transmit, for at least 10 "
+                "seconds each"});
+    c.command(console::Voice{false}, kT0);
+    Controller next = connected();
+    next.load(c.viewsToSave().value());
+    CHECK_FALSE(next.voiceWanted());
+    next.command(console::Voice{true}, kT0);
+    CHECK(next.command(console::Voice{true}, kT0) == Lines{"voice already on, for at least 10 seconds each"});
+}
+
+TEST_CASE("a new time for voice counts at once") {
+    Controller c = listening();
+    begins(c, "BAW1", kT0);
+    ticks(c, kT0);
+    c.command(console::Voice{true, 10}, kT0 + 1s);
+    ends(c, "BAW1", kT0 + 2s);
+    begins(c, "EZY2", kT0 + 3s);
+    CHECK(ticks(c, kT0 + 9s).empty());
+    CHECK(ticks(c, kT0 + 10s) == Lines{"Voice: EZY2"});
+}
+
+TEST_CASE("settings saved before voice's time could be set leave it at 4 seconds") {
+    Controller c = connected();
+    c.load({});
+    CHECK(c.command(console::Voice{true, 4}, kT0).at(0).ends_with("for at least 4 seconds each"));
+    CHECK_FALSE(c.viewsToSave());
 }

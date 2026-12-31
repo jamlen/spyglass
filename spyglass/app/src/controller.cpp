@@ -195,6 +195,10 @@ std::string typed(double value) {
 
 std::string speedText(double degPerSecond) { return "at up to " + typed(degPerSecond) + " degrees a second"; }
 
+std::string stayText(double seconds) {
+    return "for at least " + typed(seconds) + (seconds == 1 ? " second" : " seconds") + " each";
+}
+
 std::string cinematicText(bool on, double degPerSecond) {
     return on ? "cinematic on: the camera swings to a new aircraft, " + speedText(degPerSecond)
               : "cinematic off: the camera jumps straight to a new aircraft";
@@ -519,6 +523,7 @@ std::string requestText(const protocol::EsCommand& r) {
             if (r.panDegPerSecond) return "cinematic " + typed(*r.panDegPerSecond);
             return r.cinematic ? std::string("cinematic ") + (*r.cinematic ? "on" : "off") : "cinematic";
         case protocol::EsRequestKind::VOICE:
+            if (r.voiceStaySeconds) return "voice " + typed(*r.voiceStaySeconds);
             return r.voice ? std::string("voice ") + (*r.voice ? "on" : "off") : "voice";
         case protocol::EsRequestKind::RANGE:
             return r.rangeNm ? "range " + typed(*r.rangeNm) : "range";
@@ -649,7 +654,7 @@ std::vector<std::string> Controller::command(const console::Command& command, Cl
             [&](const console::AutoZoom& z) { return autoZoom(z.mode, now); },
             [&](const console::SetRange& r) { return setRange(r.range); },
             [&](const console::Cinematic& c) { return cinematic(c, now); },
-            [&](const console::Voice& v) { return setVoice(v.on); },
+            [&](const console::Voice& v) { return setVoice(v); },
             [&](const console::Label& l) { return showLabel(l.mode); },
             [&](const console::SetLabelLook& l) { return setLook(l.look); },
             [&](const console::SetLabelStyle& l) { return setStyle(l.style); },
@@ -899,9 +904,17 @@ std::vector<std::string> Controller::cinematic(const console::Cinematic& wanted,
     return {};
 }
 
-std::vector<std::string> Controller::setVoice(bool on) {
+std::vector<std::string> Controller::setVoice(const console::Voice& wanted) {
+    const bool on = wanted.on;
     const bool resumes = on && voiceWaitsFor();
-    if (voice_ == on && !resumes) return {on ? "voice already on" : "voice already off"};
+    const double stay = wanted.staySeconds.value_or(voices_.staySeconds());
+    const bool newStay = stay != voices_.staySeconds();
+    if (voice_ == on && !resumes && !newStay)
+        return {on ? "voice already on, " + stayText(stay) : "voice already off"};
+    if (newStay) {
+        voices_.setStay(stay);
+        viewsChanged_ = true;
+    }
     if (voice_ != on) {
         voices_.forget();
         trackAudio_.reset();
@@ -911,15 +924,16 @@ std::vector<std::string> Controller::setVoice(bool on) {
     refresh();
     if (on)
         return {held(ownership_)
-                    ? "voice on: the camera goes to aircraft near it as they transmit"
-                    : "voice on: once held, the camera goes to aircraft near it as they transmit"};
+                    ? "voice on: the camera goes to aircraft near it as they transmit, " + stayText(stay)
+                    : "voice on: once held, the camera goes to aircraft near it as they transmit, " +
+                          stayText(stay)};
     const auto followed = session_.followed();
     return {followed ? "voice off: the camera stays on " + followed->value() : "voice off"};
 }
 
 std::string Controller::voiceText() const {
     if (!voice_) return "off";
-    std::string text = "on";
+    std::string text = "on, " + stayText(voices_.staySeconds());
     if (trackAudio_) text += *trackAudio_ ? ", TrackAudio connected" : ", TrackAudio not connected";
     if (const auto chosen = voiceWaitsFor()) text += "; waits until you stop following " + chosen->value();
     return text;
@@ -1055,7 +1069,7 @@ std::vector<std::string> Controller::carryOut(const protocol::EsCommand& r, Cloc
             return cinematic({*r.cinematic, r.panDegPerSecond}, now);
         case protocol::EsRequestKind::VOICE:
             if (!r.voice) return {"[APP-ES-VOICE] EuroScope asked for voice without saying on or off"};
-            return setVoice(*r.voice);
+            return setVoice({*r.voice, r.voiceStaySeconds});
         case protocol::EsRequestKind::RANGE:
             if (const auto range = session::Range::nauticalMiles(r.rangeNm.value_or(0)))
                 return setRange(*range);
@@ -1929,6 +1943,7 @@ std::vector<std::string> Controller::load(const protocol::SavedViews& saved) {
     range_ = session::Range::nauticalMiles(saved.rangeNm.value_or(session::kStandardRangeNm))
                  .value_or(session::Range::standard());
     session_.setRange(range_);
+    voices_.setStay(saved.voiceStaySeconds.value_or(session::kVoiceStaySeconds));
     refresh();
     std::vector<std::string> out;
     if (unusable)
@@ -2003,6 +2018,7 @@ std::optional<protocol::SavedViews> Controller::viewsToSave() const {
     out.cinematic = cinematic_;
     out.panDegPerSecond = panDegPerSecond_;
     out.rangeNm = range_.nm();
+    out.voiceStaySeconds = voices_.staySeconds();
     for (const auto& a : views_.airports()) out.airports.push_back(toWire(a));
     return out;
 }

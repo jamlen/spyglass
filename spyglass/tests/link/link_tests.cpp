@@ -357,6 +357,15 @@ TEST_CASE("an EuroScope voice request carries its setting, and no other kind doe
     CHECK(errorOf(link::parseEsRequest(esRequest(R"({"kind":"voice"})"))) == ParseError::Schema);
     CHECK(errorOf(link::parseEsRequest(esRequest(R"({"kind":"status","voice":true})"))) ==
           ParseError::Schema);
+    const auto timed =
+        link::parseEsRequest(esRequest(R"({"kind":"voice","voice":true,"voiceStaySeconds":8})"));
+    CHECK(std::get<protocol::EsRequest>(timed).request->voiceStaySeconds == 8);
+    for (const char* bad : {R"({"kind":"voice","voice":true,"voiceStaySeconds":0})",
+                            R"({"kind":"voice","voice":true,"voiceStaySeconds":61})",
+                            R"({"kind":"status","voiceStaySeconds":8})"}) {
+        CAPTURE(bad);
+        CHECK(errorOf(link::parseEsRequest(esRequest(bad))) == ParseError::Schema);
+    }
 }
 
 TEST_CASE("an EuroScope range request carries a distance within the limits, and no other kind does") {

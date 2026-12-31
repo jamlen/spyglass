@@ -27,7 +27,7 @@ std::optional<rig::Callsign> Voices::next(const std::optional<rig::Callsign>& fo
     std::erase_if(calls_, [&](const Call& c) {
         return c.talking() ? now - c.beganAt > kVoiceLongest : now - c.endedAt > kVoiceWait;
     });
-    if (movedAt_ && now - *movedAt_ < kVoiceStay) return std::nullopt;
+    if (movedAt_ && now - *movedAt_ < std::chrono::duration<double>(staySeconds_)) return std::nullopt;
     const Call* best = nullptr;
     for (const Call& c : calls_) {
         if (c.callsign == following) {

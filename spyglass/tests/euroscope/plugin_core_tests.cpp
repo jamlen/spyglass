@@ -141,6 +141,9 @@ TEST_CASE(".spyglass voice asks the app to follow whoever transmits, or not") {
     const auto request = sent(core);
     CHECK(request.kind == protocol::EsRequestKind::VOICE);
     CHECK(request.voice == true);
+    CHECK_FALSE(request.voiceStaySeconds);
+    core.command(".spyglass voice 8", kT0);
+    CHECK(sent(core).voiceStaySeconds == 8);
 }
 
 TEST_CASE(".spyglass range passes on the distance") {

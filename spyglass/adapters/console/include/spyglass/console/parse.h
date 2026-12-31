@@ -100,6 +100,9 @@ struct Cinematic {
 /// Have the camera follow whichever aircraft is transmitting, or not (ADR 0023).
 struct Voice {
     bool on;
+    /// The shortest time the camera stays with each, from `session::kShortestVoiceStaySeconds` to
+    /// `session::kLongestVoiceStaySeconds`; nothing keeps the time set before.
+    std::optional<double> staySeconds = std::nullopt;
 };
 /// Which aircraft have a label (ADR 0015).
 enum class LabelMode {

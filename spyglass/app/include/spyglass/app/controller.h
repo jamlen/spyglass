@@ -188,8 +188,8 @@ class Controller {
     /// The intent to send now, if it changed or `kIntentResend` passed since it was last sent.
     std::optional<protocol::Intent> outgoing(Clock::time_point now);
 
-    /// The named views saved by earlier runs (issue #44), and the `cinematic` and `range` settings. Returns
-    /// what to show.
+    /// The named views saved by earlier runs (issue #44), and the `cinematic`, `range` and
+    /// `voice <seconds>` settings. Returns what to show.
     std::vector<std::string> load(const protocol::SavedViews& saved);
 
     /// Adds the views someone shared (ADR 0020), changing none of the user's own. Returns what to show.
@@ -198,7 +198,7 @@ class Controller {
     /// The views `wanted` names, to share, without the user's settings; or why there are none.
     std::variant<protocol::SavedViews, std::string> viewsToShare(const console::ExportViews& wanted) const;
 
-    /// Every named view and the `cinematic` and `range` settings, if they changed since `viewsSaved`.
+    /// Every named view and the settings `load` takes, if they changed since `viewsSaved`.
     std::optional<protocol::SavedViews> viewsToSave() const;
 
     /// What `viewsToSave` returned was written: it isn't offered again until one changes. A failed
@@ -341,7 +341,7 @@ class Controller {
     std::vector<std::string> autoZoom(console::AutoZoomMode mode, Clock::time_point now);
     std::vector<std::string> setRange(session::Range range);
     std::vector<std::string> cinematic(const console::Cinematic& wanted, Clock::time_point now);
-    std::vector<std::string> setVoice(bool on);
+    std::vector<std::string> setVoice(const console::Voice& wanted);
     std::string voiceText() const;
     // The aircraft the user chose while `voice` is on, which the camera stays with until they stop.
     std::optional<rig::Callsign> voiceWaitsFor() const;

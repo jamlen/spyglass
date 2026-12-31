@@ -12,8 +12,11 @@
 
 namespace spyglass::session {
 
-/// The shortest time the camera stays with an aircraft that spoke, before it goes to the next.
-inline constexpr ownership::Clock::duration kVoiceStay = std::chrono::seconds(4);
+/// The shortest time the camera stays with an aircraft that spoke, before it goes to the next, in seconds:
+/// until `voice <seconds>` sets another, and the shortest and longest it takes.
+inline constexpr double kVoiceStaySeconds = 4;
+inline constexpr double kShortestVoiceStaySeconds = 1;
+inline constexpr double kLongestVoiceStaySeconds = 60;
 
 /// How long after a transmission ended the camera may still go to its aircraft: one that spoke while the
 /// camera had to stay with another.
@@ -43,9 +46,14 @@ class Voices {
     /// Forgets every transmission so far, also those still going on.
     void forget() { calls_.clear(); }
 
+    /// The shortest time from one move to the next, from `kShortestVoiceStaySeconds` to
+    /// `kLongestVoiceStaySeconds`. It counts for the aircraft the camera is on too.
+    void setStay(double seconds) { staySeconds_ = seconds; }
+    double staySeconds() const { return staySeconds_; }
+
     /// The aircraft to go to now from `following`, among those `canSee` allows: one transmitting before one
     /// that has just finished, and the latest first. Nothing while the camera is to stay: while the aircraft
-    /// it follows is transmitting, and for `kVoiceStay` after the last move.
+    /// it follows is transmitting, and for `staySeconds` after the last move.
     std::optional<rig::Callsign> next(const std::optional<rig::Callsign>& following,
                                       const std::function<bool(const rig::Callsign&)>& canSee,
                                       Clock::time_point now);
@@ -63,6 +71,7 @@ class Voices {
     };
 
     std::vector<Call> calls_;
+    double staySeconds_ = kVoiceStaySeconds;
     std::optional<Clock::time_point> movedAt_;
 };
 

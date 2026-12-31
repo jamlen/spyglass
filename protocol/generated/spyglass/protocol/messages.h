@@ -467,7 +467,8 @@ namespace protocol {
 
     /**
      * What the app keeps between runs: named camera views by airport (issue #44), how the
-     * camera goes to a new target, and how far away it follows one.
+     * camera goes to a new target, how far away it follows one, and how long it stays with one
+     * that transmitted.
      */
     struct SavedViews {
         std::vector<AirportViews> airports;
@@ -484,6 +485,10 @@ namespace protocol {
          * 5.
          */
         std::optional<double> rangeNm;
+        /**
+         * The shortest time the camera stays with an aircraft that transmitted; absent: the usual 4.
+         */
+        std::optional<double> voiceStaySeconds;
     };
 
     struct EsFlight {
@@ -577,6 +582,11 @@ namespace protocol {
          * for voice.
          */
         std::optional<bool> voice;
+        /**
+         * The shortest time the camera stays with an aircraft that transmitted: may be given for
+         * voice, and only for voice; null leaves it as it is.
+         */
+        std::optional<double> voiceStaySeconds;
     };
 
     enum class EsRequestType : int { ES_REQUEST };
@@ -1428,6 +1438,7 @@ namespace protocol {
         x.cinematic = get_stack_optional<bool>(j, "cinematic");
         x.panDegPerSecond = get_stack_optional<double>(j, "panDegPerSecond");
         x.rangeNm = get_stack_optional<double>(j, "rangeNm");
+        x.voiceStaySeconds = get_stack_optional<double>(j, "voiceStaySeconds");
     }
 
     inline void to_json(json & j, const SavedViews & x) {
@@ -1436,6 +1447,7 @@ namespace protocol {
         j["cinematic"] = x.cinematic;
         j["panDegPerSecond"] = x.panDegPerSecond;
         j["rangeNm"] = x.rangeNm;
+        j["voiceStaySeconds"] = x.voiceStaySeconds;
     }
 
     inline void from_json(const json & j, EsFlight& x) {
@@ -1471,6 +1483,7 @@ namespace protocol {
         x.rangeNm = get_stack_optional<double>(j, "rangeNm");
         x.view = get_stack_optional<std::string>(j, "view");
         x.voice = get_stack_optional<bool>(j, "voice");
+        x.voiceStaySeconds = get_stack_optional<double>(j, "voiceStaySeconds");
     }
 
     inline void to_json(json & j, const EsCommand & x) {
@@ -1488,6 +1501,7 @@ namespace protocol {
         j["rangeNm"] = x.rangeNm;
         j["view"] = x.view;
         j["voice"] = x.voice;
+        j["voiceStaySeconds"] = x.voiceStaySeconds;
     }
 
     inline void from_json(const json & j, EsRequest& x) {

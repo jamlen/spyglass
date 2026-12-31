@@ -124,7 +124,17 @@ export const groups = [
           ["voice on", "Go to each aircraft near the camera as its pilot talks"],
           ["voice off", "Stay on the aircraft followed now"],
         ],
-        note: "The camera stays at least 4 seconds on each aircraft, and doesn't leave one that is still transmitting. If you choose an aircraft yourself, the camera stays on it until you type <code>none</code>. Controllers, ATIS and pilots who use text don't move it.",
+        note: "The camera doesn't leave an aircraft that is still transmitting. If you choose an aircraft yourself, the camera stays on it until you type <code>none</code>. Controllers, ATIS and pilots who use text don't move it.",
+      },
+      {
+        id: "voice-time",
+        form: "voice <seconds>",
+        what: "Sets the shortest time the camera stays on an aircraft before it goes to the next one that transmits, from 1 to 60 seconds. It starts at 4.",
+        examples: [
+          ["voice 10", "Stay at least 10 seconds on each aircraft"],
+          ["voice 2", "Keep up with a busy frequency"],
+        ],
+        note: "This turns <code>voice</code> on. Spyglass remembers the time, also after <code>voice off</code>.",
       },
     ],
   },

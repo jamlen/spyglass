@@ -94,7 +94,8 @@ protocol::EsCommand ask(protocol::EsRequestKind kind) {
             .panDegPerSecond = std::nullopt,
             .rangeNm = std::nullopt,
             .view = std::nullopt,
-            .voice = std::nullopt};
+            .voice = std::nullopt,
+            .voiceStaySeconds = std::nullopt};
 }
 
 protocol::EsCommand askAt(protocol::EsRequestKind kind, const std::optional<session::Icao>& icao) {
@@ -156,6 +157,7 @@ protocol::EsCommand requestFor(const console::Command& command) {
     if (const auto* v = std::get_if<console::Voice>(&command)) {
         auto r = ask(EsRequestKind::VOICE);
         r.voice = v->on;
+        r.voiceStaySeconds = v->staySeconds;
         return r;
     }
     if (const auto* l = std::get_if<console::Label>(&command)) {

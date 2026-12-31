@@ -863,6 +863,15 @@ inline constexpr const char* esRequest = R"schema({
               ],
               "description": "Whether the camera follows whichever aircraft is transmitting: given for voice, and only for voice."
             },
+            "voiceStaySeconds": {
+              "type": [
+                "number",
+                "null"
+              ],
+              "minimum": 1,
+              "maximum": 60,
+              "description": "The shortest time the camera stays with an aircraft that transmitted: may be given for voice, and only for voice; null leaves it as it is."
+            },
             "rangeNm": {
               "type": [
                 "number",
@@ -1216,6 +1225,9 @@ inline constexpr const char* esRequest = R"schema({
               "else": {
                 "properties": {
                   "voice": {
+                    "type": "null"
+                  },
+                  "voiceStaySeconds": {
                     "type": "null"
                   }
                 }
@@ -1632,7 +1644,7 @@ inline constexpr const char* savedViews = R"schema({
   "$schema": "http://json-schema.org/draft-07/schema#",
   "$id": "saved-views.schema.json",
   "title": "SavedViews",
-  "description": "What the app keeps between runs: named camera views by airport (issue #44), how the camera goes to a new target, and how far away it follows one.",
+  "description": "What the app keeps between runs: named camera views by airport (issue #44), how the camera goes to a new target, how far away it follows one, and how long it stays with one that transmitted.",
   "type": "object",
   "properties": {
     "cinematic": {
@@ -1650,6 +1662,12 @@ inline constexpr const char* savedViews = R"schema({
       "minimum": 1,
       "maximum": 20,
       "description": "How far away a target can be and still be followed, in nautical miles; absent: the usual 5."
+    },
+    "voiceStaySeconds": {
+      "type": ["number", "null"],
+      "minimum": 1,
+      "maximum": 60,
+      "description": "The shortest time the camera stays with an aircraft that transmitted; absent: the usual 4."
     },
     "airports": {
       "type": "array",

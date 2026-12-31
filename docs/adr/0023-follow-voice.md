@@ -29,7 +29,8 @@ the user receives. VectorAudio, which it replaced, sends the same.
    ATIS's.
 4. **When the camera moves** is `session::Voices`'s decision:
    - to an aircraft when it starts to transmit, not when it ends;
-   - at least 4 s after the last move;
+   - at least 4 s after the last move, or the time `voice <seconds>` sets, from 1 to
+     60, which also turns it on (jamlen, 31-Dec). That time is kept between runs;
    - never away from an aircraft that is still transmitting;
    - to one still transmitting before one that has finished, then to the latest.
      One that finished over 3 s ago is too late;
