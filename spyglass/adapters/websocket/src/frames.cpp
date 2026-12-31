@@ -3,7 +3,7 @@
 #include <array>
 #include <cstddef>
 
-#include "spyglass/websocket/connection.h"
+#include "spyglass/websocket/client.h"
 
 namespace spyglass::websocket {
 
@@ -23,15 +23,18 @@ std::variant<Partial, Frame, BadFrame> takeFrame(std::string& input, From from) 
     const std::uint8_t second = byteAt(input, 1);
     const std::uint8_t opcode = first & 0x0f;
     const bool masked = (second & 0x80) != 0;
-    // Extension bits, fragments and the wrong masking: neither the browser nor TrackAudio sends these.
-    if ((first & 0x70) != 0 || (first & 0x80) == 0 || masked != (from == From::Client))
+    const bool last = (first & 0x80) != 0;
+    // The browser sends no fragments. Neither end sends extension bits or the wrong masking.
+    const bool mayGoOn = from == From::Server && (opcode == kText || opcode == kContinued);
+    if ((first & 0x70) != 0 || (!last && !mayGoOn) || masked != (from == From::Client))
         return BadFrame{kProtocolError, std::string("[WS-FRAME] an extended, fragmented or ") +
                                             (from == From::Client ? "unmasked" : "masked") + " frame"};
-    if (opcode != kText && opcode != kClose && opcode != kPing && opcode != kPong)
+    if (opcode != kText && !(opcode == kContinued && from == From::Server) && opcode != kClose &&
+        opcode != kPing && opcode != kPong)
         return BadFrame{kUnsupportedData,
                         "[WS-FRAME] a frame of kind " + std::to_string(opcode) + ", not text"};
     std::uint64_t length = second & 0x7f;
-    if (opcode != kText && length > 125)
+    if (opcode >= kClose && length > 125)
         return BadFrame{kProtocolError, "[WS-FRAME] a control frame over 125 bytes"};
     std::size_t header = 2;
     if (length >= 126) {
@@ -41,7 +44,7 @@ std::variant<Partial, Frame, BadFrame> takeFrame(std::string& input, From from) 
         for (std::size_t i = 0; i < extra; ++i) length = (length << 8) | byteAt(input, header + i);
         header += extra;
     }
-    if (length > kMaxMessage)
+    if (length > (from == From::Client ? kMaxMessage : kMaxServerMessage))
         return BadFrame{kTooBig, "[WS-FRAME] a message of " + std::to_string(length) + " bytes"};
     const auto size = static_cast<std::size_t>(length);
     const std::size_t mask = header;
@@ -52,7 +55,7 @@ std::variant<Partial, Frame, BadFrame> takeFrame(std::string& input, From from) 
         for (std::size_t i = 0; i < size; ++i)
             payload[i] = static_cast<char>(byteAt(payload, i) ^ byteAt(input, mask + i % 4));
     input.erase(0, header + size);
-    return Frame{opcode, std::move(payload)};
+    return Frame{opcode, std::move(payload), last};
 }
 
 void appendFrame(std::string& output, std::uint8_t opcode, std::string_view payload,

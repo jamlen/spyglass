@@ -1,7 +1,9 @@
 #pragma once
 
+#include <cstddef>
 #include <cstdint>
 #include <functional>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -10,8 +12,11 @@
 
 namespace spyglass::websocket {
 
+/// The longest message a client takes. ChasePlane lists every view and airport in one.
+inline constexpr std::size_t kMaxServerMessage = 16 * 1024 * 1024;
+
 /// The client side of one WebSocket connection (RFC 6455), to listen to a program on this PC that serves one,
-/// such as TrackAudio (ADR 0023). It sends nothing but the handshake and the answers the protocol asks for.
+/// such as TrackAudio (ADR 0023).
 /// As `Connection`, it does no I/O.
 class Client {
   public:
@@ -24,6 +29,9 @@ class Client {
 
     /// Takes in bytes read from the server, and returns the text messages they complete.
     std::vector<std::string> received(std::string_view bytes);
+
+    /// Sends a text message, if the connection is open.
+    void send(std::string_view text);
 
     /// Says goodbye, if the connection is open: a server may keep a connection that just goes quiet.
     void close();
@@ -49,6 +57,8 @@ class Client {
     std::string key_;
     State state_ = State::Handshake;
     std::string input_;
+    // The parts so far of a message that comes in several.
+    std::optional<std::string> parts_;
     std::string output_;
     std::string failure_;
 };
