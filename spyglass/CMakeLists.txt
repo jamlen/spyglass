@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.25)
-project(Spyglass VERSION 0.2.1 LANGUAGES CXX)
+project(Spyglass VERSION 0.3.0 LANGUAGES CXX)
 find_package(Threads REQUIRED)
 
 # Who Spyglass's binaries name as author and copyright holder (their Windows version resource).
