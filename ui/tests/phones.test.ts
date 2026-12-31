@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { test } from 'node:test';
+import { afterEach, test } from 'node:test';
 import { JSDOM } from 'jsdom';
 import type { UIPhone, UIState } from '../../protocol/generated/ui/messages';
 import html from '../src/index.html';
@@ -24,16 +24,22 @@ function openWindow() {
   };
 }
 
+// Or their timers would keep a failed run going.
+const opened: { close(): void }[] = [];
+afterEach(() => { for (const window of opened.splice(0)) window.close(); });
+
 /** A phone's browser, with Spyglass played by the test. */
 function openPhone({ hash = '', stored = '', narrow = true } = {}) {
   const { window } = new JSDOM(html, { url: `http://192.168.1.20:52706/${hash}`, pretendToBeVisual: true });
+  opened.push(window);
   if (stored) window.localStorage.setItem('spyglass-key', stored);
   const sockets: FakeSocket[] = [];
   class FakeSocket extends window.EventTarget {
     sent: Record<string, unknown>[] = [];
     constructor(readonly url: string) { super(); sockets.push(this); }
     send(text: string) { this.sent.push(JSON.parse(text)); }
-    close() {}
+    closed = false;
+    close() { this.closed = true; }
     says(message: object) { this.dispatchEvent(new window.MessageEvent('message', { data: JSON.stringify(message) })); }
     drops() { this.dispatchEvent(new window.Event('close')); }
     welcome(extra: object = {}) { this.dispatchEvent(new window.Event('open')); this.says({ v: 2, type: 'phoneWelcome', run: 'one', key: null, refused: null, ...extra }); }
@@ -47,7 +53,6 @@ function openPhone({ hash = '', stored = '', narrow = true } = {}) {
     last: () => sockets.at(-1)!,
     kept: () => window.localStorage.getItem('spyglass-key'),
     type: (code: string) => { $<HTMLInputElement>('#code').value = code; $('#connect').dispatchEvent(new window.Event('submit', { cancelable: true })); },
-    done: () => window.close(),
   };
 }
 const news = (extra: Partial<UIState> = {}) => state({ nearby: [aircraft('BAW178')], ...extra });
@@ -86,7 +91,6 @@ test('a new device asks for the code, and keeps the key it is given', () => {
   assert.deepEqual(p.last().sent[0], { v: 2, type: 'phoneHello', code: '123456', key: null });
   assert.ok(p.$('#connect').hidden);
   assert.equal(p.kept(), key);
-  p.done();
 });
 test('a wrong code says why, and can be typed again', () => {
   const p = openPhone();
@@ -97,14 +101,12 @@ test('a wrong code says why, and can be typed again', () => {
   p.type('654321');
   p.last().drops();
   assert.match(p.$('#connect-note').textContent!, /Can’t reach Spyglass/);
-  p.done();
 });
 test('the code in the picture is used at once, and leaves the address', () => {
   const p = openPhone({ hash: '#123456' });
   p.last().welcome({ key });
   assert.equal(p.last().sent[0]!.code, '123456');
   assert.equal(p.window.location.hash, '');
-  p.done();
 });
 test('a key that Spyglass forgot gives way to the code in the picture', () => {
   const p = openPhone({ hash: '#123456', stored: key });
@@ -112,14 +114,38 @@ test('a key that Spyglass forgot gives way to the code in the picture', () => {
   assert.equal(p.sockets.length, 2);
   p.last().welcome({ key: 'b'.repeat(32) });
   assert.deepEqual([p.last().sent[0]!.code, p.kept()], ['123456', 'b'.repeat(32)]);
-  p.done();
+});
+test('a device just paired with a code comes back by itself, with its key', () => {
+  const p = openPhone();
+  p.type('123456');
+  p.last().welcome({ key });
+  p.last().says(news());
+  p.last().drops(); // the phone's screen went off
+  assert.ok(p.$('#connect').hidden && !p.$('#gone').hidden);
+  p.window.document.dispatchEvent(new p.window.Event('visibilitychange'));
+  assert.equal(p.sockets.length, 2);
+  p.last().welcome();
+  assert.deepEqual([p.last().sent[0]!.code, p.last().sent[0]!.key], [null, key]);
+  assert.ok(p.$('#gone').hidden && p.$('#connect').hidden);
+});
+test('a connection that has gone quiet while asleep is replaced on waking', (t) => {
+  const p = openPhone({ stored: key });
+  p.last().welcome();
+  const old = p.last();
+  const wake = () => p.window.document.dispatchEvent(new p.window.Event('visibilitychange'));
+  wake();
+  assert.equal(p.sockets.length, 1);
+  const now = Date.now();
+  t.mock.method(Date, 'now', () => now + 8_000);
+  wake();
+  assert.equal(p.sockets.length, 2);
+  assert.ok(old.closed);
 });
 test('a device that Spyglass forgot asks for a code again', () => {
   const p = openPhone({ stored: key });
   p.last().welcome({ refused: 'unknown' });
   assert.ok(!p.$('#connect').hidden);
   assert.equal(p.kept(), null);
-  p.done();
 });
 test('a paired device shows Spyglass, asks it, and says when it is gone', () => {
   const p = openPhone({ stored: key });
@@ -135,7 +161,6 @@ test('a paired device shows Spyglass, asks it, and says when it is gone', () => 
   assert.equal(p.sockets.length, 2);
   p.last().welcome();
   assert.ok(p.$('#gone').hidden);
-  p.done();
 });
 test('colours and the hidden map are the device’s own, and the ranges are shared', () => {
   const p = openPhone({ stored: key, narrow: false });
@@ -148,7 +173,6 @@ test('colours and the hidden map are the device’s own, and the ranges are shar
   [...p.window.document.querySelectorAll<HTMLElement>('#theme .choice')].find((b) => b.textContent === 'Dark')!.click();
   assert.ok(p.$('html').classList.contains('dark'));
   assert.equal(p.last().sent.at(-1)!.theme, null);
-  p.done();
 });
 test('a phone shows one part at a time, and its map even if a tablet’s was hidden', async () => {
   const p = openPhone({ stored: key });
@@ -164,5 +188,4 @@ test('a phone shows one part at a time, and its map even if a tablet’s was hid
   assert.ok(p.$('body').matches('.editing') && p.$('#edit').textContent === 'Done');
   p.$('.step:last-child').click();
   assert.equal(p.last().sent.at(-1)!.command, 'range 6');
-  p.done();
 });
