@@ -83,8 +83,8 @@ class Lookup {
     /// `downloaded` with what came.
     bool due(Clock::time_point now);
 
-    /// The body of the feed, or why there is none.
-    void downloaded(std::variant<std::string, Failure> body, Clock::time_point now);
+    /// The plans in the feed, or why there are none.
+    void downloaded(std::variant<Plans, Failure> plans, Clock::time_point now);
 
   private:
     Plans plans_;
