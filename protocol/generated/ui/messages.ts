@@ -120,7 +120,8 @@ export interface UIState {
      */
     moved: boolean;
     /**
-     * The aircraft near the held camera, in any direction, the nearest first.
+     * The aircraft near the held camera, in any direction, the nearest first, and those on
+     * stand after the others.
      */
     nearby: UIAircraft[];
     /**

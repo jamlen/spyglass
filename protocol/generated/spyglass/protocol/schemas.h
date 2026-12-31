@@ -678,7 +678,7 @@ inline constexpr const char* deckStatus = R"schema({
     "nearby": {
       "type": "array",
       "maxItems": 60,
-      "description": "The aircraft near the held camera, in any direction, the nearest first. Empty unless asked for.",
+      "description": "The aircraft near the held camera, in any direction, the nearest first, and those on stand after the others. Empty unless asked for.",
       "items": {
         "type": "object",
         "title": "DeckAircraft",
@@ -2151,7 +2151,7 @@ inline constexpr const char* uiState = R"schema({
     "nearby": {
       "type": "array",
       "maxItems": 60,
-      "description": "The aircraft near the held camera, in any direction, the nearest first.",
+      "description": "The aircraft near the held camera, in any direction, the nearest first, and those on stand after the others.",
       "items": {
         "type": "object",
         "title": "UiAircraft",
@@ -2449,7 +2449,7 @@ inline constexpr const char* xplaneNearby = R"schema({
     "aircraft": {
       "type": "array",
       "maxItems": 60,
-      "description": "The nearest first. Where there are too many, the farthest of the parked ones are left out first.",
+      "description": "The nearest first, and those on stand after the others. Where there are too many, the last are left out.",
       "items": {
         "type": "object",
         "title": "NearbyAircraft",

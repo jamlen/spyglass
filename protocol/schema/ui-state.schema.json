@@ -316,7 +316,7 @@
     "nearby": {
       "type": "array",
       "maxItems": 60,
-      "description": "The aircraft near the held camera, in any direction, the nearest first.",
+      "description": "The aircraft near the held camera, in any direction, the nearest first, and those on stand after the others.",
       "items": {
         "type": "object",
         "title": "UiAircraft",

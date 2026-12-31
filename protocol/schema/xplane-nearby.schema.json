@@ -16,7 +16,7 @@
     "aircraft": {
       "type": "array",
       "maxItems": 60,
-      "description": "The nearest first. Where there are too many, the farthest of the parked ones are left out first.",
+      "description": "The nearest first, and those on stand after the others. Where there are too many, the last are left out.",
       "items": {
         "type": "object",
         "title": "NearbyAircraft",

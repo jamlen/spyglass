@@ -114,7 +114,8 @@ class Neighbours {
     std::vector<sim::Neighbour> seen(const std::optional<std::string>& target) const;
 
     /// Those within the distance asked for of the camera, in any direction, the followed one too but not the
-    /// user's own, the nearest first. Of more than `most`, the farthest of the parked ones go first.
+    /// user's own, the nearest first. Those on stand come after the others, so of more than `most` they are
+    /// the first left out.
     std::vector<sim::Nearby> around(std::size_t most) const;
 
     /// Where `callsign` is in its flight, however far away it is, as long as it is listed.

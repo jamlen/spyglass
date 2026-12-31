@@ -424,8 +424,8 @@ namespace protocol {
      */
     struct XplaneNearby {
         /**
-         * The nearest first. Where there are too many, the farthest of the parked ones are left out
-         * first.
+         * The nearest first, and those on stand after the others. Where there are too many, the
+         * last are left out.
          */
         std::vector<NearbyAircraft> aircraft;
         XplaneNearbyType type;
@@ -988,8 +988,8 @@ namespace protocol {
          */
         bool moved;
         /**
-         * The aircraft near the held camera, in any direction, the nearest first. Empty unless
-         * asked for.
+         * The aircraft near the held camera, in any direction, the nearest first, and those on
+         * stand after the others. Empty unless asked for.
          */
         std::vector<DeckAircraft> nearby;
         int64_t seq;
@@ -1247,7 +1247,8 @@ namespace protocol {
          */
         bool moved;
         /**
-         * The aircraft near the held camera, in any direction, the nearest first.
+         * The aircraft near the held camera, in any direction, the nearest first, and those on
+         * stand after the others.
          */
         std::vector<UiAircraft> nearby;
         /**

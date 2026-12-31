@@ -220,12 +220,7 @@ std::vector<Nearby> Neighbours::around(std::size_t most) const {
              .altM = a->position.altM,
              .phase = phase(*a)});
     }
-    std::size_t over = out.size() > most ? out.size() - most : 0;
-    for (std::size_t i = out.size(); i-- > 0 && over > 0;)
-        if (out[i].phase == Phase::Stand) {
-            out.erase(out.begin() + static_cast<std::ptrdiff_t>(i));
-            --over;
-        }
+    std::ranges::stable_partition(out, [](const Nearby& n) { return n.phase != Phase::Stand; });
     if (out.size() > most) out.resize(most);
     return out;
 }

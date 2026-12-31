@@ -67,6 +67,9 @@ There are five actions, and each can do several things:
 - **Save view** saves under the next free name, such as `view-7`. To
   remove one, type `position delete EGLL view-7` in Spyglass.
 - Looking and zooming keep going while you hold them.
+- **Aircraft on stand** are in a folder of their own, **On stand**. The last
+  **One nearby** key opens it, and it is the first key of **All nearby**. Next
+  nearby and the dial pass over them.
 - **One nearby** goes by distance from the camera, the nearest first. The order
   changes as they move, but not while **All nearby** is open.
 - **One view** and **One nearby** can be added several times: each shows the

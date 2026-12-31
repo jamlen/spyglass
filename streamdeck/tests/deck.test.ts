@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { Deck, freeName, spoken } from '../src/deck';
+import { Deck, freeName, spoken, type Face } from '../src/deck';
 import { layouts } from '../src/layouts';
 import { byDistance, keep } from '../src/slots';
 import { keysOf, status } from './status';
@@ -80,8 +80,37 @@ test('on the XL the last view and aircraft keys open the rest', () => {
   const faces = deck.draw(XL, status());
   assert.deepEqual(faces.get('4,0')!.act, { command: 'acquire EGLL tower' });
   assert.deepEqual(faces.get('7,1')!.act, { page: 'views' });
-  assert.deepEqual(faces.get('4,2')!.act, { command: 'track BAW31A' });
-  assert.deepEqual(faces.get('7,3')!.act, { page: 'nearby' });
+  assert.deepEqual(faces.get('4,2')!.act, { command: 'track EZY82KP' });
+  assert.deepEqual(faces.get('7,3')!.act, { page: 'stand' });
+});
+
+const commands = (faces: ReadonlyMap<string, Face>) => [...faces.values()].flatMap((f) => (f.act && 'command' in f.act ? [f.act.command] : [])).filter((c) => c?.startsWith('track'));
+
+test('aircraft on stand are only in their folder, and Back leaves it', () => {
+  const deck = new Deck();
+  const s = status();
+  assert.deepEqual(commands(deck.draw(XL, s)), ['EZY82KP', 'DLH4F', 'UAE1', 'KLM12', 'SHT8', 'RYR99', 'EIN5C'].map((c) => `track ${c}`));
+  deck.press('7,3', false, 32);
+  assert.deepEqual(commands(deck.draw(XL, s)), ['track BAW31A', 'track VIR3N']);
+  assert.deepEqual(deck.face('0,0')!.act, { page: 'main' });
+});
+
+test('with more on the move than keys, the folder is first on the page of them all', () => {
+  const deck = new Deck();
+  const s = status();
+  s.nearby.push(...['A1', 'A2'].map((callsign) => ({ ...s.nearby[1]!, callsign })));
+  assert.deepEqual(deck.draw(XL, s).get('7,3')!.act, { page: 'nearby' });
+  deck.press('7,3', false, 32);
+  assert.deepEqual(deck.draw(XL, s).get('2,0')!.act, { page: 'stand' });
+  assert.equal(commands(deck.draw(XL, s)).length, 9);
+  deck.press('2,0', false, 32);
+  assert.deepEqual(deck.draw(XL, s).get('0,0')!.act, { page: 'nearby' });
+});
+
+test('one that starts to taxi leaves the folder for the aircraft keys', () => {
+  const s = status();
+  s.nearby[0]!.phase = 'taxi';
+  assert.deepEqual(new Deck().draw(XL, s).get('4,2')!.act, { command: 'track BAW31A' });
 });
 
 const TWO_AIRPORTS = () => {
@@ -151,17 +180,17 @@ test('on the page of all aircraft, each keeps its key while it is open', () => {
   const deck = new Deck();
   const s = status();
   deck.draw(XL, s);
-  const id = XL.find((k) => (deck.face(k.id)?.act as { page?: string } | null)?.page === 'nearby')!.id;
-  deck.press(id, false, 32);
-  const first = deck.draw(XL, s).get('2,0')!.act;
+  deck.press('1,0', false, 32);
+  const first = deck.draw(XL, s).get('3,0')!.act;
+  assert.deepEqual(first, { command: 'track EZY82KP' });
   s.nearby.at(-1)!.distanceNm = 0;
-  assert.deepEqual(deck.draw(XL, s).get('2,0')!.act, first);
+  assert.deepEqual(deck.draw(XL, s).get('3,0')!.act, first);
 });
 
 test("an aircraft's key and Following say where it is in its flight", () => {
   const art = (phase: 'stand' | 'taxi' | 'departing' | 'approach' | 'flying' | null) => {
     const s = status();
-    s.nearby[0]!.phase = phase;
+    s.nearby = [{ ...s.nearby[0]!, phase }];
     s.following!.phase = phase;
     const faces = new Deck().draw(XL, s);
     return [faces.get('4,2')!.art, faces.get('1,0')!.art];
@@ -181,13 +210,13 @@ test('Next view and Next aircraft go round', () => {
   const last = status({ at: { icao: 'EGLL', name: 'view-1' } as never, following: null });
   deck.draw(layout('Spyglass Pedal'), last);
   assert.deepEqual(deck.press('0,0', false, 3), { ask: { command: 'acquire EGLL tower' } });
-  assert.deepEqual(deck.press('1,0', false, 3), { ask: { command: 'track BAW31A' } });
+  assert.deepEqual(deck.press('1,0', false, 3), { ask: { command: 'track EZY82KP' } });
 });
 
 test('a dial picks an aircraft, and a push follows it', () => {
   const deck = new Deck();
-  assert.deepEqual(deck.turn('dial-aircraft', 2, false, status()), {});
-  assert.deepEqual(deck.push('dial-aircraft', status()), { ask: { command: 'track DLH4F' } });
+  assert.deepEqual(deck.turn('dial-aircraft', 2, false, status({ following: { ...status().following!, callsign: 'EZY82KP' } })), {});
+  assert.deepEqual(deck.push('dial-aircraft', status()), { ask: { command: 'track UAE1' } });
   assert.deepEqual(deck.push('dial-aircraft', status()), {});
   assert.deepEqual(deck.turn('dial-look', -3, true, status()), { ask: { press: { lookRight: 0, lookUp: -3, zoomIn: 0 } } });
   assert.deepEqual(deck.turn('dial-zoom', 1, false, status({ camera: 'free' })), { refused: true });
