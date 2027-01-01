@@ -55,9 +55,9 @@ const cycle = <T>(values: readonly T[], now: T): T => values[(values.indexOf(now
 const step = (n: number, by: number, count: number): number => (((n + by) % count) + count) % count;
 const capital = (word: string): string => word.charAt(0).toUpperCase() + word.slice(1);
 
-const ZOOMS = ['off', 'wide', 'spotter'] as const;
+type AutoZoom = 'off' | 'wide' | 'spotter';
 /** The auto-zoom in use, by its command's word: the link calls wide `on`. */
-const zoomOf = (s: DeckStatus | null): (typeof ZOOMS)[number] => (s?.autoZoom === 'on' ? 'wide' : (s?.autoZoom ?? 'off'));
+const zoomOf = (s: DeckStatus | null): AutoZoom => (s?.autoZoom === 'on' ? 'wide' : (s?.autoZoom ?? 'off'));
 const LABELS = ['off', 'on', 'active', 'all'] as const;
 const COLOURS = ['auto', 'day', 'night'] as const;
 
@@ -120,6 +120,8 @@ export class Deck {
   private faces = new Map<string, Face>();
   // Whether the keys are those of the profile of tiles.
   private tiled = false;
+  // Where auto-zoom goes from wide: away from the end it was last at.
+  private afterWide: AutoZoom = 'spotter';
 
   /** Back to the user's own keys. */
   home(): void {
@@ -149,6 +151,7 @@ export class Deck {
   /** Each key's face now, by its `id`. A press does what the face last drawn says, even if things have changed. */
   draw(keys: readonly Key[], status: DeckStatus | null): ReadonlyMap<string, Face> {
     if (!status || keys.length < LEAST_KEYS) this.home();
+    this.nextZoom(status);
     this.tiled = keys.some((k) => k.key === TILE);
     const order = [...keys].sort((a, b) => a.row - b.row || a.column - b.column);
     const faces = this.page === 'main' ? this.mainFaces(order, status) : this.pageFaces(order.length, status!);
@@ -321,7 +324,7 @@ export class Deck {
         return { ...withCamera(art.line('M32 44H68') + art.text('Zoom out', 88, { size: 15 }), press(0, 0, -1)), repeats: true };
       case 'autozoom': {
         const now = zoomOf(s);
-        return always(art.setting('Auto-zoom', capital(now), now !== 'off'), { command: `autozoom ${cycle(ZOOMS, now)}` });
+        return always(art.setting('Auto-zoom', capital(now), now !== 'off'), { command: `autozoom ${this.nextZoom(s)}` });
       }
       case 'labels': {
         const now = s?.label ?? 'off';
@@ -371,6 +374,13 @@ export class Deck {
       case 'matching':
         return matchingFace(s, filter);
     }
+  }
+
+  // Back and forth: off, wide, spotter, wide, off. Each status is seen here, so a change made elsewhere counts too.
+  private nextZoom(s: DeckStatus | null): AutoZoom {
+    const now = zoomOf(s);
+    if (s && now !== 'wide') this.afterWide = now === 'off' ? 'spotter' : 'off';
+    return now === 'wide' ? this.afterWide : 'wide';
   }
 
   // This airport's view `by` places from `from`, or the first if that isn't one.
@@ -448,7 +458,7 @@ export class Deck {
         return pick ? { ask: { command: `track ${pick}` } } : {};
       }
       case 'dial-zoom':
-        return { ask: { command: `autozoom ${cycle(ZOOMS, zoomOf(s))}` } };
+        return { ask: { command: `autozoom ${this.nextZoom(s)}` } };
       case 'dial-look':
       case 'dial-tilt':
         return { ask: { command: 'reset' } };
