@@ -124,7 +124,7 @@ function page(file) {
     root,
     title: about.title,
     description: about.description,
-    address: address + file.replace(/(index)?\.html$/, ""),
+    address: address + short(file),
     robots: file === "404.html" ? '<meta name="robots" content="noindex">' : "",
     class: about.class ?? "",
     helpMenu: help ? read(site, "help-menu.html") : "",
@@ -154,6 +154,13 @@ function checkLinks(files) {
     }
 }
 
+/** The address of a page's file as GitHub Pages also serves it: help/window for help/window.html, help/ for help/index.html. */
+const short = (path) => path.replace(/(^|\/)index\.html$/, "$1").replace(/\.html$/, "");
+
+/** The pages link to each other's files, which checkLinks can find. Visitors get the short addresses. */
+const shortenLinks = (html) =>
+  html.replace(/href="(?!https:|mailto:)([^"#]*\.html)(#[^"]*)?"/g, (_, path, id = "") => `href="${short(path) || "./"}${id}"`);
+
 checkCommands();
 rmSync(dist, { recursive: true, force: true });
 cpSync(join(site, "static"), dist, { recursive: true });
@@ -164,8 +171,11 @@ for (const file of files) {
   mkdirSync(dirname(join(dist, file)), { recursive: true });
   writeFileSync(join(dist, file), page(file));
 }
-const listed = files.filter((f) => f !== "404.html").map((f) => address + f.replace(/(index)?\.html$/, ""));
+const listed = files.filter((f) => f !== "404.html").map((f) => address + short(f));
 writeFileSync(join(dist, "sitemap.xml"), `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${listed.map((a) => `<url><loc>${a}</loc></url>`).join("\n")}\n</urlset>\n`);
 writeFileSync(join(dist, "robots.txt"), `User-agent: *\nAllow: /\nSitemap: ${address}sitemap.xml\n`);
 checkLinks(files);
+// SITE_FILE_LINKS keeps the links to files, for a plain web server on your own computer.
+if (!process.env.SITE_FILE_LINKS)
+  for (const file of files) writeFileSync(join(dist, file), shortenLinks(read(dist, file)));
 console.log(`site/dist: ${files.length} pages`);
