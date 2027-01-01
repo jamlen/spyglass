@@ -44,11 +44,11 @@ export function headline(s: UIState): { title: string; detail: string; brief?: s
     return {
       title: f.callsign,
       detail: list([f.aircraftType, route].filter(Boolean).join(' '), high === 'ground' ? 'on the ground' : high && `at ${high}`, far),
-      brief: list(f.aircraftType, high === 'ground' ? 'on the ground' : high, distance(f.distanceNm)),
+      brief: list(f.aircraftType, high === 'ground' ? phases[f.phase!].toLowerCase() : high, distance(f.distanceNm)),
     };
   }
   const title = s.at ? `${s.at.icao} ${s.at.name}` : s.airport ? `Looking around ${s.airport}` : 'Looking around';
-  return { title, detail: 'Pick an aircraft to follow it, here or in EuroScope.' };
+  return { title, detail: 'Pick an aircraft to follow it, here or in EuroScope.', brief: 'Pick an aircraft to follow.' };
 }
 
 /** Why no aircraft are listed. */
