@@ -4,9 +4,13 @@ The source of [simspyglass.app](https://simspyglass.app): the home page, the hel
 and the privacy policy.
 
 ```bash
-node site/build.mjs
+SITE_FILE_LINKS=1 node site/build.mjs
 python3 -m http.server -d site/dist 8000 # then open http://localhost:8000
 ```
+
+The published site has short addresses, such as `/help/window`, which GitHub Pages
+serves from `help/window.html`. Link to the file in `pages/`: the build shortens the
+links, except with `SITE_FILE_LINKS`, as Python's server doesn't know short addresses.
 
 - `pages/`: one file for each page, inside `layout.html`.
 - `commands.mjs`: the help for each command. The build stops if it and Spyglass's
