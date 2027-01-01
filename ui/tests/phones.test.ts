@@ -6,7 +6,7 @@ import html from '../src/index.html';
 import { qr } from '../src/qr';
 import { openPage } from '../src/page';
 import { openRemote } from '../src/remote';
-import { aircraft, state } from './state';
+import { aircraft, following, state } from './state';
 
 const phone = (extra: Partial<UIPhone> = {}): UIPhone => ({ on: true, address: 'http://192.168.1.20:52706', code: '012345', connected: 0, paired: 0, failure: null, ...extra });
 const key = 'a'.repeat(32);
@@ -188,4 +188,11 @@ test('a phone shows one part at a time, and its map even if a tablet’s was hid
   assert.ok(p.$('body').matches('.editing') && p.$('#edit').textContent === 'Done');
   p.$('.step:last-child').click();
   assert.equal(p.last().sent.at(-1)!.command, 'range 6');
+});
+test('the buttons keep their whole names where a phone shows one word', () => {
+  const p = openPhone({ stored: key });
+  p.last().welcome();
+  p.last().says(news({ following: following(), moved: true }));
+  assert.deepEqual(['#centre', '#stop', '#hold'].map((id) => p.$(id).textContent), ['Centre', 'Stop following', 'Release camera']);
+  assert.deepEqual(['#stop', '#hold'].map((id) => p.$(id).firstChild!.textContent), ['Stop', 'Release']);
 });

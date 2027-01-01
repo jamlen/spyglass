@@ -54,7 +54,9 @@ export function openPage(doc: Document, host: Host) {
     at('stop').hidden = !following;
     const hold = at<HTMLButtonElement>('hold');
     hold.disabled = !s.sim;
-    say(hold, s.camera !== 'free' ? 'Release camera' : s.lost ? 'Take it back' : 'Take camera');
+    const [first, rest] = s.camera !== 'free' ? ['Release', ' camera'] : [s.lost ? 'Take it back' : 'Take camera', ''];
+    if (hold.textContent !== first + rest) hold.replaceChildren(first, make('span', { className: 'rest' }, rest));
+    at('title').parentElement!.classList.toggle('following', following);
   }
 
   // --- Saved views
