@@ -1,15 +1,15 @@
-#include "spyglass/trackaudio/link.h"
+#include "spyglass/websocket/link.h"
 
 #include <iterator>
 #include <random>
 #include <utility>
 #include <variant>
 
-namespace spyglass::trackaudio {
+namespace spyglass::websocket {
 
 namespace {
 
-using State = websocket::Client::State;
+using State = Client::State;
 
 constexpr std::size_t kReadBytes = 4096;
 
@@ -35,7 +35,7 @@ Link::Polled Link::poll(bool wanted, Clock::time_point now) {
         }
         if (auto* stream = std::get_if<tcp::Stream>(&made)) {
             stream_ = std::move(*stream);
-            client_.emplace("127.0.0.1:" + std::to_string(port_), "/ws",
+            client_.emplace("127.0.0.1:" + std::to_string(port_), path_,
                             [] { return static_cast<std::uint32_t>(std::random_device{}()); });
         }
     }
@@ -48,6 +48,10 @@ Link::Polled Link::poll(bool wanted, Clock::time_point now) {
     const bool late = (!client_ || client_->state() == State::Handshake) && now - triedAt_ > kPatience;
     if (late || dead_ || (client_ && client_->state() == State::Closed)) lost(now);
     return polled;
+}
+
+void Link::send(std::string_view text) {
+    if (client_) client_->send(text);
 }
 
 void Link::begin(Clock::time_point now) {
@@ -97,4 +101,4 @@ void Link::disconnect() {
     dead_ = false;
 }
 
-}  // namespace spyglass::trackaudio
+}  // namespace spyglass::websocket

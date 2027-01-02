@@ -93,3 +93,32 @@ TEST_CASE("a masked frame from the server closes the connection") {
     CHECK(p.client.state() == Client::State::Closed);
     CHECK(p.client.failure().starts_with("[WS-FRAME]"));
 }
+
+TEST_CASE("the client's messages arrive at the server") {
+    Pair p;
+    p.client.send("one");
+    CHECK(p.server.received(p.client.takeOutput()) == Messages{"one"});
+}
+
+TEST_CASE("a message in several frames arrives as one, around a ping") {
+    Pair p;
+    CHECK(p.client.received(std::string("\x01\x03one\x89\x00\x00\x01,", 10)).empty());
+    CHECK(p.client.received(std::string("\x80\x03two", 5)) == Messages{"one,two"});
+}
+
+TEST_CASE("parts out of order close the connection") {
+    Pair p;
+    SUBCASE("more of nothing") { p.client.received(std::string("\x80\x03two", 5)); }
+    SUBCASE("a new message in the middle of one") {
+        p.client.received(std::string("\x01\x03one\x81\x03two", 10));
+    }
+    CHECK(p.client.state() == Client::State::Closed);
+    CHECK(p.client.failure().starts_with("[WS-PARTS]"));
+}
+
+TEST_CASE("the client takes longer messages than the server does") {
+    Pair p;
+    const std::string body(200000, 'x');
+    CHECK(p.client.received(std::string("\x81\x7f\x00\x00\x00\x00\x00\x03\x0d\x40", 10) + body) ==
+          Messages{body});
+}

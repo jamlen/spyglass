@@ -9,6 +9,7 @@
 /// WebSocket frames (RFC 6455 section 5), for both ends of a connection.
 namespace spyglass::websocket {
 
+inline constexpr std::uint8_t kContinued = 0x0;
 inline constexpr std::uint8_t kText = 0x1;
 inline constexpr std::uint8_t kClose = 0x8;
 inline constexpr std::uint8_t kPing = 0x9;
@@ -16,10 +17,12 @@ inline constexpr std::uint8_t kPong = 0xA;
 
 /// Not all of the next frame has arrived.
 struct Partial {};
-/// One whole frame, unmasked: text, close, ping or pong.
+/// One whole frame, unmasked: text, more of a text, close, ping or pong.
 struct Frame {
     std::uint8_t opcode = 0;
     std::string payload;
+    /// It ends its message. Only a server's text may go on in further frames.
+    bool last = true;
 };
 /// A frame neither end of Spyglass's links sends.
 struct BadFrame {

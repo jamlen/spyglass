@@ -3,9 +3,10 @@
 // 127.0.0.1:52703 (ADR 0013), the browser extension's WebSocket on 127.0.0.1:52701
 // (ADR 0014), and the Stream Deck plugins' on 127.0.0.1:52704
 // and 52705 (ADR 0022). While `phone` is on, it serves phones and tablets on TCP 52706 (ADR 0024). While
-// `voice` is on, it listens to TrackAudio's on 127.0.0.1:49080 (ADR 0023). The composition root: everything
-// it wires is in the core libraries. The log, spyglass.log, and the named views (issue #44), positions.json,
-// are in dataDir().
+// `voice` is on, it listens to TrackAudio's on 127.0.0.1:49080 (ADR 0023). It turns ChasePlane off through
+// its WebSocket on 127.0.0.1:8652 while it has MSFS's camera (ADR 0025). The composition root: everything it
+// wires is in the core libraries. The log, spyglass.log, and the named views (issue #44), positions.json, are
+// in dataDir().
 #include <spdlog/sinks/rotating_file_sink.h>
 #include <spdlog/spdlog.h>
 #ifdef _WIN32
@@ -41,6 +42,7 @@
 #include "spyglass/app/share_views.h"
 #include "spyglass/app/ui_link.h"
 #include "spyglass/app/window_switch.h"
+#include "spyglass/chaseplane/switch.h"
 #include "spyglass/console/parse.h"
 #include "spyglass/link/link.h"
 #include "spyglass/msfs/simconnect_link.h"
@@ -48,11 +50,12 @@
 #include "spyglass/page.h"
 #include "spyglass/store/setting_file.h"
 #include "spyglass/store/view_file.h"
-#include "spyglass/trackaudio/link.h"
+#include "spyglass/trackaudio/endpoint.h"
 #include "spyglass/trackaudio/message.h"
 #include "spyglass/udp/loopback.h"
 #include "spyglass/vatsim/download.h"
 #include "spyglass/vatsim/plans.h"
+#include "spyglass/websocket/link.h"
 #include "spyglass/window/window.h"
 #include "stop_request.h"
 #include "web_socket_server.h"
@@ -322,7 +325,12 @@ int run(const std::shared_ptr<spdlog::logger>& log, bool turnWindowOn, std::opti
     };
     std::array<DeckLink, 2> decks{{{app::DeckKind::StreamDeck, app::kStreamDeck, {*log, app::kStreamDeck}},
                                    {app::DeckKind::StreamDock, app::kStreamDock, {*log, app::kStreamDock}}}};
-    trackaudio::Link trackAudio;
+    websocket::Link trackAudio(trackaudio::kPort, trackaudio::kPath);
+    websocket::Link chasePlane(chaseplane::kPort, chaseplane::kPath);
+    chaseplane::Switch chasePlaneSwitch;
+    // The latest intent for MSFS, until it is sent.
+    std::optional<protocol::Intent> forMsfs;
+    bool msfsWanted = false;
     msfs::SimConnectLink msfsLink(*log);
     overlay::Overlay overlay(*log, dataDir() / "logos");
     const TimerResolution timer;
@@ -503,7 +511,21 @@ int run(const std::shared_ptr<spdlog::logger>& log, bool turnWindowOn, std::opti
         show(notices, *log);
         if (const auto intent = controller.outgoing(now)) {
             xplane.send(link::encode(controller.intentFor(sim::Sim::XPlane, *intent)), xplanePlugin);
-            msfsLink.send(controller.intentFor(sim::Sim::Msfs, *intent));
+            forMsfs = controller.intentFor(sim::Sim::Msfs, *intent);
+            msfsWanted = forMsfs->hold;
+        }
+        const auto fromChasePlane =
+            chasePlane.poll(controller.activeSim() == sim::Sim::Msfs || chasePlaneSwitch.owes(), now);
+        if (!fromChasePlane.failure.empty()) log->error("[CHASEPLANE-LINK] {}", fromChasePlane.failure);
+        const auto chased =
+            chasePlaneSwitch.step(msfsWanted, chasePlane.connected(), fromChasePlane.messages, now);
+        for (const auto& message : chased.send) chasePlane.send(message);
+        for (const auto& error : chased.errors) log->error("{}", error);
+        show(chased.lines, *log);
+        // MSFS is asked for the camera only once ChasePlane is off.
+        if (forMsfs && chasePlaneSwitch.ready()) {
+            msfsLink.send(*forMsfs);
+            forMsfs.reset();
         }
         for (const auto plugin : controller.euroScopes())
             if (const auto status = controller.esStatus(now, plugin))
@@ -606,6 +628,8 @@ int run(const std::shared_ptr<spdlog::logger>& log, bool turnWindowOn, std::opti
         std::this_thread::sleep_for(kLoopEvery);
     }
     msfsLink.close();
+    for (const auto& message : chasePlaneSwitch.finish()) chasePlane.send(message);
+    chasePlane.poll(false, app::Clock::now());
     log->info("[APP-STOP] Spyglass stopped");
     return 0;
 }

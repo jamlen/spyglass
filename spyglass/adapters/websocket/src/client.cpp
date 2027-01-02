@@ -14,6 +14,7 @@ namespace spyglass::websocket {
 namespace {
 
 constexpr std::uint16_t kNormalClose = 1000;
+constexpr std::uint16_t kProtocolError = 1002;
 
 std::string newKey(const Client::Random& random) {
     std::array<std::uint8_t, 16> bytes{};
@@ -42,6 +43,10 @@ std::vector<std::string> Client::received(std::string_view bytes) {
     while (state_ == State::Open && takeFrame(messages)) {
     }
     return messages;
+}
+
+void Client::send(std::string_view text) {
+    if (state_ == State::Open) appendFrame(output_, kText, text, random_());
 }
 
 void Client::close() {
@@ -89,7 +94,18 @@ bool Client::takeFrame(std::vector<std::string>& messages) {
     }
     auto* frame = std::get_if<Frame>(&taken);
     if (!frame) return false;
-    if (frame->opcode == kText) messages.push_back(std::move(frame->payload));
+    if (frame->opcode == kText || frame->opcode == kContinued) {
+        const bool more = frame->opcode == kContinued;
+        if (more != parts_.has_value() ||
+            (parts_ && parts_->size() + frame->payload.size() > kMaxServerMessage)) {
+            appendFrame(output_, kClose, closePayload(kProtocolError), random_());
+            fail("[WS-PARTS] a message's parts out of order, or too long together");
+            return false;
+        }
+        if (!parts_) parts_.emplace();
+        *parts_ += frame->payload;
+        if (frame->last) messages.push_back(*std::exchange(parts_, std::nullopt));
+    }
     if (frame->opcode == kPing) appendFrame(output_, kPong, frame->payload, random_());
     if (frame->opcode == kClose) {
         appendFrame(output_, kClose, std::string_view(frame->payload).substr(0, 2), random_());

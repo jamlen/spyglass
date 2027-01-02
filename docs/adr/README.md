@@ -35,3 +35,4 @@ that shapes the toolchain, the wire contract, or the codebase's structure does.
 | [0021](0021-app-window.md) | Spyglass's window is a web page inside the app, and the terminal stays behind a switch | Proposed |
 | [0022](0022-stream-deck.md) | A Stream Deck plugin drives Spyglass over its own loopback WebSocket, and also runs on SOOMFON's keys | Proposed |
 | [0023](0023-follow-voice.md) | Follow whichever aircraft is transmitting, from TrackAudio or RDF | Proposed |
+| [0025](0025-chaseplane.md) | Turn ChasePlane off while Spyglass has MSFS's camera | Proposed |

@@ -24,9 +24,10 @@ add_executable(spyglass_tests main.cpp rig/callsign_tests.cpp rig/geo_tests.cpp 
   udp/loopback_tests.cpp
   tcp/connector_tests.cpp
   tcp/listener_tests.cpp
-  trackaudio/link_tests.cpp
+  chaseplane/switch_tests.cpp
   trackaudio/message_tests.cpp
   websocket/client_tests.cpp
+  websocket/link_tests.cpp
   websocket/connection_tests.cpp
   xplane/plugin_core_tests.cpp
   euroscope/plugin_core_tests.cpp
@@ -37,7 +38,7 @@ add_executable(spyglass_tests main.cpp rig/callsign_tests.cpp rig/geo_tests.cpp 
   msfs/msfs_core_tests.cpp
   msfs/label_panel_tests.cpp)
 target_include_directories(spyglass_tests SYSTEM PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../third_party)
-target_link_libraries(spyglass_tests PRIVATE spyglass_session spyglass_link spyglass_app_core spyglass_xplane_core spyglass_euroscope_core spyglass_msfs_core spyglass_msfs_client spyglass_console spyglass_store spyglass_share spyglass_miniz spyglass_udp spyglass_tcp spyglass_websocket spyglass_trackaudio spyglass_label spyglass_sim spyglass_rig spyglass_warnings)
+target_link_libraries(spyglass_tests PRIVATE spyglass_session spyglass_link spyglass_app_core spyglass_xplane_core spyglass_euroscope_core spyglass_msfs_core spyglass_msfs_client spyglass_console spyglass_store spyglass_share spyglass_miniz spyglass_udp spyglass_tcp spyglass_websocket spyglass_websocket_link spyglass_trackaudio spyglass_chaseplane spyglass_label spyglass_sim spyglass_rig spyglass_warnings)
 # The client's own headers, to give it a transport.
 target_include_directories(spyglass_tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../msfs/client/src)
 add_test(NAME spyglass_tests COMMAND spyglass_tests)
