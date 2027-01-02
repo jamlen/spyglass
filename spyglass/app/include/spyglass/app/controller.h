@@ -355,6 +355,10 @@ class Controller {
     };
 
     std::vector<std::string> acquire(const std::optional<console::ViewRef>& view, Clock::time_point now);
+    /// What the camera shows now, as `saveView` saves it.
+    std::optional<session::View> shownView() const;
+    /// `ref`, by a name for where the camera is if the Stream Deck only numbered it.
+    console::ViewRef namedByPlace(console::ViewRef ref) const;
     std::vector<std::string> saveView(const console::ViewRef& ref);
     std::vector<std::string> loadView(const console::ViewRef& ref, Clock::time_point now);
     std::vector<std::string> listViews(const std::optional<session::Icao>& typed) const;

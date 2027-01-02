@@ -35,7 +35,11 @@ model of Stream Deck.
    `deckRequest` carries one console command, or presses of look and zoom, or
    neither, to say that the plugin is there. It goes once, and at least once a
    second; after 3 s without one, the plugin counts as gone, and what it chose
-   stays. Spyglass runs the command as if typed, but refuses `quit`. It answers
+   stays. Spyglass runs the command as if typed, but refuses `quit`, and saves a
+   view that the key only numbered, `view-<n>`, under a name for where the camera
+   is, if it can tell (jamlen, 2-Jan). The runways are OurAirports' (public
+   domain). No list of towers is free of conditions, so a tower is told by its
+   height. It answers
    with `deckStatus` on a change, at most ten times a second, and each second.
    The keys show only that status, never what was pressed.
 5. **Views and Nearby are drawn over Spyglass's own keys**, so they work in

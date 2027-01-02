@@ -115,6 +115,9 @@ class SavedViews {
     /// The view saved as `name` at `icao`, if there is one.
     std::optional<View> find(const Icao& icao, const ViewName& name) const;
 
+    /// `name` if no view at `icao` has it, else `<name>-2` or the next number free.
+    ViewName freeName(const Icao& icao, const ViewName& name) const;
+
     /// Removes the view saved as `name` at `icao`, and its mark as default. False if there was none. An
     /// airport left with no views is removed.
     bool remove(const Icao& icao, const ViewName& name);

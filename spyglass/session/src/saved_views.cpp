@@ -121,6 +121,13 @@ std::optional<View> SavedViews::find(const Icao& icao, const ViewName& name) con
     return it->view;
 }
 
+ViewName SavedViews::freeName(const Icao& icao, const ViewName& name) const {
+    // An airport's views are limited, so there is always one.
+    std::size_t n = 1;
+    while (find(icao, numbered(name, n))) ++n;
+    return numbered(name, n);
+}
+
 bool SavedViews::remove(const Icao& icao, const ViewName& name) {
     AirportViews* airport = mutableAt(icao);
     if (!airport || std::erase_if(airport->views, named(name)) == 0) return false;

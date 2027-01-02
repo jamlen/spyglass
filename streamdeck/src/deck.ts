@@ -97,7 +97,7 @@ function airports(s: DeckStatus): string[] {
   return [...here, ...[...others].sort()];
 }
 
-/** The name `Save view` gives: the first `view-<n>` the airport hasn't got. */
+/** The name `Save view` gives: the first `view-<n>` the airport hasn't got. Spyglass puts where the camera is instead, such as `27l-threshold`, if it can tell (ADR 0022 rule 4). */
 export function freeName(views: readonly DeckView[], icao: string): string {
   const taken = new Set(views.filter((v) => v.icao === icao).map((v) => v.name));
   let n = 1;

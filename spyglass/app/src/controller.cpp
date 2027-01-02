@@ -13,6 +13,7 @@
 #include "spyglass/label/names.h"
 #include "spyglass/link/link.h"
 #include "spyglass/protocol/schemas.h"
+#include "spyglass/session/runways.h"
 
 namespace spyglass::app {
 
@@ -803,12 +804,30 @@ std::variant<Controller::Found, std::string> Controller::lookUp(const console::V
     return Found{*icao, *view};
 }
 
+std::optional<session::View> Controller::shownView() const {
+    std::optional<session::View> shown;
+    if (simView_ && alive()) shown = fromWire(*simView_);
+    return shown ? shown : session_.view();
+}
+
+console::ViewRef Controller::namedByPlace(console::ViewRef ref) const {
+    constexpr std::string_view kNumbered = "view-";
+    const std::string& name = ref.name.value();
+    if (!name.starts_with(kNumbered) ||
+        name.find_first_not_of("0123456789", kNumbered.size()) != std::string::npos)
+        return ref;
+    const auto icao = airport(ref.icao);
+    const auto shown = shownView();
+    if (!icao || !shown) return ref;
+    if (const auto place = session::placeName(*icao, shown->camera()))
+        ref.name = views_.freeName(*icao, *place);
+    return ref;
+}
+
 std::vector<std::string> Controller::saveView(const console::ViewRef& ref) {
     const auto icao = airport(ref.icao);
     if (!icao) return {noAirport("position save", ref.name)};
-    std::optional<session::View> shown;
-    if (simView_ && alive()) shown = fromWire(*simView_);
-    if (!shown) shown = session_.view();
+    const auto shown = shownView();
     if (!shown)
         return {"no camera view to save yet: " + simName(active_) + " hasn't said where its camera is"};
     const std::string name = icao->value() + " " + ref.name.value();
@@ -1882,7 +1901,8 @@ std::vector<std::string> Controller::received(const protocol::DeckRequest& r, Cl
         } else if (wanted && std::holds_alternative<console::Quit>(*wanted)) {
             out.push_back("[APP-DECK-QUIT] the " + name + " can't close Spyglass");
         } else if (wanted) {
-            const auto answer = command(*wanted, now);
+            const auto* save = std::get_if<console::SaveView>(wanted);
+            const auto answer = save ? saveView(namedByPlace(save->ref)) : command(*wanted, now);
             out.insert(out.end(), answer.begin(), answer.end());
         }
     }

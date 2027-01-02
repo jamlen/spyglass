@@ -19,7 +19,7 @@ export const keys = {
   view: ['One view', "One of the airport's saved views. Add several, and each shows the next one"],
   views: ['All views', 'Show every saved view on the keys'],
   'next-view': ['Next view', 'Move the camera to the next saved view'],
-  save: ['Save view', "Save the camera's view under the next free name"],
+  save: ['Save view', "Save the camera's view named by where it is"],
   aircraft: ['One nearby', 'An aircraft near the camera and not on stand. Add several, and each shows the next nearest'],
   matching: ['All nearby, by callsign', 'A folder of the aircraft near the camera whose callsign starts with what you type, such as VCP'],
   following: ['Following', 'The aircraft the camera follows. Press for those nearby, hold to stop following'],
