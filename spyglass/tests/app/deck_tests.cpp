@@ -222,3 +222,24 @@ TEST_CASE("the Stream Deck's messages are checked against their schemas") {
     const auto bad = link::parseDeckRequest(R"({"v":2,"type":"deckRequest","seq":3})");
     CHECK(std::get<link::LinkError>(bad).error == link::ParseError::Schema);
 }
+
+TEST_CASE("the Stream Deck's Save view is named by where the camera is") {
+    Controller c = connected();
+    auto there = report(protocol::CameraHold::FREE, 0, std::nullopt);
+    there.view = protocol::View{
+        .altM = 28, .headingDeg = 270, .latDeg = 51.4640, .lonDeg = -0.4345, .pitchDeg = 0, .zoom = 1};
+    c.received(there, kT0);
+    CHECK(
+        c.received(types("position save EGLL view-1"), kT0).back().starts_with("saved EGLL 27l-threshold:"));
+    CHECK(c.received(types("position save EGLL view-1"), kT0)
+              .back()
+              .starts_with("saved EGLL 27l-threshold-2:"));
+    // One typed is kept as it is, and so is the key's number where there is no better name.
+    CHECK(
+        c.command(console::SaveView{{session::Icao::parse("EGLL"), *session::ViewName::parse("view-1")}}, kT0)
+            .back()
+            .starts_with("saved EGLL view-1:"));
+    there.view.latDeg = 51.3;
+    c.received(there, kT0);
+    CHECK(c.received(types("position save EGLL view-2"), kT0).back().starts_with("saved EGLL view-2:"));
+}

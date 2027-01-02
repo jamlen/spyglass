@@ -64,7 +64,10 @@ There are five actions, and each can do several things:
   another airport nearby.
 - **Views** have a folder for each airport. Outside the folders, the keys only
   offer views at the airport the camera is at.
-- **Save view** saves under the next free name, such as `view-7`. To
+- **Save view** names the view by where the camera is: `27l-threshold`,
+  `27l-runway` beside that half of the runway, `27l-approach` up to 5 km out, or
+  `tower` if it is 20 m to 150 m above the airport and not at a runway. Another from the same place is
+  `tower-2`. Anywhere else, it is the next free number, such as `view-7`. To
   remove one, type `position delete EGLL view-7` in Spyglass.
 - **Auto-zoom** goes back and forth: off, wide, spotter, wide, off.
 - Looking and zooming keep going while you hold them.

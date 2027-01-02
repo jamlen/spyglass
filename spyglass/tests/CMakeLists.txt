@@ -1,4 +1,4 @@
-add_executable(spyglass_tests main.cpp rig/callsign_tests.cpp rig/geo_tests.cpp rig/rig_tests.cpp rig/wingspans_tests.cpp session/session_tests.cpp session/voices_tests.cpp session/saved_views_tests.cpp session/session_rig_tests.cpp session/ownership_tests.cpp
+add_executable(spyglass_tests main.cpp rig/callsign_tests.cpp rig/geo_tests.cpp rig/rig_tests.cpp rig/wingspans_tests.cpp session/session_tests.cpp session/runways_tests.cpp session/voices_tests.cpp session/saved_views_tests.cpp session/session_rig_tests.cpp session/ownership_tests.cpp
   link/link_tests.cpp
   console/parse_tests.cpp
   label/glide_tests.cpp
