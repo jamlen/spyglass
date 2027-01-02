@@ -1,4 +1,4 @@
-<!--{"title":"Getting started with Spyglass","description":"Install Spyglass, load its EuroScope plugin, and follow your first aircraft in Microsoft Flight Simulator 2024 or X-Plane 12.","class":"page"}-->
+<!--{"title":"Getting started with Spyglass","description":"Install Spyglass, choose how to pick aircraft, and follow your first aircraft in Microsoft Flight Simulator 2024 or X-Plane 12.","class":"page"}-->
 <div class="text">
 <h1>Getting started</h1>
 <p class="lead">From the download to following your first aircraft.</p>
@@ -7,7 +7,16 @@
 <ul>
 <li><strong>A simulator:</strong> Microsoft Flight Simulator 2024 on Windows, or X-Plane 12 on Windows, Mac or Linux. MSFS 2020, Xbox and PlayStation don't work.</li>
 <li><strong>Traffic in it:</strong> Spyglass follows aircraft that are in your sim, by callsign. It has been tested with VATSIM traffic from FSLTL in MSFS and from xPilot in X-Plane.</li>
-<li><strong>EuroScope</strong>, if you want to Ctrl+click aircraft. Without it, use the <a href="{{root}}help/browser-extension.html">browser extension</a>, or type commands in Spyglass's own window.</li>
+</ul>
+
+<h2 id="ways">Choose how to pick aircraft</h2>
+<p>Use any of these, or several at once:</p>
+<ul>
+<li><strong><a href="{{root}}help/window.html">Spyglass's window</a>:</strong> a map and a list of the aircraft nearby, also on a phone or tablet</li>
+<li><strong><a href="{{root}}help/browser-extension.html">VATSIM Radar</a>:</strong> with the browser extension</li>
+<li><strong><a href="#euroscope">EuroScope</a>:</strong> Ctrl+click on your radar screen</li>
+<li><strong><a href="{{root}}help/stream-deck.html">Stream Deck</a>:</strong> a key for each aircraft nearby</li>
+<li><strong><a href="{{root}}help/commands.html#track">Commands</a>:</strong> type the callsign, or let the camera <a href="{{root}}help/commands.html#voice">go to whoever is talking</a></li>
 </ul>
 
 <h2 id="install">Install on Windows</h2>
@@ -19,11 +28,13 @@
 <li><strong>EuroScope plugin</strong>, to Ctrl+click aircraft</li>
 <li><strong>X-Plane 12 plugin</strong>, if you use X-Plane</li>
 <li><strong>MSFS 2024 label panel</strong>, to have labels in MSFS's own picture</li>
+<li><strong>Stream Deck plugin and profile</strong>, if you have a Stream Deck</li>
 </ul></li>
 </ol>
 <p>On a Mac or Linux, see <a href="#mac">below</a>.</p>
 
 <h2 id="euroscope">Connect EuroScope</h2>
+<p>Skip this if you don't use EuroScope: start Spyglass from the Start menu instead.</p>
 <ol class="steps">
 <li><p>Open <strong>Other SET → Plug-ins…</strong>, click <strong>Load</strong>, and choose <code>Spyglass.dll</code>. The installer puts it in this folder, unless you chose another:</p>
 <pre><code>%APPDATA%\EuroScope\PlugIn</code></pre></li>
@@ -32,12 +43,12 @@
 </ol>
 
 <h2 id="follow">Follow your first aircraft</h2>
-<p>Type these in EuroScope's <strong>Spyglass</strong> message tab, or in Spyglass's own window. In any other EuroScope tab, put <code>.spyglass</code> in front, as in <code>.spyglass acquire</code>.</p>
+<p>Type these in Spyglass, or in EuroScope's <strong>Spyglass</strong> message tab. In any other EuroScope tab, put <code>.spyglass</code> in front, as in <code>.spyglass acquire</code>.</p>
 <ol class="steps">
 <li><p>Load a flight in your sim, and move its camera to where you want to watch from, such as the tower.</p></li>
 <li><p>Let Spyglass take the camera:</p><pre><code>acquire</code></pre></li>
 <li><p>Save the view under your airport and a name, so that you can come back to it with <code>position load EGLL tower</code>:</p><pre><code>position save EGLL tower</code></pre></li>
-<li><p>Hold <kbd>Ctrl</kbd> and click an aircraft on your radar screen. The camera swings to it and follows it. Ctrl+click it again to stop. If Ctrl is your push-to-talk key, type <code>click alt</code> to use Alt instead. Without EuroScope, type <code>track</code> and the callsign.</p></li>
+<li><p>Open Spyglass's window, and click an aircraft on its map. The camera swings to it and follows it. Click it again to stop.</p><pre><code>ui on</code></pre><p>In EuroScope, hold <kbd>Ctrl</kbd> and click the aircraft on your radar screen. If Ctrl is your push-to-talk key, type <code>click alt</code> to use Alt instead. Anywhere, you can type <code>track</code> and the callsign.</p></li>
 <li><p>Give the camera back when you have finished:</p><pre><code>release</code></pre></li>
 </ol>
 
@@ -51,7 +62,7 @@
 </table></div>
 <p>Type <code>reset</code> to centre the aircraft again, and <code>autozoom wide</code> to have Spyglass zoom for you.</p>
 
-<h2 id="radar">What the radar screen shows</h2>
+<h2 id="radar">What EuroScope's radar screen shows</h2>
 <img src="{{root}}img/radar.webp" width="1215" height="600" loading="lazy" alt="EuroScope's ground radar at Heathrow, with the camera, a dotted line to the aircraft it follows, and saved views as small squares">
 <ul>
 <li><strong>The camera</strong> is an amber ring, with a line the way it looks and a dotted line to the aircraft it follows.</li>
@@ -69,13 +80,13 @@
 <p>Labels show the airline's name. Logos don't come with Spyglass, because they are trademarks, but <a href="https://github.com/jamlen/spyglass/blob/main/spyglass/label/tools/logos/README.md">you can add your own</a>.</p>
 
 <h2 id="mac">Install on a Mac or Linux</h2>
-<p>Spyglass works with X-Plane 12 there. The plugin hasn't been tried in a real X-Plane on either yet, so please <a href="https://github.com/jamlen/spyglass/discussions">tell us how it goes</a>. Close X-Plane first.</p>
+<p>Spyglass works with X-Plane 12 there. The Mac and Linux installers haven't been tried yet, so please <a href="https://github.com/jamlen/spyglass/discussions">tell us how it goes</a>. Close X-Plane first.</p>
 <p><strong>Mac:</strong> open the <code>.pkg</code> file from the <a href="{{root}}download.html">download page</a>. It isn't signed, so macOS blocks it the first time. Open <strong>System Settings → Privacy &amp; Security</strong> and choose <strong>Open Anyway</strong>. Spyglass goes in the Applications folder inside your home folder.</p>
 <p><strong>Linux:</strong> <a href="{{root}}download.html">download</a> the <code>.run</code> file, for 64-bit Intel and AMD, and run it in a terminal:</p>
 <pre><code>sh Spyglass-*-linux.run</code></pre>
 
 <h2 id="update">Update or uninstall</h2>
-<p>To update, or to add or remove parts, run the new installer. Your saved views are kept, also when you uninstall.</p>
+<p>To update, or to add or remove parts, close Spyglass, EuroScope and your sim, and run the new installer. It updates the app and its plugins together, as an older plugin may not work with a newer app. Your saved views are kept, also when you uninstall.</p>
 <ul>
 <li><strong>Windows:</strong> uninstall from Windows Settings.</li>
 <li><strong>Mac:</strong> run this in Terminal:</li>

@@ -19,13 +19,20 @@ test('a key asks for the command its face shows', () => {
   assert.deepEqual(deck.press('1,1', false, 15), { ask: { press: { lookRight: -1, lookUp: 0, zoomIn: 0 } } });
 });
 
-test("the auto-zoom key goes through every setting, wide being the link's on", () => {
-  const next = { off: 'wide', on: 'spotter', spotter: 'off' } as const;
-  for (const [now, then] of Object.entries(next)) {
+test("the auto-zoom key and dial go back and forth, wide being the link's on", () => {
+  for (const press of [(deck: Deck) => deck.press('4,1', false, 15), (deck: Deck, s: ReturnType<typeof status>) => deck.push('dial-zoom', s)]) {
     const deck = new Deck();
-    deck.draw(FIFTEEN, status({ autoZoom: now as keyof typeof next }));
-    assert.deepEqual(deck.press('4,1', false, 15), { ask: { command: `autozoom ${then}` } });
+    const next = (now: 'off' | 'on' | 'spotter') => {
+      const s = status({ autoZoom: now });
+      deck.draw(FIFTEEN, s);
+      return (press(deck, s).ask as { command: string }).command;
+    };
+    assert.deepEqual((['off', 'on', 'spotter', 'on', 'off', 'on'] as const).map(next), ['wide', 'spotter', 'wide', 'off', 'wide', 'spotter'].map((to) => `autozoom ${to}`));
   }
+  // Already wide when the plugin starts.
+  const deck = new Deck();
+  deck.draw(FIFTEEN, status({ autoZoom: 'on' }));
+  assert.deepEqual(deck.press('4,1', false, 15), { ask: { command: 'autozoom spotter' } });
 });
 
 test('without Spyglass every key is dim or black, and a press is refused', () => {

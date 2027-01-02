@@ -16,6 +16,7 @@ test('the headline says what the camera is on', () => {
 test('what isn’t known of the aircraft is left out', () => {
   const unknown = following({ aircraftType: null, origin: null, destination: null, altitudeFt: null, distanceNm: null, phase: null });
   assert.equal(headline(state({ following: unknown })).detail, '');
+  assert.equal(headline(state({ following: following({ phase: 'taxi' }) })).brief, 'B77W, taxiing, 1.9 NM');
   assert.equal(headline(state({ following: following({ destination: null, phase: 'taxi' }) })).detail, 'B77W from KJFK, on the ground, 1.9 NM from tower');
   assert.match(headline(state({ following: following({ found: false }) })).detail, /^Looking for it in MSFS/);
 });

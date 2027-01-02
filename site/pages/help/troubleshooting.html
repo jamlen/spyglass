@@ -18,7 +18,7 @@
 <p>The aircraft must be in your sim, under the same callsign. An aircraft you see on the radar may not have appeared in the sim yet. FSLTL's live traffic, unlike its VATSIM traffic, is listed by registration, so Spyglass can't find it by callsign.</p>
 
 <h2 id="stops">It stops following an aircraft</h2>
-<p>Spyglass lets go once the aircraft is more than 5 NM from the camera and moving away. The camera then goes back to its view.</p>
+<p>Spyglass lets go once the aircraft is more than 5 NM from the camera and moving away. The camera then goes back to its view. To follow further, type <code>range</code> and a distance up to 20, such as <code>range 10</code>.</p>
 
 <h2 id="voice">The camera doesn't go to the aircraft that is talking</h2>
 <ul>
@@ -27,6 +27,9 @@
 <li>The aircraft must be in your sim, within 5 NM of the camera or whatever you set with <code>range</code>, or on approach within 10 NM.</li>
 <li>If you chose an aircraft yourself, type <code>none</code>.</li>
 </ul>
+
+<h2 id="phone">The page doesn't open on my phone</h2>
+<p>See <a href="{{root}}help/window.html#phone-trouble">phones and tablets</a>.</p>
 
 <h2 id="rdf">RDF draws no ring around aircraft on the ground</h2>
 <p>This is the RDF plugin's own setting, and doesn't stop Spyglass. RDF leaves out aircraft below 0 ft pressure altitude, which is where those at a low airfield are when the QNH is above 1013. Type <code>.RDF ALTITUDE L-1500</code> in EuroScope.</p>
