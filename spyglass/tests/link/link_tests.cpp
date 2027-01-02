@@ -369,6 +369,18 @@ TEST_CASE("an EuroScope voice request carries its setting, and no other kind doe
     }
 }
 
+TEST_CASE("an EuroScope rename request carries both names, and no other kind has a new one") {
+    const auto parsed =
+        link::parseEsRequest(esRequest(R"({"kind":"positionRename","view":"tower","newName":"cab"})"));
+    CHECK(std::get<protocol::EsRequest>(parsed).request->newName == "cab");
+    for (const char* bad :
+         {R"({"kind":"positionRename","view":"tower"})", R"({"kind":"positionRename","newName":"cab"})",
+          R"({"kind":"positionDelete","view":"tower","newName":"cab"})"}) {
+        CAPTURE(bad);
+        CHECK(errorOf(link::parseEsRequest(esRequest(bad))) == ParseError::Schema);
+    }
+}
+
 TEST_CASE("an EuroScope request may carry who transmits") {
     const auto with = [](const char* transmitting) {
         return link::parseEsRequest(

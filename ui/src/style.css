@@ -92,6 +92,9 @@ main { flex: 2 1 420px; min-width: 0; display: flex; flex-wrap: wrap; gap: 18px 
 .view .extra { font-size: 14px; opacity: 0; white-space: nowrap; }
 .view:hover .extra, .view:focus-within .extra { opacity: 1; }
 .view .default { font-size: 14px; color: var(--soft); }
+.view form { flex: 1; min-width: 0; }
+.view input { flex: 1; width: 100%; font-family: var(--mono); font-weight: 600; }
+.view.renaming > :not(.ring, form) { display: none; }
 form { display: flex; align-items: center; gap: 16px; }
 #save { margin-top: 14px; }
 #view-name { flex: 1; width: 100%; }
@@ -314,7 +317,13 @@ body:not(.phone) {
 .phone .view .go { min-height: 56px; font-size: 17px; }
 .phone:not(.editing) .view .extra { display: none; }
 .phone.editing .view .default { display: none; }
-.phone .view .extra { min-height: 56px; padding: 0 4px; font-size: 16px; }
+/* The name above what can be done with it. */
+.phone.editing .view:not(.renaming) { flex-wrap: wrap; gap: 0 20px; }
+.phone.editing .view:not(.renaming) .ring { margin-top: 6px; }
+.phone.editing .view .go { flex-basis: calc(100% - 33px); min-height: 44px; padding-top: 6px; }
+.phone.editing .view .go + .extra { margin-left: 29px; }
+.phone .view input, .phone .view .word { height: 48px; }
+.phone .view .extra { min-height: 48px; padding: 0 4px; font-size: 16px; }
 .phone #save input, .phone #save button, .phone #undo { height: 48px; }
 .phone footer { position: static; flex: 1; min-height: 0; overflow-y: auto; }
 .phone[data-tab="settings"] footer { display: block; }

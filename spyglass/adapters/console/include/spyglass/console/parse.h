@@ -50,6 +50,11 @@ struct ListViews {
 struct DefaultView {
     ViewRef ref;
 };
+/// Give a saved view another name at its airport.
+struct RenameView {
+    ViewRef ref;
+    session::ViewName newName;
+};
 /// Remove a saved view.
 struct DeleteView {
     ViewRef ref;
@@ -188,9 +193,9 @@ struct Quit {};
 
 /// A command the user typed.
 using Command = std::variant<Acquire, Release, Position, SaveView, LoadView, ListViews, DefaultView,
-                             DeleteView, UndeleteView, ImportViews, ExportViews, Track, ClearTarget, SetRange,
-                             Ui, Phone, AutoZoom, Cinematic, Voice, Label, SetLabelLook, SetLabelStyle, Radar,
-                             SetClickKey, Reset, Status, Help, Quit>;
+                             RenameView, DeleteView, UndeleteView, ImportViews, ExportViews, Track,
+                             ClearTarget, SetRange, Ui, Phone, AutoZoom, Cinematic, Voice, Label,
+                             SetLabelLook, SetLabelStyle, Radar, SetClickKey, Reset, Status, Help, Quit>;
 
 /// A line that isn't a command, with the line to show the user.
 struct Usage {

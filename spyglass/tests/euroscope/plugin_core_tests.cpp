@@ -222,6 +222,16 @@ TEST_CASE(".spyglass position default asks the app to mark the view") {
     CHECK(sent(core).kind == protocol::EsRequestKind::POSITION_DEFAULT);
 }
 
+TEST_CASE(".spyglass position rename asks the app to rename the view") {
+    PluginCore core = heard();
+    core.command(".spyglass pos rename egcc tower cab", kT0);
+    const auto asked = sent(core);
+    CHECK(asked.kind == protocol::EsRequestKind::POSITION_RENAME);
+    CHECK(asked.icao == "EGCC");
+    CHECK(asked.view == "tower");
+    CHECK(asked.newName == "cab");
+}
+
 TEST_CASE(".spyglass position delete asks the app to remove the view") {
     PluginCore core = heard();
     core.command(".spyglass position delete tower", kT0);

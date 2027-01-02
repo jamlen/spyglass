@@ -91,6 +91,7 @@ protocol::EsCommand ask(protocol::EsRequestKind kind) {
             .label = std::nullopt,
             .latDeg = std::nullopt,
             .lonDeg = std::nullopt,
+            .newName = std::nullopt,
             .panDegPerSecond = std::nullopt,
             .rangeNm = std::nullopt,
             .ui = std::nullopt,
@@ -130,6 +131,11 @@ protocol::EsCommand requestFor(const console::Command& command) {
         return askFor(EsRequestKind::POSITION_LOAD, v->ref);
     if (const auto* v = std::get_if<console::DefaultView>(&command))
         return askFor(EsRequestKind::POSITION_DEFAULT, v->ref);
+    if (const auto* v = std::get_if<console::RenameView>(&command)) {
+        auto r = askFor(EsRequestKind::POSITION_RENAME, v->ref);
+        r.newName = v->newName.value();
+        return r;
+    }
     if (const auto* v = std::get_if<console::DeleteView>(&command))
         return askFor(EsRequestKind::POSITION_DELETE, v->ref);
     if (const auto* v = std::get_if<console::ListViews>(&command))

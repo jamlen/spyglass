@@ -133,6 +133,44 @@ TEST_CASE("removing a name that isn't saved says so") {
     CHECK_FALSE(saved.remove(icao("EGCC"), name("park")));
 }
 
+TEST_CASE("a renamed view keeps its place, its camera and its mark as default") {
+    SavedViews saved;
+    saved.save(icao("EGCC"), name("tower"), kTower);
+    saved.save(icao("EGCC"), name("park"), kPark);
+    saved.markDefault(icao("EGCC"), name("tower"));
+    CHECK(saved.rename(icao("EGCC"), name("tower"), name("cab")) == RenameResult::Renamed);
+    const AirportViews& at = *saved.at(icao("EGCC"));
+    REQUIRE(at.views.size() == 2);
+    CHECK(at.views[0].name == name("cab"));
+    CHECK(at.views[0].view.zoom() == kTower.zoom());
+    CHECK(at.marked == name("cab"));
+}
+
+TEST_CASE("renaming another view leaves the default as it was") {
+    SavedViews saved;
+    saved.save(icao("EGCC"), name("tower"), kTower);
+    saved.save(icao("EGCC"), name("park"), kPark);
+    saved.markDefault(icao("EGCC"), name("park"));
+    saved.rename(icao("EGCC"), name("tower"), name("cab"));
+    CHECK(saved.defaultView(icao("EGCC")) == name("park"));
+}
+
+TEST_CASE("a view can't be renamed to another view's name") {
+    SavedViews saved;
+    saved.save(icao("EGCC"), name("tower"), kTower);
+    saved.save(icao("EGCC"), name("park"), kPark);
+    CHECK(saved.rename(icao("EGCC"), name("tower"), name("park")) == RenameResult::Taken);
+    CHECK(saved.find(icao("EGCC"), name("tower")).has_value());
+    CHECK(saved.find(icao("EGCC"), name("park"))->zoom() == kPark.zoom());
+}
+
+TEST_CASE("renaming a view that isn't saved says so") {
+    SavedViews saved;
+    saved.save(icao("EGCC"), name("tower"), kTower);
+    CHECK(saved.rename(icao("EGCC"), name("park"), name("cab")) == RenameResult::Missing);
+    CHECK(saved.rename(icao("EDDF"), name("tower"), name("cab")) == RenameResult::Missing);
+}
+
 TEST_CASE("an airport whose last view is removed is gone") {
     SavedViews saved;
     saved.save(icao("EGCC"), name("tower"), kTower);

@@ -87,7 +87,53 @@ export function openPage(doc: Document, host: Host) {
       Object.assign(button(key.split(' ')[1]!, 'go', () => ask(`position load ${key}`, 'views')), { title: 'Move the camera here' }),
       Object.assign(button('Delete', 'extra', () => ask(`position delete ${key}`, 'views')), { ariaLabel: `Delete ${key}` }),
       make('span', { className: 'default' }, 'default'),
+      Object.assign(button('Rename', 'extra rename', () => openRename(key)), { ariaLabel: `Rename ${key}` }),
       Object.assign(button('Make default', 'extra star', () => ask(`position default ${key}`, 'views')), { ariaLabel: `Make ${key} the default` }));
+  }
+
+  const rowOf = (key: string) => [...at('views').children].find((row) => (row as HTMLElement).dataset.key === key);
+
+  // In the row's place, until Spyglass has renamed it, so that a name it refuses can be changed.
+  function openRename(key: string) {
+    const row = rowOf(key)!;
+    const [where, old] = key.split(' ') as [string, string];
+    const input = make('input', { value: old, maxLength: 32, autocomplete: 'off', spellcheck: false, ariaLabel: `New name for ${key}` });
+    const close = () => {
+      form.remove();
+      row.classList.remove('renaming');
+      row.querySelector<HTMLElement>('.rename')!.focus();
+    };
+    const form = make('form', {}, input, make('button', { type: 'submit', className: 'word' }, 'Rename'), button('Cancel', 'word', close));
+    form.addEventListener('submit', (event) => {
+      event.preventDefault();
+      const name = viewName(input.value);
+      if (!name) return say(at('views-note'), 'Type a name for the view first.');
+      if (name === old) return close();
+      renamed = { from: key, to: `${where} ${name}` };
+      ask(`position rename ${key} ${name}`, 'views');
+    });
+    form.addEventListener('keydown', (event) => { if (event.key === 'Escape') close(); });
+    row.classList.add('renaming');
+    row.append(form);
+    input.focus();
+    input.select();
+  }
+
+  // Puts the view's new row where its old one was, as the order rests while the mouse is there.
+  let renamed: { from: string; to: string } | undefined;
+  function swapRenamed(s: UIState) {
+    if (!renamed || !s.views.some((v) => `${v.icao} ${v.name}` === renamed!.to)) return;
+    const { from, to } = renamed;
+    if (s.views.some((v) => `${v.icao} ${v.name}` === from)) return;
+    renamed = undefined;
+    const old = rowOf(from);
+    // Shown already: the name was another view's, and it was refused.
+    if (!old || rowOf(to)) return;
+    const focused = old.contains(doc.activeElement);
+    const row = createView(to);
+    row.dataset.key = to;
+    old.replaceWith(row);
+    if (focused) row.querySelector<HTMLElement>('.rename')!.focus();
   }
 
   let lastAirport: string | null = null;
@@ -108,6 +154,7 @@ export function openPage(doc: Document, host: Host) {
     airports.hidden = !known.length;
     say(at('views-title'), known.length ? 'Views at' : 'Saved views');
 
+    swapRenamed(s);
     fill<UIView>(at('views'), s.views.filter((v) => v.icao === shown), (v) => `${v.icao} ${v.name}`, createView, (row, v) => {
       row.toggleAttribute('aria-current', s.at?.icao === v.icao && s.at.name === v.name);
       row.querySelector<HTMLElement>('.default')!.hidden = !v.isDefault;

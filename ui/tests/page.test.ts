@@ -127,6 +127,47 @@ test('a view deleted can be brought back', () => {
   assert.ok(p.$('#undo').hidden);
   assert.deepEqual(p.asked, ['position delete EGLL tower', 'position undo']);
 });
+test('a view renamed keeps its place, even under the mouse', () => {
+  const p = open();
+  const input = () => p.$<HTMLInputElement>('.view input');
+  p.named('Rename').click();
+  assert.equal(input().value, 'tower');
+  input().value = 'T5 Apron';
+  p.fire('.view form', 'submit');
+  p.show({ answer: { id: 1, lines: ['there is already a view t5-apron at EGLL'] } });
+  assert.equal(p.$('#views-note').textContent, 'There is already a view t5-apron at EGLL.');
+  assert.equal(input().value, 'T5 Apron');
+  input().value = 'Old Cab';
+  p.fire('.view form', 'submit');
+  p.show({ views: [view('EGLL', 'old-cab', true), view('EGLL', 't5-apron')], answer: { id: 2, lines: ['renamed EGLL tower to old-cab'] } });
+  assert.deepEqual(p.texts('.go'), ['old-cab', 't5-apron']);
+  assert.equal(input(), null);
+  assert.equal(p.document.activeElement!.getAttribute('aria-label'), 'Rename EGLL old-cab');
+  assert.equal(p.$('#views-note').textContent, 'Renamed EGLL tower to old-cab.');
+  assert.deepEqual(p.asked, ['position rename EGLL tower t5-apron', 'position rename EGLL tower old-cab']);
+});
+test('a view isn’t listed twice after a rename to a name in use', () => {
+  const p = open();
+  p.named('Rename').click();
+  p.type('.view input', 't5-apron');
+  p.fire('.view form', 'submit');
+  p.show({ answer: { id: 1, lines: ['there is already a view t5-apron at EGLL'] } });
+  p.show({ views: [view('EGLL', 't5-apron', true)] });
+  assert.deepEqual(p.texts('.go'), ['t5-apron']);
+});
+test('a view keeps its name when renaming it is cancelled, or the name isn’t changed', () => {
+  const p = open();
+  p.named('Rename').click();
+  p.named('Cancel').click();
+  p.named('Rename').click();
+  p.fire('.view form', 'submit');
+  assert.equal(p.$('.view form'), null);
+  p.named('Rename').click();
+  p.type('.view input', '…');
+  p.fire('.view form', 'submit');
+  assert.match(p.$('#views-note').textContent!, /Type a name/);
+  assert.deepEqual(p.asked, []);
+});
 test('an answer to an earlier request isn’t shown', () => {
   const p = open();
   p.named('Delete').click();

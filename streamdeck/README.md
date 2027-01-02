@@ -65,7 +65,8 @@ There are five actions, and each can do several things:
 - **Views** have a folder for each airport. Outside the folders, the keys only
   offer views at the airport the camera is at.
 - **Save view** saves under the next free name, such as `view-7`. To
-  remove one, type `position delete EGLL view-7` in Spyglass.
+  name it, type `position rename EGLL view-7 cab` in Spyglass; to remove it,
+  `position delete EGLL view-7`.
 - **Auto-zoom** goes back and forth: off, wide, spotter, wide, off.
 - Looking and zooming keep going while you hold them.
 - **Aircraft on stand** are in a folder of their own, **On stand**. The last

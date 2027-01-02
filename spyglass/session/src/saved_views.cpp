@@ -129,6 +129,15 @@ bool SavedViews::remove(const Icao& icao, const ViewName& name) {
     return true;
 }
 
+RenameResult SavedViews::rename(const Icao& icao, const ViewName& from, const ViewName& to) {
+    if (!find(icao, from)) return RenameResult::Missing;
+    if (find(icao, to)) return RenameResult::Taken;
+    AirportViews& airport = *mutableAt(icao);
+    std::find_if(airport.views.begin(), airport.views.end(), named(from))->name = to;
+    if (airport.marked == from) airport.marked = to;
+    return RenameResult::Renamed;
+}
+
 bool SavedViews::markDefault(const Icao& icao, const ViewName& name) {
     AirportViews* airport = mutableAt(icao);
     if (!airport || !find(icao, name)) return false;

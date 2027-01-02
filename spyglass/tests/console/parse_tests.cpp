@@ -107,38 +107,42 @@ TEST_CASE("an empty line is nothing to do") { CHECK(std::holds_alternative<Empty
 TEST_CASE("help lists every command") {
     CHECK(
         helpText() ==
-        "acquire                         take the sim's camera where it is\n"
-        "acquire [ICAO] <view>           take the camera at a saved view\n"
-        "release                         give the camera back\n"
-        "position <lat> <lon> [alt]      move the camera (alt in m MSL; left out, keeps the current one)\n"
-        "position save [ICAO] <view>     save the camera's view under that name\n"
-        "position load [ICAO] <view>     move the camera to a saved view\n"
-        "position list [ICAO]            list an airport's saved views\n"
-        "position default [ICAO] <view>  make a saved view the airport's default\n"
-        "position delete [ICAO] <view>   remove a saved view\n"
-        "track <callsign>                aim at that aircraft\n"
-        "none                            stop aiming at an aircraft\n"
-        "range <NM>                      stop aiming at an aircraft that flies off beyond this: 1 to 20, 5 "
+        "acquire                             take the sim's camera where it is\n"
+        "acquire [ICAO] <view>               take the camera at a saved view\n"
+        "release                             give the camera back\n"
+        "position <lat> <lon> [alt]          move the camera (alt in m MSL; left out, keeps the current "
+        "one)\n"
+        "position save [ICAO] <view>         save the camera's view under that name\n"
+        "position load [ICAO] <view>         move the camera to a saved view\n"
+        "position list [ICAO]                list an airport's saved views\n"
+        "position default [ICAO] <view>      make a saved view the airport's default\n"
+        "position rename [ICAO] <old> <new>  give a saved view another name\n"
+        "position delete [ICAO] <view>       remove a saved view\n"
+        "track <callsign>                    aim at that aircraft\n"
+        "none                                stop aiming at an aircraft\n"
+        "range <NM>                          stop aiming at an aircraft that flies off beyond this: 1 to 20, "
+        "5 "
         "to start with\n"
-        "autozoom off|wide|spotter       zoom with the target's distance (wide: far out, spotter: close "
+        "autozoom off|wide|spotter           zoom with the target's distance (wide: far out, spotter: close "
         "up), or stop\n"
-        "cinematic on|off                swing the camera to a new aircraft, or jump straight to it\n"
-        "cinematic <deg/s>               swing no faster than this: 10 to 120, 30 to start with\n"
-        "voice on|off                    aim at whichever aircraft is transmitting, from TrackAudio\n"
-        "voice <seconds>                 stay at least this long on each: 1 to 60, 4 to start with\n"
-        "labels off|on|active|all        label the aircraft, or also those near the camera (active: not "
+        "cinematic on|off                    swing the camera to a new aircraft, or jump straight to it\n"
+        "cinematic <deg/s>                   swing no faster than this: 10 to 120, 30 to start with\n"
+        "voice on|off                        aim at whichever aircraft is transmitting, from TrackAudio\n"
+        "voice <seconds>                     stay at least this long on each: 1 to 60, 4 to start with\n"
+        "labels off|on|active|all            label the aircraft, or also those near the camera (active: not "
         "parked)\n"
-        "labels auto|day|night           dark labels at night in the sim, or always light or dark\n"
-        "labels card|radar               label with airline and route, or as a controller's radar label\n"
-        "ui on|off                       open Spyglass's window, now and at each start, or close it\n"
-        "phone [on|off|forget]           open Spyglass on a phone or tablet at home, with the code it shows\n"
-        "reset                           centre the aircraft again after the look keys\n"
-        "status                          show the camera, target and X-Plane link\n"
-        "position undo                   bring back the view removed last\n"
-        "position import <zip>           add the views in a file someone shared\n"
-        "position export [ICAO]          put an airport's saved views in a zip file to share\n"
-        "position export all             put every saved view in one\n"
-        "quit                            release the camera and exit\n"
+        "labels auto|day|night               dark labels at night in the sim, or always light or dark\n"
+        "labels card|radar                   label with airline and route, or as a controller's radar label\n"
+        "ui on|off                           open Spyglass's window, now and at each start, or close it\n"
+        "phone [on|off|forget]               open Spyglass on a phone or tablet at home, with the code it "
+        "shows\n"
+        "reset                               centre the aircraft again after the look keys\n"
+        "status                              show the camera, target and X-Plane link\n"
+        "position undo                       bring back the view removed last\n"
+        "position import <zip>               add the views in a file someone shared\n"
+        "position export [ICAO]              put an airport's saved views in a zip file to share\n"
+        "position export all                 put every saved view in one\n"
+        "quit                                release the camera and exit\n"
         "Without an ICAO, the airport is the last one named, or the one whose views are nearby.\n"
         "pos is short for position.\n"
         "To import a zip file of views, you can also drop it on this window and press Enter.");
@@ -150,8 +154,9 @@ TEST_CASE("EuroScope's help is the console's with radar and click in place of wh
     console.erase(first, console.find("Without an ICAO") - first);
     console.erase(console.find("\nTo import"));
     const std::string radar =
-        "radar on|off                    draw the camera and saved views on the radar screen, or hide them\n"
-        "click ctrl|alt|shift            the key to hold when you click an aircraft to follow it\n";
+        "radar on|off                        draw the camera and saved views on the radar screen, or hide "
+        "them\n"
+        "click ctrl|alt|shift                the key to hold when you click an aircraft to follow it\n";
     console.insert(console.find("Without an ICAO"), radar);
     CHECK(helpText(Front::EuroScope) == console);
 }
@@ -379,6 +384,33 @@ TEST_CASE("position default takes the view") {
     CHECK(command<DefaultView>("position default tower").ref.name.value() == "tower");
 }
 
+TEST_CASE("position rename takes the view and its new name") {
+    const auto named = command<RenameView>("position rename egcc Tower Cab");
+    CHECK(named.ref.icao->value() == "EGCC");
+    CHECK(named.ref.name.value() == "tower");
+    CHECK(named.newName.value() == "cab");
+}
+
+TEST_CASE("pos rename without an ICAO leaves the airport to the context") {
+    const auto named = command<RenameView>("pos rename tower cab");
+    CHECK_FALSE(named.ref.icao.has_value());
+    CHECK(named.ref.name.value() == "tower");
+    CHECK(named.newName.value() == "cab");
+}
+
+TEST_CASE("position rename without both names, or with too many words, shows its usage") {
+    for (const char* line : {"position rename", "position rename tower", "position rename tower cab two",
+                             "position rename egcc tower cab two"}) {
+        CAPTURE(line);
+        CHECK(usage(parse(line)) == "usage: position rename [ICAO] <old> <new>");
+    }
+}
+
+TEST_CASE("position rename to a name that can't be one says what can") {
+    CHECK(usage(parse("position rename tower tower.1")) ==
+          "a view's name is up to 32 letters, digits, - and _");
+}
+
 TEST_CASE("position delete takes the view") {
     CHECK(command<DeleteView>("position delete egcc tower").ref.icao->value() == "EGCC");
     command<UndeleteView>("position undo");
@@ -404,7 +436,7 @@ TEST_CASE("position list with a word that isn't an ICAO shows its usage") {
 TEST_CASE("position with a word that names no action shows both usages") {
     CHECK(usage(parse("position go tower")) ==
           "usage: position <lat> <lon> [alt m MSL], or position "
-          "save|load|list|default|delete|undo|import|export");
+          "save|load|list|default|rename|delete|undo|import|export");
 }
 
 TEST_CASE("pos is short for position with a view") {
