@@ -545,6 +545,15 @@ TEST_CASE("position default from EuroScope marks the view") {
               .back() == "EGKK tower is the default view");
 }
 
+TEST_CASE("position rename from EuroScope renames the view, and is shown as typed") {
+    Controller c = holding();
+    c.received(esView(kFirstId, protocol::EsRequestKind::POSITION_SAVE, "EGKK", "tower"), kT0);
+    auto asked = esView(kFirstId + 1, protocol::EsRequestKind::POSITION_RENAME, "EGKK", "tower");
+    asked.request->newName = "cab";
+    CHECK(c.received(asked, kT0) ==
+          Lines{"EuroScope: position rename EGKK tower cab", "renamed EGKK tower to cab"});
+}
+
 TEST_CASE("position delete from EuroScope removes the view") {
     Controller c = holding();
     c.received(esView(kFirstId, protocol::EsRequestKind::POSITION_SAVE, "EGKK", "tower"), kT0);

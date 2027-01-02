@@ -13,7 +13,7 @@ using app::Controller;
 namespace {
 
 // A report from the held camera with `count` presses of `key` counted since the plugin started.
-void pressed(Controller& c, std::int64_t protocol::Keys::* key, std::int64_t count = 1) {
+void pressed(Controller& c, std::int64_t protocol::Keys::*key, std::int64_t count = 1) {
     protocol::Keys keys{};
     keys.*key = count;
     c.received(report(protocol::CameraHold::HELD, 1, std::nullopt, std::nullopt, keys), kT0);
@@ -784,6 +784,41 @@ TEST_CASE("position default with a name not saved says so") {
           Lines{"no view roof at EGKK: position list EGKK shows them"});
 }
 
+TEST_CASE("position rename renames the view, and saves it") {
+    Controller c = withViews();
+    CHECK(c.command(console::RenameView{ref("EGCC", "tower"), *session::ViewName::parse("cab")}, kT0) ==
+          Lines{"renamed EGCC tower to cab"});
+    CHECK(c.viewsToSave()->airports.at(0).views.at(0).name == "cab");
+}
+
+TEST_CASE("position rename without an ICAO uses the airport in context") {
+    Controller c = withViews();
+    const console::ViewRef park{std::nullopt, *session::ViewName::parse("park")};
+    CHECK(c.command(console::RenameView{park, *session::ViewName::parse("fence")}, kT0) ==
+          Lines{"renamed EGKK park to fence"});
+}
+
+TEST_CASE("position rename to a name already used changes nothing") {
+    Controller c = connected();
+    c.load(saved({at("EGCC", {{"tower", kEgccTower}, {"park", kEgkkPark}})}));
+    CHECK(c.command(console::RenameView{ref("EGCC", "tower"), *session::ViewName::parse("park")}, kT0) ==
+          Lines{"there is already a view park at EGCC"});
+    CHECK_FALSE(c.viewsToSave().has_value());
+}
+
+TEST_CASE("position rename with a name not saved says how to list them") {
+    Controller c = withViews();
+    CHECK(c.command(console::RenameView{ref("EGCC", "roof"), *session::ViewName::parse("cab")}, kT0) ==
+          Lines{"no view roof at EGCC: position list EGCC shows them"});
+}
+
+TEST_CASE("position rename with no airport in context says what to type") {
+    Controller c = holding();
+    const console::ViewRef tower{std::nullopt, *session::ViewName::parse("tower")};
+    CHECK(c.command(console::RenameView{tower, *session::ViewName::parse("cab")}, kT0) ==
+          Lines{"no airport in context: type position rename <ICAO> tower cab"});
+}
+
 TEST_CASE("position delete removes the view") {
     Controller c = withViews();
     c.command(console::DeleteView{ref("EGCC", "tower")}, kT0);
@@ -822,7 +857,7 @@ TEST_CASE("the view removed last can be brought back, once, as the default if it
     c.command(console::DeleteView{ref("EGCC", "tower")}, kT0);
     c.command(console::SaveView{ref("EGCC", "tower")}, kT0);
     CHECK(c.command(console::UndeleteView{}, kT0) ==
-          Lines{"there is another EGCC tower now: delete that first"});
+          Lines{"there is another EGCC tower now: rename or delete that first"});
 }
 
 TEST_CASE("loaded views aren't to be saved again") {
@@ -1364,7 +1399,7 @@ TEST_CASE("look keys while following leave the held view alone") {
 }
 
 // A report from the held camera following EZY41PR, shown at `zoom`, with `count` presses of `key`.
-Lines pressedAtZoom(Controller& c, std::int64_t protocol::Keys::* key, double zoom, std::int64_t count = 1) {
+Lines pressedAtZoom(Controller& c, std::int64_t protocol::Keys::*key, double zoom, std::int64_t count = 1) {
     protocol::Keys keys{};
     keys.*key = count;
     return c.received(

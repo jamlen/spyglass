@@ -81,6 +81,15 @@ enum class SaveResult {
     Full,
 };
 
+/// What `SavedViews::rename` did.
+enum class RenameResult {
+    Renamed,
+    /// No view has the old name at that airport.
+    Missing,
+    /// A view has the new name there already; nothing changed.
+    Taken,
+};
+
 /// What `SavedViews::merge` did with an airport's views.
 struct Merged {
     /// The names of those added, as they are saved now.
@@ -118,6 +127,10 @@ class SavedViews {
     /// Removes the view saved as `name` at `icao`, and its mark as default. False if there was none. An
     /// airport left with no views is removed.
     bool remove(const Icao& icao, const ViewName& name);
+
+    /// Gives the view saved as `from` at `icao` the name `to`. It keeps its place in the order, and its mark
+    /// as default.
+    RenameResult rename(const Icao& icao, const ViewName& from, const ViewName& to);
 
     /// Marks `name` as the default at `icao`. False if no view is saved there under that name.
     bool markDefault(const Icao& icao, const ViewName& name);

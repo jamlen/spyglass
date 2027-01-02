@@ -820,6 +820,7 @@ inline constexpr const char* esRequest = R"schema({
                 "positionLoad",
                 "positionList",
                 "positionDefault",
+                "positionRename",
                 "positionDelete",
                 "label",
                 "reset",
@@ -937,7 +938,15 @@ inline constexpr const char* esRequest = R"schema({
                 "null"
               ],
               "pattern": "^[a-z0-9_-]{1,32}$",
-              "description": "A saved view's name: given for positionSave, positionLoad, positionDefault and positionDelete, may be for acquire, and is null for any other kind."
+              "description": "A saved view's name: given for positionSave, positionLoad, positionDefault, positionRename (the one to rename) and positionDelete, may be for acquire, and is null for any other kind."
+            },
+            "newName": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "pattern": "^[a-z0-9_-]{1,32}$",
+              "description": "The name to give the view: given for positionRename, and only for positionRename."
             },
             "label": {
               "type": [
@@ -1156,6 +1165,7 @@ inline constexpr const char* esRequest = R"schema({
                       "positionSave",
                       "positionLoad",
                       "positionDefault",
+                      "positionRename",
                       "positionDelete"
                     ]
                   }
@@ -1181,6 +1191,7 @@ inline constexpr const char* esRequest = R"schema({
                         "positionSave",
                         "positionLoad",
                         "positionDefault",
+                        "positionRename",
                         "positionDelete",
                         "acquire"
                       ]
@@ -1205,6 +1216,7 @@ inline constexpr const char* esRequest = R"schema({
                         "positionSave",
                         "positionLoad",
                         "positionDefault",
+                        "positionRename",
                         "positionDelete",
                         "acquire",
                         "positionList"
@@ -1216,6 +1228,32 @@ inline constexpr const char* esRequest = R"schema({
               "then": {
                 "properties": {
                   "icao": {
+                    "type": "null"
+                  }
+                }
+              }
+            },
+            {
+              "if": {
+                "properties": {
+                  "kind": {
+                    "const": "positionRename"
+                  }
+                }
+              },
+              "then": {
+                "required": [
+                  "newName"
+                ],
+                "properties": {
+                  "newName": {
+                    "type": "string"
+                  }
+                }
+              },
+              "else": {
+                "properties": {
+                  "newName": {
                     "type": "null"
                   }
                 }

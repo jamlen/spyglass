@@ -59,6 +59,12 @@ export const groups = [
         form: "position default [ICAO] <view>",
         what: "Marks a view as the airport's default, which <code>position list</code> shows. Until you choose, it is the first one you saved.",
       },
+      {
+        id: "position-rename",
+        form: "position rename [ICAO] <old> <new>",
+        what: "Gives a saved view another name. It stays the default if it was.",
+        examples: [["position rename EGLL tower cab", "Call Heathrow's tower view cab instead"]],
+      },
       { id: "position-delete", form: "position delete [ICAO] <view>", what: "Removes a saved view." },
       {
         id: "position-undo",

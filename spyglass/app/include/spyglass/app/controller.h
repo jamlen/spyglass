@@ -359,6 +359,7 @@ class Controller {
     std::vector<std::string> loadView(const console::ViewRef& ref, Clock::time_point now);
     std::vector<std::string> listViews(const std::optional<session::Icao>& typed) const;
     std::vector<std::string> defaultView(const console::ViewRef& ref);
+    std::vector<std::string> renameView(const console::RenameView& v);
     std::vector<std::string> deleteView(const console::ViewRef& ref);
     std::vector<std::string> undeleteView();
     void setMap(const protocol::UiMap& map, std::vector<std::string>& out);

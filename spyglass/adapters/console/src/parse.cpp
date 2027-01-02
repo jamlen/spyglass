@@ -128,6 +128,16 @@ Parsed acquire(const std::vector<std::string>& w) {
     return withView(w, 1, kAcquireUsage, [](ViewRef r) { return Acquire{std::move(r)}; });
 }
 
+Parsed renameView(const std::vector<std::string>& w) {
+    constexpr const char* kUsage = "usage: position rename [ICAO] <old> <new>";
+    if (w.size() < 4) return Usage{kUsage};
+    auto ref = viewRef(std::span(w).subspan(2, w.size() - 3), kUsage);
+    if (auto* u = std::get_if<Usage>(&ref)) return *u;
+    const auto newName = session::ViewName::parse(w.back());
+    if (!newName) return Usage{kNameRule};
+    return Command{RenameView{std::get<ViewRef>(std::move(ref)), *newName}};
+}
+
 Parsed listViews(const std::vector<std::string>& w) {
     constexpr const char* kUsage = "usage: position list [ICAO]";
     if (w.size() == 2) return Command{ListViews{}};
@@ -152,6 +162,7 @@ std::optional<Parsed> viewAction(const std::vector<std::string>& w, const std::s
     if (action == "load") return withView(w, 2, usage, [](ViewRef r) { return LoadView{std::move(r)}; });
     if (action == "default")
         return withView(w, 2, usage, [](ViewRef r) { return DefaultView{std::move(r)}; });
+    if (action == "rename") return renameView(w);
     if (action == "delete") return withView(w, 2, usage, [](ViewRef r) { return DeleteView{std::move(r)}; });
     if (action == "undo")
         return w.size() == 2 ? Parsed{Command{UndeleteView{}}} : Usage{"usage: position undo"};
@@ -168,7 +179,7 @@ Parsed position(const std::vector<std::string>& w) {
         // A word, not a number, meant a view action.
         if (std::isalpha(static_cast<unsigned char>(w[1][0])))
             return Usage{std::string(kPositionUsage) +
-                         ", or position save|load|list|default|delete|undo|import|export"};
+                         ", or position save|load|list|default|rename|delete|undo|import|export"};
     }
     if (w.size() < 3 || w.size() > 4) return Usage{kPositionUsage};
     const auto lat = number(w[1]);
@@ -348,6 +359,7 @@ std::string helpText(Front front) {
         {"position load [ICAO] <view>", "move the camera to a saved view"},
         {"position list [ICAO]", "list an airport's saved views"},
         {"position default [ICAO] <view>", "make a saved view the airport's default"},
+        {"position rename [ICAO] <old> <new>", "give a saved view another name"},
         {"position delete [ICAO] <view>", "remove a saved view"},
         {"track <callsign>", "aim at that aircraft"},
         {"none", "stop aiming at an aircraft"},

@@ -57,7 +57,8 @@ ids (ADR 0011). This link does the same.
    latitude, a longitude and maybe an
    altitude, `positionSave`,
    `positionLoad`, `positionDefault` or `positionDelete` with a view's name
-   and maybe an ICAO, `positionList` with maybe an ICAO, `acquire` with
+   and maybe an ICAO, `positionRename` with those and the new name,
+   `positionList` with maybe an ICAO, `acquire` with
    maybe a view's name and ICAO (issue #44), or `release`, `none`, `reset`
    or `status`. The schema requires each argument for its
    own kind and refuses it for any other. The plugin answers `help`,

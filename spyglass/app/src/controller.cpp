@@ -511,7 +511,7 @@ std::string positionText(const protocol::EsCommand& r) {
 // A request's ICAO and view, as typed after the command.
 std::string viewArgs(const protocol::EsCommand& r) {
     std::string text;
-    for (const auto& word : {r.icao, r.view})
+    for (const auto& word : {r.icao, r.view, r.newName})
         if (word) text += " " + *word;
     return text;
 }
@@ -565,6 +565,8 @@ std::string requestText(const protocol::EsCommand& r) {
             return "position list" + viewArgs(r);
         case protocol::EsRequestKind::POSITION_DEFAULT:
             return "position default" + viewArgs(r);
+        case protocol::EsRequestKind::POSITION_RENAME:
+            return "position rename" + viewArgs(r);
         case protocol::EsRequestKind::POSITION_DELETE:
             return "position delete" + viewArgs(r);
         case protocol::EsRequestKind::RESET:
@@ -665,6 +667,7 @@ std::vector<std::string> Controller::command(const console::Command& command, Cl
             [&](const console::LoadView& v) { return loadView(v.ref, now); },
             [&](const console::ListViews& v) { return listViews(v.icao); },
             [&](const console::DefaultView& v) { return defaultView(v.ref); },
+            [&](const console::RenameView& v) { return renameView(v); },
             [&](const console::DeleteView& v) { return deleteView(v.ref); },
             [&](const console::UndeleteView&) { return undeleteView(); },
             [&](const console::ImportViews&) {
@@ -860,6 +863,21 @@ std::vector<std::string> Controller::defaultView(const console::ViewRef& ref) {
     return {name + " is the default view"};
 }
 
+std::vector<std::string> Controller::renameView(const console::RenameView& v) {
+    const auto icao = airport(v.ref.icao);
+    if (!icao) return {noAirport("position rename", v.ref.name) + " " + v.newName.value()};
+    switch (views_.rename(*icao, v.ref.name, v.newName)) {
+        case session::RenameResult::Missing:
+            return {noView(*icao, v.ref.name)};
+        case session::RenameResult::Taken:
+            return {"there is already a view " + v.newName.value() + " at " + icao->value()};
+        case session::RenameResult::Renamed:
+            viewsChanged_ = true;
+            return {"renamed " + icao->value() + " " + v.ref.name.value() + " to " + v.newName.value()};
+    }
+    return {"[APP-VIEWS-RENAME] unknown rename result"};
+}
+
 std::vector<std::string> Controller::deleteView(const console::ViewRef& ref) {
     const auto icao = airport(ref.icao);
     if (!icao) return {noAirport("position delete", ref.name)};
@@ -876,7 +894,8 @@ std::vector<std::string> Controller::undeleteView() {
     if (!removed_) return {"no view has been removed since Spyglass started"};
     const auto& [icao, was, place, marked] = *removed_;
     const std::string name = icao.value() + " " + was.name.value();
-    if (views_.find(icao, was.name)) return {"there is another " + name + " now: delete that first"};
+    if (views_.find(icao, was.name))
+        return {"there is another " + name + " now: rename or delete that first"};
     if (views_.saveAt(place, icao, was.name, was.view) == session::SaveResult::Full)
         return {"no room to bring back " + name + ": delete another view first"};
     if (marked) views_.markDefault(icao, was.name);
@@ -1267,6 +1286,13 @@ std::vector<std::string> Controller::carryOut(const protocol::EsCommand& r, Cloc
             return withViewRef(r, [&](const console::ViewRef& v) { return loadView(v, now); });
         case protocol::EsRequestKind::POSITION_DEFAULT:
             return withViewRef(r, [&](const console::ViewRef& v) { return defaultView(v); });
+        case protocol::EsRequestKind::POSITION_RENAME:
+            return withViewRef(r, [&](const console::ViewRef& v) -> std::vector<std::string> {
+                const auto newName = session::ViewName::parse(r.newName.value_or(""));
+                if (!newName)
+                    return {"[APP-ES-RENAME] EuroScope asked to rename a view without a usable new name"};
+                return renameView({v, *newName});
+            });
         case protocol::EsRequestKind::POSITION_DELETE:
             return withViewRef(r, [&](const console::ViewRef& v) { return deleteView(v); });
         case protocol::EsRequestKind::POSITION_LIST: {

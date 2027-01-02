@@ -71,6 +71,7 @@ Save the camera's view under a name at an airport, and go back to it later
   takes the camera and moves it there.
 - `position list EGCC` lists the airport's views and marks the default:
   the one `position default EGCC tower` marked, otherwise the first saved.
+- `position rename EGCC tower cab` names it `cab` instead.
 - `position delete EGCC tower` removes it.
 
 The ICAO can be left out once there is an airport in context: the last one

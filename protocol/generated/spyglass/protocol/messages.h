@@ -568,7 +568,7 @@ namespace protocol {
      */
     enum class EsAutoZoom : int { OFF, ON, SPOTTER };
 
-    enum class EsRequestKind : int { ACQUIRE, RELEASE, NONE, TRACK, RANGE, UI, AUTOZOOM, CINEMATIC, VOICE, POSITION, POSITION_SAVE, POSITION_LOAD, POSITION_LIST, POSITION_DEFAULT, POSITION_DELETE, LABEL, RESET, STATUS };
+    enum class EsRequestKind : int { ACQUIRE, RELEASE, NONE, TRACK, RANGE, UI, AUTOZOOM, CINEMATIC, VOICE, POSITION, POSITION_SAVE, POSITION_LOAD, POSITION_LIST, POSITION_DEFAULT, POSITION_RENAME, POSITION_DELETE, LABEL, RESET, STATUS };
 
     enum class EsLabel : int { OFF, ON, ACTIVE, ALL, AUTO, DAY, NIGHT, CARD, RADAR };
 
@@ -612,6 +612,10 @@ namespace protocol {
          */
         std::optional<double> lonDeg;
         /**
+         * The name to give the view: given for positionRename, and only for positionRename.
+         */
+        std::optional<std::string> newName;
+        /**
          * The fastest the camera swings to a new target, in degrees a second: may be given for
          * cinematic, and only for cinematic; null leaves it as it is.
          */
@@ -626,8 +630,9 @@ namespace protocol {
          */
         std::optional<bool> ui;
         /**
-         * A saved view's name: given for positionSave, positionLoad, positionDefault and
-         * positionDelete, may be for acquire, and is null for any other kind.
+         * A saved view's name: given for positionSave, positionLoad, positionDefault,
+         * positionRename (the one to rename) and positionDelete, may be for acquire, and is null
+         * for any other kind.
          */
         std::optional<std::string> view;
         /**
@@ -2021,6 +2026,7 @@ namespace protocol {
         x.label = get_stack_optional<EsLabel>(j, "label");
         x.latDeg = get_stack_optional<double>(j, "latDeg");
         x.lonDeg = get_stack_optional<double>(j, "lonDeg");
+        x.newName = get_stack_optional<std::string>(j, "newName");
         x.panDegPerSecond = get_stack_optional<double>(j, "panDegPerSecond");
         x.rangeNm = get_stack_optional<double>(j, "rangeNm");
         x.ui = get_stack_optional<bool>(j, "ui");
@@ -2040,6 +2046,7 @@ namespace protocol {
         j["label"] = x.label;
         j["latDeg"] = x.latDeg;
         j["lonDeg"] = x.lonDeg;
+        j["newName"] = x.newName;
         j["panDegPerSecond"] = x.panDegPerSecond;
         j["rangeNm"] = x.rangeNm;
         j["ui"] = x.ui;
@@ -2953,6 +2960,7 @@ namespace protocol {
             {"positionLoad", EsRequestKind::POSITION_LOAD},
             {"positionList", EsRequestKind::POSITION_LIST},
             {"positionDefault", EsRequestKind::POSITION_DEFAULT},
+            {"positionRename", EsRequestKind::POSITION_RENAME},
             {"positionDelete", EsRequestKind::POSITION_DELETE},
             {"label", EsRequestKind::LABEL},
             {"reset", EsRequestKind::RESET},
@@ -2981,6 +2989,7 @@ namespace protocol {
             case EsRequestKind::POSITION_LOAD: j = "positionLoad"; break;
             case EsRequestKind::POSITION_LIST: j = "positionList"; break;
             case EsRequestKind::POSITION_DEFAULT: j = "positionDefault"; break;
+            case EsRequestKind::POSITION_RENAME: j = "positionRename"; break;
             case EsRequestKind::POSITION_DELETE: j = "positionDelete"; break;
             case EsRequestKind::LABEL: j = "label"; break;
             case EsRequestKind::RESET: j = "reset"; break;
